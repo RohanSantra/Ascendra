@@ -21,8 +21,6 @@ This document consolidates the current project state, deliberate scope decisions
 
 1. **License metadata mismatch (owner decision required)**: `backend/LICENSE` contains MIT license text, while `backend/package.json` declares `"license": "ISC"`. Resolve before redistribution.
 2. **Node.js version alignment**: Both `.nvmrc` and `package.json` `engines` require Node.js **`>=22.22.0`**. Older Node 22.x runtimes should be upgraded to match.
-3. **Frontend `workspaceScope.store.js` unused `scope` field**: `useWorkspaceScope()` currently returns `isPlatformWorkspace = isPlatformAdmin` without reading `selection.scope` stored by `setScope`. Documented here without altering behavior.
-4. **OpenAPI coverage**: `backend/docs/openapi.yaml` lists registered operations and selected contracts, not full request/response schemas.
-5. **Process-local rate limiting**: The Express rate limiter (`300 req / 15 min`) is in-memory per process; multi-instance deployments require a shared gateway/ingress limiter.
-6. **File content scanning**: Raw document metadata checks do not perform malware/antivirus scanning.
-7. **Pre-existing frontend unit test discrepancies** (recorded in our baseline run): `ResponsivePanel.test.jsx`, `UnsavedChangesGuard.test.jsx`, and `AccountSettingsPage.test.jsx` had 1 failing assertion each prior to repository cleanup; see final verification output for current status.
+3. **OpenAPI coverage**: `backend/docs/openapi.yaml` lists registered operations and selected contracts, not full request/response schemas.
+4. **Process-local rate limiting**: The Express rate limiter (`300 req / 15 min`) is in-memory per process; multi-instance deployments require a shared gateway/ingress limiter.
+5. **File content scanning**: Raw document metadata checks do not perform malware/antivirus scanning.
