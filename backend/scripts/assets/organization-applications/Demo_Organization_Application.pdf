@@ -1,0 +1,66 @@
+%PDF-1.4
+%ASCENDRA-SYNTHETIC
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 733 >>
+stream
+BT
+/F1 18 Tf
+48 790 Td
+(Organization Application) Tj
+0 -30 Td
+/F1 11 Tf
+(Supporting organization profile) Tj
+0 -22 Td
+(SYNTHETIC ASCENDRA DEVELOPMENT FIXTURE) Tj
+0 -22 Td
+() Tj
+0 -22 Td
+(Purpose) Tj
+0 -22 Td
+(Fictional organization application attachment for review workflow demonstrations.) Tj
+0 -22 Td
+() Tj
+0 -22 Td
+(Programme) Tj
+0 -22 Td
+(Community learning, digital skills and professional development.) Tj
+0 -22 Td
+() Tj
+0 -22 Td
+(Review note) Tj
+0 -22 Td
+(All names, claims and registration details are fictional sample content.) Tj
+0 -22 Td
+() Tj
+0 -22 Td
+(All people, organizations, credentials, dates and examples in this file are fictional.) Tj
+0 -22 Td
+(This fixture is for development and interface testing only.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000029 00000 n 
+0000000078 00000 n 
+0000000135 00000 n 
+0000000261 00000 n 
+0000000331 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1115
+%%EOF

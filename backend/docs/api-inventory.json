@@ -1,0 +1,5085 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/account/notification-preferences",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/account/notification-preferences",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/account/notifications",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/account/notifications/:notificationId",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/account/notifications/:notificationId/read",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/account/notifications/read-all",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/account/notifications/unread-count",
+      "source": "src/modules/notifications/account/accountNotification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/announcements",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/announcements",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/announcements/:announcementId",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/announcements/:announcementId",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/announcements/:announcementId/archive",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/announcements/:announcementId/publish",
+      "source": "src/modules/announcements/announcement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assessment-attempts",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assessment-attempts/:attemptId",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/assessment-attempts/:attemptId/answers",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assessment-attempts/:attemptId/submit",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assessments/:assessmentId",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/assessments/:assessmentId",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/assessments/:assessmentId/archive",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assessments/:assessmentId/attempts",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/assessments/:assessmentId/publish",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assessments/:assessmentId/versions",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs",
+      "source": "src/modules/auditLogs/auditLog.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs/:id",
+      "source": "src/modules/auditLogs/auditLog.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs/platform",
+      "source": "src/modules/auditLogs/auditLog.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-logs/platform/:id",
+      "source": "src/modules/auditLogs/auditLog.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/auth/change-password",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/forgot-password",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/google",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/google/challenge",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout-all",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/password/setup",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register/resend",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register/verify",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset-password",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "requireTrustedOrigin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sessions",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/sessions/:sessionId",
+      "source": "src/modules/auth/auth.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/calendar/events",
+      "source": "src/modules/calendar/calendarEvent.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/calendar/events",
+      "source": "src/modules/calendar/calendarEvent.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/calendar/events/:id",
+      "source": "src/modules/calendar/calendarEvent.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/calendar/events/:id/cancel",
+      "source": "src/modules/calendar/calendarEvent.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/certificates",
+      "source": "src/modules/certifications/certificate.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/certificates",
+      "source": "src/modules/certifications/certificate.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/certificates/:id/revoke",
+      "source": "src/modules/certifications/certificate.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/certificates/verify/:reference",
+      "source": "src/modules/certifications/certificate.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/competencies",
+      "source": "src/modules/competencies/competency.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/competencies",
+      "source": "src/modules/competencies/competency.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/competencies/:id",
+      "source": "src/modules/competencies/competency.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/competencies/:id",
+      "source": "src/modules/competencies/competency.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/competencies/:id/archive",
+      "source": "src/modules/competencies/competency.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/assessments",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/assessments",
+      "source": "src/modules/assessments/assessment/assessment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/enrollments",
+      "source": "src/modules/enrollments/enrollment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/feedback",
+      "source": "src/modules/feedback/feedback.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/learning-progress",
+      "source": "src/modules/learningProgress/learningProgress.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/learning-progress/summary",
+      "source": "src/modules/learningProgress/learningProgress.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/materials",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/materials/:materialId",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/courses/:courseId/materials/:materialId",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/materials/:materialId/access",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/courses/:courseId/materials/:materialId/archive",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/materials/:materialId/progress",
+      "source": "src/modules/learningProgress/learningProgress.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/courses/:courseId/materials/:materialId/progress",
+      "source": "src/modules/learningProgress/learningProgress.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/materials/:materialId/refresh-metadata",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/materials/upload/confirm",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/materials/upload/initiate",
+      "source": "src/modules/courseMaterials/courseMaterial.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/question-bank",
+      "source": "src/modules/assessments/questionBank/questionBank.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/question-bank",
+      "source": "src/modules/assessments/questionBank/questionBank.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/question-bank/:id",
+      "source": "src/modules/assessments/questionBank/questionBank.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/courses/:courseId/question-bank/:id",
+      "source": "src/modules/assessments/questionBank/questionBank.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/question-bank/:id/archive",
+      "source": "src/modules/assessments/questionBank/questionBank.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/questionnaires",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/questionnaires",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/archive",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/my-response",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/my-response",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/my-response/submit",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/publish",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:courseId/questionnaires/:questionnaireId/responses",
+      "source": "src/modules/assessments/questionnaire/questionnaire.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:id",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/courses/:id",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:id/complete",
+      "source": "src/modules/courses/curriculum/courseCurriculum.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:id/completion",
+      "source": "src/modules/courses/curriculum/courseCurriculum.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:id/curriculum",
+      "source": "src/modules/courses/curriculum/courseCurriculum.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/courses/:id/curriculum",
+      "source": "src/modules/courses/curriculum/courseCurriculum.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/courses/:id/curriculum/publish",
+      "source": "src/modules/courses/curriculum/courseCurriculum.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:id/enrollment-policy",
+      "source": "src/modules/courses/enrollmentPolicy/courseEnrollmentPolicy.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/courses/:id/enrollment-policy",
+      "source": "src/modules/courses/enrollmentPolicy/courseEnrollmentPolicy.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/courses/:id/preview",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/courses/:id/status",
+      "source": "src/modules/courses/course.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollments",
+      "source": "src/modules/enrollments/enrollment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollments/:enrollmentId",
+      "source": "src/modules/enrollments/enrollment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/enrollments/:enrollmentId/status",
+      "source": "src/modules/enrollments/enrollment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/enrollments/:id/deadline",
+      "source": "src/modules/enrollments/deadlines/enrollmentDeadline.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/evidence",
+      "source": "src/modules/competencyEvidence/submissions/competencyEvidence.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/evidence",
+      "source": "src/modules/competencyEvidence/submissions/competencyEvidence.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/evidence/:id",
+      "source": "src/modules/competencyEvidence/submissions/competencyEvidence.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/evidence/:id",
+      "source": "src/modules/competencyEvidence/submissions/competencyEvidence.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/evidence/:id/attachment",
+      "source": "src/modules/competencyEvidence/attachments/evidenceAttachment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "receiveFile",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/evidence/:id/attachment/access",
+      "source": "src/modules/competencyEvidence/attachments/evidenceAttachment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/evidence/:id/attachment/upload/confirm",
+      "source": "src/modules/competencyEvidence/attachments/evidenceAttachment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/evidence/:id/attachment/upload/initiate",
+      "source": "src/modules/competencyEvidence/attachments/evidenceAttachment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/evidence/verification/:id",
+      "source": "src/modules/competencyEvidence/verification/evidenceVerification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/evidence/verification/:id/approve",
+      "source": "src/modules/competencyEvidence/verification/evidenceVerification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/evidence/verification/:id/reject",
+      "source": "src/modules/competencyEvidence/verification/evidenceVerification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/evidence/verification/pending",
+      "source": "src/modules/competencyEvidence/verification/evidenceVerification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/feedback",
+      "source": "src/modules/feedback/feedback.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/feedback/:feedbackId",
+      "source": "src/modules/feedback/feedback.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/feedback/:feedbackId",
+      "source": "src/modules/feedback/feedback.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/feedback/:feedbackId/status",
+      "source": "src/modules/feedback/feedback.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health/live",
+      "source": "src/modules/health/health.routes.js",
+      "middleware": [
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health/ready",
+      "source": "src/modules/health/health.routes.js",
+      "middleware": [
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning-analytics",
+      "source": "src/modules/dashboards/learningAnalytics/learningAnalytics.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning-home",
+      "source": "src/modules/enrollments/learningHome/learningHome.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/matching-config",
+      "source": "src/modules/matchingConfig/matchingConfig.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/matching-config/active",
+      "source": "src/modules/matchingConfig/matchingConfig.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/matching-config/versions",
+      "source": "src/modules/matchingConfig/matchingConfig.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/matching-config/versions",
+      "source": "src/modules/matchingConfig/matchingConfig.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/matching-config/versions/:id/activate",
+      "source": "src/modules/matchingConfig/matchingConfig.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/matching/history",
+      "source": "src/modules/matching/matching.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/matching/history/:id",
+      "source": "src/modules/matching/matching.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/matching/requirements/:requirementId/execute",
+      "source": "src/modules/matching/matching.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memberships/:id/approve",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memberships/:id/end",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memberships/:id/reject",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memberships/:id/suspend",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/me",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/members",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/members/:userId",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/members/:userId/documents",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/members/:userId/documents/:documentId/access",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/members/:userId/identity",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memberships/pending",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/memberships/request",
+      "source": "src/modules/organizationMemberships/organizationMembership.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTenantIdentity",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notification-operations",
+      "source": "src/modules/notifications/operations/notificationOperations.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizeNotificationOperations",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notification-operations/:id/retry",
+      "source": "src/modules/notifications/operations/notificationOperations.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizeNotificationOperations",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notification-operations/communications",
+      "source": "src/modules/notifications/operations/notificationOperations.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizeNotificationOperations",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notification-operations/fanout",
+      "source": "src/modules/notifications/operations/notificationOperations.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizeNotificationOperations",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notification-operations/fanout/:id/retry",
+      "source": "src/modules/notifications/operations/notificationOperations.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizeNotificationOperations",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "source": "src/modules/notifications/notification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/:notificationId",
+      "source": "src/modules/notifications/notification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/notifications/:notificationId/read",
+      "source": "src/modules/notifications/notification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/notifications/read-all",
+      "source": "src/modules/notifications/notification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/unread-count",
+      "source": "src/modules/notifications/notification.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/dashboard",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/activity",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/announcements",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.reporting.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/assessment-performance",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/course-performance",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/evidence",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/feedback",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.reporting.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/learning-progress",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/matching",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/memberships",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/requirements",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-admin/reports/trainer-performance",
+      "source": "src/modules/dashboards/organizationAdmin/organizationDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organization-invitations",
+      "source": "src/modules/organizationInvitations/organizationInvitation.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organization-invitations",
+      "source": "src/modules/organizationInvitations/organizationInvitation.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organization-invitations/:id/revoke",
+      "source": "src/modules/organizationInvitations/organizationInvitation.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organization-invitations/accept",
+      "source": "src/modules/organizationInvitations/organizationInvitation.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTenantIdentity",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/:id/reactivate",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/:id/suspend",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organizations/applications",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTenantIdentity",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/applications/:id/approve",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/applications/:id/documents",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/applications/:id/documents/:documentId/access",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organizations/applications/:id/documents/upload/confirm",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTenantIdentity",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organizations/applications/:id/documents/upload/initiate",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "requireTenantIdentity",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/applications/:id/reject",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/applications/pending",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/platform",
+      "source": "src/modules/organizations/organization.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/platform-admin/dashboard",
+      "source": "src/modules/dashboards/platformAdmin/platformDashboard.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/platform-admin/operations/analytics",
+      "source": "src/modules/dashboards/platformAdmin/operations/platformOperationsAnalytics.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/platform-admin/users",
+      "source": "src/modules/users/administration/userAdministration.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/platform-admin/users/:id",
+      "source": "src/modules/users/administration/userAdministration.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/organization",
+      "source": "src/modules/settings/settings.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/organization",
+      "source": "src/modules/settings/settings.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/platform",
+      "source": "src/modules/settings/settings.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/platform",
+      "source": "src/modules/settings/settings.routes.js",
+      "middleware": [
+        "anonymous",
+        "authorizePlatformAdmin",
+        "requireManageSettings",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/platform/public",
+      "source": "src/modules/settings/settings.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills",
+      "source": "src/modules/skills/skill.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "source": "src/modules/skills/skill.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills/:id",
+      "source": "src/modules/skills/skill.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/skills/:id",
+      "source": "src/modules/skills/skill.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/skills/:id/archive",
+      "source": "src/modules/skills/skill.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support/cases",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support/cases",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support/cases/:id",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/support/cases/:id",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support/cases/:id/attachments",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "rawParser",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support/cases/:id/attachments/:attachmentId",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support/cases/:id/escalate",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/support/cases/:id/handlers",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support/cases/:id/messages",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support/confidential-routing",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support/handlers",
+      "source": "src/modules/support/supportCase.routes.js",
+      "middleware": [
+        "anonymous",
+        "resolveSupportScope",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-approvals/:id/approve",
+      "source": "src/modules/trainerProfiles/approval/trainerApproval.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-approvals/:id/reject",
+      "source": "src/modules/trainerProfiles/approval/trainerApproval.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-approvals/:id/suspend",
+      "source": "src/modules/trainerProfiles/approval/trainerApproval.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trainer-approvals/pending",
+      "source": "src/modules/trainerProfiles/approval/trainerApproval.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trainer-assignments",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trainer-assignments/:id",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-assignments/:id/cancel",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-assignments/:id/complete",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-assignments/:id/start",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/trainer-assignments/requirements/:requirementId",
+      "source": "src/modules/trainerAssignments/trainerAssignment.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/trainer-profiles/me",
+      "source": "src/modules/trainerProfiles/trainerProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-profiles/me/availability",
+      "source": "src/modules/trainerProfiles/trainerProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/trainer-profiles/me/professional-details",
+      "source": "src/modules/trainerProfiles/trainerProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training-requirements",
+      "source": "src/modules/trainingRequirements/trainingRequirement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training-requirements",
+      "source": "src/modules/trainingRequirements/trainingRequirement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training-requirements/:id",
+      "source": "src/modules/trainingRequirements/trainingRequirement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/training-requirements/:id",
+      "source": "src/modules/trainingRequirements/trainingRequirement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/training-requirements/:id/archive",
+      "source": "src/modules/trainingRequirements/trainingRequirement.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous",
+        "anonymous"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/professional-profile",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "getProfile"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/users/me/professional-profile",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "saveProfile"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/professional-profile/documents",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "getProfessionalDocuments"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/me/professional-profile/documents/:documentId",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "removeProfessionalDocument"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/professional-profile/documents/:documentId",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "getProfessionalDocument"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/me/professional-profile/documents/upload/confirm",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "confirmDocumentUpload"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/me/professional-profile/documents/upload/initiate",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "initiateDocumentUpload"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/professional-profile/profile-image",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "getProfileImage"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/me/professional-profile/profile-image/upload/confirm",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "confirmImageUpload"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/me/professional-profile/profile-image/upload/initiate",
+      "source": "src/modules/users/professionalProfile/professionalProfile.routes.js",
+      "middleware": [
+        "anonymous",
+        "anonymous",
+        "initiateImageUpload"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "Announcement",
+      "collection": "announcements",
+      "fields": [
+        "_id",
+        "audience",
+        "createdAt",
+        "createdBy",
+        "expiresAt",
+        "message",
+        "org",
+        "publishedAt",
+        "status",
+        "title",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "audience": 1,
+            "publishedAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "expiresAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "Assessment",
+      "collection": "assessments",
+      "fields": [
+        "__v",
+        "_id",
+        "assessmentKey",
+        "closesAt",
+        "course",
+        "createdAt",
+        "createdBy",
+        "description",
+        "durationMinutes",
+        "kind",
+        "maxAttempts",
+        "opensAt",
+        "org",
+        "passingPercentage",
+        "publishedAt",
+        "questions",
+        "status",
+        "subject",
+        "title",
+        "totalMarks",
+        "updatedAt",
+        "version"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "assessmentKey": 1,
+            "version": 1
+          },
+          {
+            "unique": true,
+            "name": "assessment_org_course_series_version_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "assessmentKey": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "status": "published"
+            },
+            "name": "assessment_one_published_version_per_series_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "status": 1
+          },
+          {
+            "name": "assessment_org_course_status"
+          }
+        ],
+        [
+          {
+            "status": 1,
+            "opensAt": 1
+          },
+          {}
+        ],
+        [
+          {
+            "status": 1,
+            "closesAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "AssessmentAttempt",
+      "collection": "assessmentattempts",
+      "fields": [
+        "_id",
+        "answerRevision",
+        "answers",
+        "assessment",
+        "assessmentSnapshot",
+        "assessmentVersion",
+        "attemptNumber",
+        "course",
+        "createdAt",
+        "evaluatedAt",
+        "expiresAt",
+        "org",
+        "percentage",
+        "score",
+        "startedAt",
+        "status",
+        "submittedAt",
+        "totalMarks",
+        "trainee",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "assessment": 1,
+            "trainee": 1,
+            "attemptNumber": 1
+          },
+          {
+            "unique": true,
+            "name": "assessment_attempt_org_assessment_trainee_number_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "assessment": 1,
+            "trainee": 1,
+            "status": 1
+          },
+          {
+            "name": "assessment_attempt_org_assessment_trainee_status"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "expiresAt": 1
+          },
+          {
+            "name": "assessment_attempt_org_status_expiry"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "assessment_attempt_org_course_trainee"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "AuditLog",
+      "collection": "auditlogs",
+      "fields": [
+        "__v",
+        "_id",
+        "action",
+        "actorEmail",
+        "actorId",
+        "actorName",
+        "actorRole",
+        "actorType",
+        "category",
+        "changes",
+        "correlationId",
+        "createdAt",
+        "description",
+        "ipAddress",
+        "metadata",
+        "occurredAt",
+        "organizationId",
+        "requestId",
+        "resourceId",
+        "resourceName",
+        "resourceType",
+        "scope",
+        "severity",
+        "source",
+        "status",
+        "updatedAt",
+        "userAgent"
+      ],
+      "indexes": [
+        [
+          {
+            "scope": 1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1
+          },
+          {}
+        ],
+        [
+          {
+            "action": 1
+          },
+          {}
+        ],
+        [
+          {
+            "category": 1
+          },
+          {}
+        ],
+        [
+          {
+            "occurredAt": 1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1,
+            "category": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1,
+            "action": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1,
+            "actorId": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "organizationId": 1,
+            "resourceType": 1,
+            "resourceId": 1
+          },
+          {}
+        ],
+        [
+          {
+            "scope": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "actorId": 1,
+            "occurredAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "requestId": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "CalendarEvent",
+      "collection": "calendarevents",
+      "fields": [
+        "_id",
+        "audience",
+        "category",
+        "course",
+        "createdAt",
+        "createdBy",
+        "description",
+        "endsAt",
+        "location",
+        "meetingUrl",
+        "org",
+        "reminderAt",
+        "reminderMinutes",
+        "reminderQueuedRevision",
+        "revision",
+        "startsAt",
+        "status",
+        "timeZone",
+        "title",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "startsAt": 1,
+            "endsAt": 1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "startsAt": 1
+          },
+          {}
+        ],
+        [
+          {
+            "status": 1,
+            "reminderAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "CaseAttachment",
+      "collection": "caseattachments",
+      "fields": [
+        "_id",
+        "case",
+        "createdAt",
+        "data",
+        "mimeType",
+        "name",
+        "size",
+        "updatedAt",
+        "uploadedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "case": 1,
+            "createdAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "CaseMessage",
+      "collection": "casemessages",
+      "fields": [
+        "_id",
+        "author",
+        "body",
+        "case",
+        "createdAt",
+        "updatedAt",
+        "visibility"
+      ],
+      "indexes": [
+        [
+          {
+            "case": 1,
+            "visibility": 1,
+            "createdAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "Certificate",
+      "collection": "certificates",
+      "fields": [
+        "_id",
+        "course",
+        "courseTitle",
+        "createdAt",
+        "curriculumVersion",
+        "issuedAt",
+        "issuedBy",
+        "number",
+        "org",
+        "organizationName",
+        "recipientName",
+        "recipientPublicName",
+        "revocationReason",
+        "revokedAt",
+        "revokedBy",
+        "status",
+        "templateKey",
+        "trainee",
+        "updatedAt",
+        "verificationRef"
+      ],
+      "indexes": [
+        [
+          {
+            "number": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "verificationRef": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "trainee": 1,
+            "issuedAt": -1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "Competency",
+      "collection": "competencies",
+      "fields": [
+        "_id",
+        "category",
+        "createdAt",
+        "createdBy",
+        "description",
+        "name",
+        "org",
+        "slug",
+        "status",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "slug": 1
+          },
+          {
+            "unique": true,
+            "name": "competency_org_slug_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "category": 1,
+            "name": 1
+          },
+          {
+            "name": "competency_org_status_category"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CompetencyEvidence",
+      "collection": "competencyevidences",
+      "fields": [
+        "_id",
+        "competencies",
+        "createdAt",
+        "deletedAt",
+        "deletedBy",
+        "description",
+        "details",
+        "file",
+        "isDeleted",
+        "org",
+        "skills",
+        "supersededAt",
+        "supersededBy",
+        "title",
+        "trainerProfile",
+        "type",
+        "updatedAt",
+        "user",
+        "verification"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "trainerProfile": 1,
+            "_id": 1
+          },
+          {
+            "name": "evidence_org_profile_recomputation"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "verification.status": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "evidence_org_verification_created"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "competencies": 1
+          },
+          {
+            "name": "evidence_org_competencies"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "skills": 1
+          },
+          {
+            "name": "evidence_org_skills"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "trainerProfile": 1,
+            "isDeleted": 1,
+            "supersededBy": 1
+          },
+          {
+            "name": "evidence_org_profile_active"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Course",
+      "collection": "courses",
+      "fields": [
+        "_id",
+        "capacity",
+        "category",
+        "createdAt",
+        "createdBy",
+        "curriculumEnabled",
+        "description",
+        "endDate",
+        "enrollmentOpen",
+        "enrollmentPolicyRevision",
+        "enrollmentRevision",
+        "learningOutcomes",
+        "objectives",
+        "org",
+        "requirement",
+        "requiresCurriculum",
+        "startDate",
+        "status",
+        "title",
+        "trainer",
+        "trainerAssignment",
+        "trainerProfile",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "trainerAssignment": 1
+          },
+          {
+            "unique": true,
+            "name": "course_trainer_assignment_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "startDate": 1
+          },
+          {
+            "name": "course_org_status_start"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "trainer": 1,
+            "status": 1
+          },
+          {
+            "name": "course_org_trainer_status"
+          }
+        ],
+        [
+          {
+            "status": 1,
+            "startDate": 1
+          },
+          {}
+        ],
+        [
+          {
+            "status": 1,
+            "endDate": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "CourseCurriculum",
+      "collection": "coursecurriculums",
+      "fields": [
+        "_id",
+        "course",
+        "createdAt",
+        "org",
+        "publishedVersion",
+        "requiredAssessments",
+        "revision",
+        "sections",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1
+          },
+          {
+            "unique": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CourseMaterial",
+      "collection": "coursematerials",
+      "fields": [
+        "_id",
+        "course",
+        "createdAt",
+        "description",
+        "displayOrder",
+        "file",
+        "materialType",
+        "org",
+        "status",
+        "title",
+        "updatedAt",
+        "uploadedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1
+          },
+          {}
+        ],
+        [
+          {
+            "course": 1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "status": 1,
+            "displayOrder": 1
+          },
+          {
+            "name": "course_material_org_course_order"
+          }
+        ],
+        [
+          {
+            "file.storageProvider": 1,
+            "file.assetId": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "file.storageProvider": "cloudinary",
+              "file.assetId": {
+                "$type": "string"
+              }
+            },
+            "name": "course_material_cloudinary_asset_unique"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CourseMaterialUploadIntent",
+      "collection": "coursematerialuploadintents",
+      "fields": [
+        "_id",
+        "consumedAt",
+        "course",
+        "createdAt",
+        "expiresAt",
+        "mimeType",
+        "org",
+        "originalName",
+        "publicId",
+        "resourceType",
+        "size",
+        "status",
+        "updatedAt",
+        "uploadedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1
+          },
+          {}
+        ],
+        [
+          {
+            "course": 1
+          },
+          {}
+        ],
+        [
+          {
+            "uploadedBy": 1
+          },
+          {}
+        ],
+        [
+          {
+            "publicId": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "uploadedBy": 1,
+            "status": 1
+          },
+          {
+            "name": "course_material_upload_intent_lookup"
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0,
+            "name": "course_material_upload_intent_expiry"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CurriculumSnapshot",
+      "collection": "curriculumsnapshots",
+      "fields": [
+        "_id",
+        "course",
+        "org",
+        "publishedAt",
+        "publishedBy",
+        "requiredAssessments",
+        "sections",
+        "version"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "version": 1
+          },
+          {
+            "unique": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Enrollment",
+      "collection": "enrollments",
+      "fields": [
+        "_id",
+        "cancelledAt",
+        "completedAt",
+        "course",
+        "createdAt",
+        "curriculumVersion",
+        "deadlineAt",
+        "enrolledAt",
+        "org",
+        "startedAt",
+        "status",
+        "trainee",
+        "updatedAt",
+        "withdrawnAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1
+          },
+          {
+            "unique": true,
+            "name": "enrollment_org_course_trainee_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "status": 1,
+            "enrolledAt": -1
+          },
+          {
+            "name": "enrollment_org_course_status"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "trainee": 1,
+            "status": 1
+          },
+          {
+            "name": "enrollment_org_trainee_status"
+          }
+        ],
+        [
+          {
+            "status": 1,
+            "deadlineAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "EvidenceUploadIntent",
+      "collection": "evidenceuploadintents",
+      "fields": [
+        "__v",
+        "_id",
+        "createdAt",
+        "evidence",
+        "expiresAt",
+        "mimeType",
+        "org",
+        "originalName",
+        "publicId",
+        "size",
+        "status",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "publicId": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Feedback",
+      "collection": "feedbacks",
+      "fields": [
+        "_id",
+        "category",
+        "comment",
+        "course",
+        "createdAt",
+        "enrollment",
+        "org",
+        "rating",
+        "status",
+        "statusUpdatedAt",
+        "statusUpdatedBy",
+        "trainee",
+        "trainer",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1
+          },
+          {
+            "unique": true,
+            "name": "feedback_org_course_trainee_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "trainer": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "trainee": 1,
+            "createdAt": -1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "GoogleSignInChallenge",
+      "collection": "googlesigninchallenges",
+      "fields": [
+        "_id",
+        "expiresAt",
+        "nonce",
+        "proofHash"
+      ],
+      "indexes": [
+        [
+          {
+            "nonce": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "GovernanceGuard",
+      "collection": "governanceguards",
+      "fields": [
+        "_id",
+        "key",
+        "revision"
+      ],
+      "indexes": [
+        [
+          {
+            "key": 1
+          },
+          {
+            "unique": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "LearningProgress",
+      "collection": "learningprogresses",
+      "fields": [
+        "_id",
+        "completedAt",
+        "course",
+        "createdAt",
+        "enrollment",
+        "lastAccessedAt",
+        "lastPlaybackAt",
+        "material",
+        "maxPositionSeconds",
+        "org",
+        "playbackRevision",
+        "playbackVerified",
+        "positionSeconds",
+        "startedAt",
+        "status",
+        "trainee",
+        "updatedAt",
+        "watchedRanges",
+        "watchedSeconds"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1,
+            "material": 1
+          },
+          {
+            "unique": true,
+            "name": "learning_progress_org_course_trainee_material_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "trainee": 1,
+            "status": 1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "enrollment": 1,
+            "status": 1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "material": 1,
+            "status": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "MatchRun",
+      "collection": "matchruns",
+      "fields": [
+        "_id",
+        "algorithmVersion",
+        "configSnapshot",
+        "createdAt",
+        "executedBy",
+        "org",
+        "outcome",
+        "requirement",
+        "requirementSnapshot",
+        "results",
+        "stats"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "requirement": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "match_run_org_requirement_created"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "match_run_org_created"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "MatchingConfig",
+      "collection": "matchingconfigs",
+      "fields": [
+        "__v",
+        "_id",
+        "algorithmVersion",
+        "createdAt",
+        "createdBy",
+        "defaultResultLimit",
+        "evidenceRules",
+        "isActive",
+        "org",
+        "proficiencyLevels",
+        "thresholds",
+        "tieBreakOrder",
+        "updatedAt",
+        "updatedBy",
+        "version",
+        "weights"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "version": 1
+          },
+          {
+            "unique": true,
+            "name": "matching_config_org_version_unique"
+          }
+        ],
+        [
+          {
+            "org": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "isActive": true
+            },
+            "name": "matching_config_one_active_per_org"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "MembershipHistory",
+      "collection": "membershiphistories",
+      "fields": [
+        "_id",
+        "action",
+        "actor",
+        "actorName",
+        "actorRole",
+        "after",
+        "before",
+        "membership",
+        "occurredAt",
+        "org",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "user": 1,
+            "occurredAt": -1,
+            "_id": -1
+          },
+          {}
+        ],
+        [
+          {
+            "membership": 1,
+            "occurredAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "Notification",
+      "collection": "notifications",
+      "fields": [
+        "_id",
+        "actor",
+        "channels",
+        "createdAt",
+        "eventKey",
+        "expiresAt",
+        "message",
+        "metadata",
+        "org",
+        "readAt",
+        "recipient",
+        "resource.id",
+        "resource.type",
+        "scope",
+        "status",
+        "title",
+        "type",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "recipient": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "recipient": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "recipient": 1,
+            "type": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "resource.type": 1,
+            "resource.id": 1
+          },
+          {}
+        ],
+        [
+          {
+            "eventKey": 1,
+            "recipient": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "eventKey": {
+                "$type": "string"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "NotificationDelivery",
+      "collection": "notificationdeliveries",
+      "fields": [
+        "_id",
+        "attempts",
+        "calendarEvent",
+        "calendarRevision",
+        "category",
+        "createdAt",
+        "critical",
+        "emailStatus",
+        "eventKey",
+        "finished",
+        "inAppDeliveredAt",
+        "lastFailedAt",
+        "lastFailureCode",
+        "leaseToken",
+        "leaseUntil",
+        "message",
+        "nextAttemptAt",
+        "org",
+        "path",
+        "recipient",
+        "sendEmail",
+        "sourceAt",
+        "sourceCourse",
+        "sourceField",
+        "sourceId",
+        "sourceModel",
+        "title",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "eventKey": 1,
+            "recipient": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "finished": 1,
+            "nextAttemptAt": 1,
+            "leaseUntil": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "NotificationFanout",
+      "collection": "notificationfanouts",
+      "fields": [
+        "_id",
+        "afterId",
+        "attempts",
+        "audience",
+        "category",
+        "course",
+        "createdAt",
+        "critical",
+        "eventKey",
+        "failed",
+        "failureCode",
+        "finished",
+        "kind",
+        "leaseToken",
+        "leaseUntil",
+        "message",
+        "org",
+        "path",
+        "title",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "eventKey": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "finished": 1,
+            "leaseUntil": 1,
+            "createdAt": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "NotificationPreference",
+      "collection": "notificationpreferences",
+      "fields": [
+        "_id",
+        "announcements",
+        "createdAt",
+        "email",
+        "inApp",
+        "learning",
+        "support",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "user": 1
+          },
+          {
+            "unique": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Organization",
+      "collection": "organizations",
+      "fields": [
+        "__v",
+        "_id",
+        "address",
+        "contactEmail",
+        "contactPhone",
+        "createdAt",
+        "createdBy",
+        "description",
+        "logo",
+        "membershipAdministrationRevision",
+        "name",
+        "settings",
+        "settingsRevision",
+        "slug",
+        "status",
+        "statusChangeReason",
+        "statusChangedAt",
+        "statusChangedBy",
+        "supportingDocuments",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "slug": 1
+          },
+          {
+            "unique": true,
+            "name": "organization_slug_unique"
+          }
+        ],
+        [
+          {
+            "status": 1,
+            "createdAt": 1,
+            "_id": 1
+          },
+          {
+            "name": "organization_status_created_at"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "OrganizationApplicationDocument",
+      "collection": "organizationapplicationdocuments",
+      "fields": [
+        "_id",
+        "mimeType",
+        "originalName",
+        "resourceType",
+        "size",
+        "storageKey",
+        "title",
+        "uploadedAt"
+      ],
+      "indexes": []
+    },
+    {
+      "name": "OrganizationApplicationUploadIntent",
+      "collection": "organizationapplicationuploadintents",
+      "fields": [
+        "_id",
+        "createdAt",
+        "document",
+        "expiresAt",
+        "mimeType",
+        "organization",
+        "originalName",
+        "publicId",
+        "resourceType",
+        "size",
+        "status",
+        "title",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "organization": 1
+          },
+          {}
+        ],
+        [
+          {
+            "user": 1
+          },
+          {}
+        ],
+        [
+          {
+            "publicId": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0
+          }
+        ]
+      ]
+    },
+    {
+      "name": "OrganizationInvitation",
+      "collection": "organizationinvitations",
+      "fields": [
+        "_id",
+        "acceptedAt",
+        "acceptedBy",
+        "createdAt",
+        "email",
+        "expiresAt",
+        "invitedBy",
+        "org",
+        "revokedAt",
+        "revokedBy",
+        "role",
+        "status",
+        "tokenHash",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "email": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "status": "pending"
+            },
+            "name": "one_pending_invitation_per_org_email"
+          }
+        ],
+        [
+          {
+            "tokenHash": 1
+          },
+          {
+            "unique": true,
+            "name": "invitation_token_hash_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "invitation_org_status_created"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "OrganizationMembership",
+      "collection": "organizationmemberships",
+      "fields": [
+        "_id",
+        "applicationDocuments",
+        "approvedAt",
+        "approvedBy",
+        "createdAt",
+        "endReason",
+        "endedAt",
+        "endedBy",
+        "joinedAt",
+        "org",
+        "rejectedAt",
+        "rejectedBy",
+        "rejectionReason",
+        "requestedAt",
+        "role",
+        "status",
+        "suspendedAt",
+        "suspendedBy",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "user": 1
+          },
+          {
+            "unique": true,
+            "name": "membership_org_user_unique"
+          }
+        ],
+        [
+          {
+            "user": 1
+          },
+          {
+            "unique": true,
+            "partialFilterExpression": {
+              "status": "approved"
+            },
+            "name": "membership_one_active_approved_per_user"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "role": 1,
+            "status": 1
+          },
+          {
+            "name": "membership_org_role_status"
+          }
+        ],
+        [
+          {
+            "user": 1,
+            "status": 1
+          },
+          {
+            "name": "membership_user_status"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "PasswordResetToken",
+      "collection": "passwordresettokens",
+      "fields": [
+        "_id",
+        "createdAt",
+        "expiresAt",
+        "purpose",
+        "tokenHash",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "user": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "tokenHash": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0,
+            "name": "password_reset_token_expiry"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "PlatformSettings",
+      "collection": "platformsettings",
+      "fields": [
+        "_id",
+        "allowOrganizationApplications",
+        "createdAt",
+        "issueCategories",
+        "key",
+        "revision",
+        "supportEmail",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "key": 1
+          },
+          {
+            "unique": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "ProfessionalDocument",
+      "collection": "professionaldocuments",
+      "fields": [
+        "_id",
+        "assetId",
+        "createdAt",
+        "mimeType",
+        "originalName",
+        "resourceType",
+        "size",
+        "storageKey",
+        "storageProvider",
+        "title",
+        "type",
+        "updatedAt",
+        "uploadedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "user": 1
+          },
+          {}
+        ],
+        [
+          {
+            "user": 1,
+            "type": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "professional_document_user_type"
+          }
+        ],
+        [
+          {
+            "user": 1,
+            "storageKey": 1
+          },
+          {
+            "unique": true,
+            "name": "professional_document_asset_unique"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "ProfessionalDocumentUploadIntent",
+      "collection": "professionaldocumentuploadintents",
+      "fields": [
+        "_id",
+        "createdAt",
+        "expiresAt",
+        "kind",
+        "mimeType",
+        "originalName",
+        "publicId",
+        "resourceType",
+        "size",
+        "status",
+        "title",
+        "type",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "publicId": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0,
+            "name": "professional_upload_intent_expiry"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "ProfessionalProfile",
+      "collection": "professionalprofiles",
+      "fields": [
+        "_id",
+        "bio",
+        "createdAt",
+        "experience",
+        "headline",
+        "interests",
+        "qualifications",
+        "revision",
+        "skills",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "user": 1
+          },
+          {
+            "unique": true,
+            "name": "professional_profile_user_unique"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "QuestionBankQuestion",
+      "collection": "questionbankquestions",
+      "fields": [
+        "_id",
+        "course",
+        "createdAt",
+        "createdBy",
+        "difficulty",
+        "org",
+        "question",
+        "revision",
+        "status",
+        "subject",
+        "topic",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "status": 1,
+            "subject": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "Questionnaire",
+      "collection": "questionnaires",
+      "fields": [
+        "_id",
+        "assignedTrainees",
+        "closesAt",
+        "course",
+        "createdAt",
+        "createdBy",
+        "description",
+        "opensAt",
+        "org",
+        "publishedAt",
+        "questions",
+        "responseWriteRevision",
+        "revision",
+        "status",
+        "title",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "status": 1,
+            "createdAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "assignedTrainees": 1,
+            "status": 1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "QuestionnaireResponse",
+      "collection": "questionnaireresponses",
+      "fields": [
+        "_id",
+        "answers",
+        "course",
+        "createdAt",
+        "org",
+        "questionnaire",
+        "revision",
+        "status",
+        "submittedAt",
+        "trainee",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "questionnaire": 1,
+            "trainee": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "course": 1,
+            "questionnaire": 1,
+            "status": 1,
+            "submittedAt": -1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "RegistrationChallenge",
+      "collection": "registrationchallenges",
+      "fields": [
+        "_id",
+        "attempts",
+        "challengeId",
+        "codeHash",
+        "createdAt",
+        "email",
+        "expiresAt",
+        "googleIdentity",
+        "resendAllowedAt",
+        "resendCount",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "email": 1
+          },
+          {
+            "unique": true,
+            "name": "registration_challenge_email_unique"
+          }
+        ],
+        [
+          {
+            "challengeId": 1
+          },
+          {
+            "unique": true,
+            "name": "registration_challenge_id_unique"
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0,
+            "name": "registration_challenge_expiry_ttl"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Session",
+      "collection": "sessions",
+      "fields": [
+        "_id",
+        "createdAt",
+        "device",
+        "expiresAt",
+        "ipAddress",
+        "isActive",
+        "lastUsedAt",
+        "refreshTokenHash",
+        "revokedAt",
+        "revokedReason",
+        "updatedAt",
+        "user",
+        "userAgent"
+      ],
+      "indexes": [
+        [
+          {
+            "refreshTokenHash": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "expiresAt": 1
+          },
+          {
+            "expireAfterSeconds": 0,
+            "name": "session_expiry_ttl"
+          }
+        ],
+        [
+          {
+            "user": 1,
+            "isActive": 1,
+            "expiresAt": 1
+          },
+          {
+            "name": "session_user_active_expiry"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Skill",
+      "collection": "skills",
+      "fields": [
+        "_id",
+        "category",
+        "competencies",
+        "createdAt",
+        "createdBy",
+        "description",
+        "name",
+        "org",
+        "slug",
+        "status",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "slug": 1
+          },
+          {
+            "unique": true,
+            "name": "skill_org_slug_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "category": 1,
+            "name": 1
+          },
+          {
+            "name": "skill_org_status_category"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "competencies": 1
+          },
+          {
+            "name": "skill_org_competencies"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "SupportCase",
+      "collection": "supportcases",
+      "fields": [
+        "_id",
+        "assignedTo",
+        "attachmentCount",
+        "authorizedHandlers",
+        "category",
+        "confidential",
+        "createdAt",
+        "description",
+        "escalatedCase",
+        "history",
+        "org",
+        "priority",
+        "reference",
+        "reporter",
+        "reporterRole",
+        "resolution",
+        "revision",
+        "route",
+        "scope",
+        "status",
+        "subject",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "reference": 1
+          },
+          {
+            "unique": true
+          }
+        ],
+        [
+          {
+            "scope": 1,
+            "org": 1,
+            "status": 1,
+            "updatedAt": -1
+          },
+          {}
+        ],
+        [
+          {
+            "reporter": 1,
+            "updatedAt": -1
+          },
+          {}
+        ]
+      ]
+    },
+    {
+      "name": "TrainerAssignment",
+      "collection": "trainerassignments",
+      "fields": [
+        "_id",
+        "assignedAt",
+        "assignedBy",
+        "cancellationReason",
+        "cancelledAt",
+        "completedAt",
+        "createdAt",
+        "endDate",
+        "matchRun",
+        "org",
+        "requirement",
+        "startDate",
+        "status",
+        "trainer",
+        "trainerProfile",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "requirement": 1,
+            "trainerProfile": 1
+          },
+          {
+            "unique": true,
+            "name": "trainer_assignment_org_requirement_profile_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "startDate": 1
+          },
+          {
+            "name": "trainer_assignment_org_status_start"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "trainerProfile": 1,
+            "status": 1
+          },
+          {
+            "name": "trainer_assignment_org_profile_status"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "TrainerProfile",
+      "collection": "trainerprofiles",
+      "fields": [
+        "__v",
+        "_id",
+        "approval",
+        "attachmentRevision",
+        "availability",
+        "competencyRecomputedAt",
+        "competencySummary",
+        "completion",
+        "createdAt",
+        "evidenceStats",
+        "experience",
+        "org",
+        "professionalDetails",
+        "skills",
+        "updatedAt",
+        "user"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "user": 1
+          },
+          {
+            "unique": true,
+            "name": "trainer_profile_org_user_unique"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "approval.status": 1,
+            "availability.status": 1
+          },
+          {
+            "name": "trainer_profile_matching_eligibility"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "competencySummary.competency": 1
+          },
+          {
+            "name": "trainer_profile_competency"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "skills.skill": 1
+          },
+          {
+            "name": "trainer_profile_skill"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "TrainingRequirement",
+      "collection": "trainingrequirements",
+      "fields": [
+        "_id",
+        "competencies",
+        "createdAt",
+        "createdBy",
+        "description",
+        "latestMatchRun",
+        "minimumExperienceYears",
+        "minimumTeachingYears",
+        "org",
+        "qualificationKeywords",
+        "qualificationMustHave",
+        "requiredCertifications",
+        "requiredSkills",
+        "status",
+        "title",
+        "updatedAt",
+        "updatedBy"
+      ],
+      "indexes": [
+        [
+          {
+            "org": 1,
+            "status": 1,
+            "updatedAt": -1
+          },
+          {
+            "name": "requirement_org_status_updated"
+          }
+        ],
+        [
+          {
+            "org": 1,
+            "createdBy": 1,
+            "createdAt": -1
+          },
+          {
+            "name": "requirement_org_creator_created"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "User",
+      "collection": "users",
+      "fields": [
+        "__v",
+        "_id",
+        "authorizationRevision",
+        "createdAt",
+        "email",
+        "emailVerifiedAt",
+        "firstName",
+        "googleSubject",
+        "lastLoginAt",
+        "lastName",
+        "passwordChangedAt",
+        "passwordHash",
+        "phone",
+        "platformPermissions",
+        "platformRole",
+        "profileImage",
+        "status",
+        "updatedAt"
+      ],
+      "indexes": [
+        [
+          {
+            "email": 1
+          },
+          {
+            "unique": true,
+            "name": "user_email_unique"
+          }
+        ],
+        [
+          {
+            "googleSubject": 1
+          },
+          {
+            "unique": true,
+            "sparse": true,
+            "name": "user_google_subject_unique"
+          }
+        ]
+      ]
+    }
+  ]
+}

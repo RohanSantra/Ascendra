@@ -1,0 +1,159 @@
+.ascendra-video-player {
+  --media-accent-color: var(--primary);
+  --media-accent-text-color: var(--primary-foreground);
+  --media-focus-ring-color: #fff;
+  --media-border-radius: 0.75rem;
+  --media-controls-before-start: visible;
+  --media-object-fit: contain;
+  --media-font-family: inherit;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 80dvh;
+  isolation: isolate;
+  color-scheme: dark;
+  background: #080808;
+}
+
+.ascendra-video-player--theatre {
+  height: 75dvh;
+  aspect-ratio: auto;
+}
+
+.ascendra-video-player:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.ascendra-video-tools {
+  position: absolute;
+  z-index: 35;
+  top: 0.75rem;
+  left: 0.75rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+  color: #fff;
+}
+
+.ascendra-video-player[data-controls-visible] .ascendra-video-tools,
+.ascendra-video-tools:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ascendra-video-tool-buttons {
+  display: flex;
+  gap: 0.25rem;
+  width: max-content;
+  margin-right: auto;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: rgb(15 15 15 / 80%);
+  backdrop-filter: blur(12px);
+}
+
+.ascendra-video-tools .ascendra-video-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ascendra-video-tools .ascendra-video-tool:hover,
+.ascendra-video-tools .ascendra-video-tool[aria-pressed="true"] {
+  background: rgb(255 255 255 / 20%);
+}
+
+.ascendra-video-tool:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.ascendra-video-help {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: min(22rem, calc(100vw - 4rem));
+  max-height: min(24rem, 55dvh);
+  overflow-y: auto;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 0.75rem;
+  background: rgb(18 18 18 / 97%);
+  font-size: 0.75rem;
+}
+
+.ascendra-video-help-heading,
+.ascendra-video-help dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ascendra-video-help-heading {
+  position: sticky;
+  top: -0.75rem;
+  z-index: 1;
+  background: #121212;
+}
+
+.ascendra-video-help h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.ascendra-video-help dl > div {
+  padding: 0.5rem 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+.ascendra-video-help dt {
+  flex-shrink: 0;
+  font-family: monospace;
+}
+.ascendra-video-help dd {
+  text-align: right;
+  color: #d4d4d4;
+}
+
+@media (max-width: 639px) {
+  .ascendra-video-player--theatre {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .ascendra-video-tools {
+    top: 0.5rem;
+    left: 0.5rem;
+  }
+  .ascendra-video-help {
+    max-height: max(5rem, min(55dvh, calc(100cqw * 9 / 16 - 4.75rem)));
+  }
+  .ascendra-video-tools .ascendra-video-theatre-control {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascendra-video-tools {
+    transition: none;
+  }
+}
+
+.ascendra-video-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: 0.875rem;
+}

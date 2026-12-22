@@ -1,0 +1,65 @@
+/*
+ * Shared application utilities.
+ *
+ * Keep utilities reusable and theme-aware.
+ * Avoid introducing independent design tokens here.
+ */
+
+/* Content layout */
+.container-content {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+/* Text utilities */
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+/* Scroll utilities */
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus utility */
+.focus-ring:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+/* Page accents share the Ascendra brand palette instead of assigning each
+   section an unrelated hue. Keep the effect quiet so data surfaces stay clear. */
+.page-tone-sand,
+.page-tone-sage,
+.page-tone-sky,
+.page-tone-rose,
+.page-tone-lavender {
+  background-image:
+    radial-gradient(
+      ellipse at 92% 0,
+      color-mix(in oklch, var(--primary) 5%, transparent),
+      transparent 46%
+    ),
+    radial-gradient(
+      ellipse at 8% 100%,
+      color-mix(in oklch, var(--secondary) 4%, transparent),
+      transparent 38%
+    );
+}
+
+.dark .page-tone-sand,
+.dark .page-tone-sage,
+.dark .page-tone-sky,
+.dark .page-tone-rose,
+.dark .page-tone-lavender {
+  background-image: none;
+}

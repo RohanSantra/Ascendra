@@ -1,0 +1,169 @@
+/*
+ * Global application styles.
+ *
+ * Responsibilities:
+ * - Load Tailwind CSS and project stylesheets.
+ * - Establish consistent browser defaults.
+ * - Apply theme-driven typography.
+ * - Provide accessible global interaction states.
+ *
+ * Theme values are defined exclusively in theme.css.
+ */
+
+@import "tailwindcss";
+@import "./theme.css";
+@import "./utilities.css";
+@import "./components.css";
+
+/* -------------------------------------------------------------------------- */
+/* Global document defaults                                                   */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  color-scheme: light;
+}
+
+/* Respect the active dark theme for native browser controls. */
+.dark {
+  color-scheme: dark;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Box model                                                                   */
+/* -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Document layout                                                             */
+/* -------------------------------------------------------------------------- */
+
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Form controls                                                               */
+/* -------------------------------------------------------------------------- */
+
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ):not([type="hidden"]):not([type="submit"]):not([type="reset"]),
+    select,
+    textarea
+  ) {
+    min-height: 2.75rem;
+    border-style: solid;
+    border-width: 1px;
+    border-color: var(--input);
+    border-radius: var(--radius);
+    background-color: var(--background);
+    color: var(--foreground);
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="file"]
+      ):not([type="hidden"]):not([type="submit"]):not([type="reset"]),
+    textarea
+  )::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  :where(textarea) {
+    min-height: 7rem;
+    padding-block: 0.75rem;
+    resize: vertical;
+  }
+
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Links                                                                       */
+/* -------------------------------------------------------------------------- */
+
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Keyboard accessibility                                                      */
+/* -------------------------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+/* Keep scrollbars subtle, theme-aware, and consistent across scroll regions. */
+:root,
+* {
+  scrollbar-color: color-mix(in oklch, var(--foreground) 28%, transparent)
+    transparent;
+  scrollbar-width: thin;
+}
+
+:root:hover,
+*:hover {
+  scrollbar-color: color-mix(in oklch, var(--foreground) 60%, transparent)
+    transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--foreground) 28%, transparent);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--foreground) 60%, transparent);
+}
