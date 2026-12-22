@@ -419,9 +419,9 @@ const router = createBrowserRouter(
           path="verify-certificate/:reference"
           element={<CertificateVerificationPage />}
         />
-        <Route index element={<LandingPage />} />
-
         <Route element={<GuestOnlyRoute />}>
+          <Route index element={<LandingPage />} />
+
           <Route path="sign-in" element={<SignInPage />} />
 
           <Route path="register" element={<RegisterPage />} />
