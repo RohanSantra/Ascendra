@@ -30,10 +30,11 @@ export const COURSE_DOCUMENTS = [
     "Facilitator_Session_Slides.pptx"
 ].map((filename) => ({
     filename,
-    key: filename.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
-    title: filename
-        .replace(/\.[^.]+$/, "")
-        .replace(/[_-]+/g, " "),
+    key: filename
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, ""),
+    title: filename.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
     description:
         "Reusable synthetic learning resource from the Ascendra development asset library."
 }));

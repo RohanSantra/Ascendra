@@ -66,13 +66,9 @@ import SupportCase, {
 } from "../src/modules/support/supportCase.model.js";
 
 import Notification from "../src/modules/notifications/notification.model.js";
-import {
-    NotificationPreference
-} from "../src/modules/notifications/account/notificationPreference.model.js";
+import { NotificationPreference } from "../src/modules/notifications/account/notificationPreference.model.js";
 import NotificationDelivery from "../src/modules/notifications/delivery/notificationDelivery.model.js";
-import {
-    NotificationFanout
-} from "../src/modules/notifications/fanout/notificationFanout.model.js";
+import { NotificationFanout } from "../src/modules/notifications/fanout/notificationFanout.model.js";
 
 import Announcement from "../src/modules/announcements/announcement.model.js";
 import AuditLog from "../src/modules/auditLogs/auditLog.model.js";
@@ -134,7 +130,9 @@ function parseArgs(argv) {
 
     if (options.help) return options;
     if (!/^[a-z0-9][a-z0-9._-]{2,50}$/i.test(options.dataset)) {
-        throw new Error("--dataset must be 3-51 letters, numbers, dots, underscores or hyphens.");
+        throw new Error(
+            "--dataset must be 3-51 letters, numbers, dots, underscores or hyphens."
+        );
     }
     if (
         !Number.isInteger(options.supportCasesPerOrg) ||
@@ -165,17 +163,23 @@ This script must run after seed-demo-data.js and npm run bootstrap.
 }
 
 function slugify(value) {
-    return String(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return String(value)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
 }
 
 function stableHex(dataset, collection, key) {
-    return crypto.createHash("sha256")
+    return crypto
+        .createHash("sha256")
         .update(`${dataset}:${collection}:${key}`)
         .digest("hex");
 }
 
 function stableObjectId(dataset, collection, key) {
-    return new mongoose.Types.ObjectId(stableHex(dataset, collection, key).slice(0, 24));
+    return new mongoose.Types.ObjectId(
+        stableHex(dataset, collection, key).slice(0, 24)
+    );
 }
 
 function stableTokenHash(dataset, key) {
@@ -188,7 +192,11 @@ function dateDaysAgo(days) {
 
 function deterministicIndex(key, length) {
     const value = Number.parseInt(
-        crypto.createHash("sha256").update(String(key)).digest("hex").slice(0, 8),
+        crypto
+            .createHash("sha256")
+            .update(String(key))
+            .digest("hex")
+            .slice(0, 8),
         16
     );
     return value % length;
@@ -203,7 +211,9 @@ async function insertMissing(Model, records, label, batchSize = 500) {
     for (let offset = 0; offset < ids.length; offset += 800) {
         const existing = await Model.find({
             _id: { $in: ids.slice(offset, offset + 800) }
-        }).select("_id").lean();
+        })
+            .select("_id")
+            .lean();
 
         for (const row of existing) existingIds.add(String(row._id));
     }
@@ -255,37 +265,61 @@ function buildCurriculumSections(courseTitle) {
         "Assessment and reflection"
     ];
     const chapters = [
-        "Course orientation and learning goals", "Baseline knowledge and expectations",
-        "Key terms and shared vocabulary", "Foundational concepts", "How the concepts connect",
-        "Principles and decision criteria", "Common tools and their purpose", "Selecting the right approach",
-        "Reading examples and reference material", "Quality and safety considerations",
-        "Planning a task", "Breaking work into manageable steps", "Demonstration: a worked example",
-        "Guided exercise: first attempt", "Guided exercise: review and improve",
-        "Troubleshooting common mistakes", "Using feedback to improve results", "Working through a realistic scenario",
-        "Applying the method to a new context", "Communicating decisions clearly", "Collaborating with stakeholders",
-        "Documenting work and outcomes", "Handling exceptions and risks", "Improving a process over time",
-        "Workplace case study", "Independent practice", "Knowledge review", "Applied skills checkpoint",
-        "Personal action plan", "Final reflection and next steps"
+        "Course orientation and learning goals",
+        "Baseline knowledge and expectations",
+        "Key terms and shared vocabulary",
+        "Foundational concepts",
+        "How the concepts connect",
+        "Principles and decision criteria",
+        "Common tools and their purpose",
+        "Selecting the right approach",
+        "Reading examples and reference material",
+        "Quality and safety considerations",
+        "Planning a task",
+        "Breaking work into manageable steps",
+        "Demonstration: a worked example",
+        "Guided exercise: first attempt",
+        "Guided exercise: review and improve",
+        "Troubleshooting common mistakes",
+        "Using feedback to improve results",
+        "Working through a realistic scenario",
+        "Applying the method to a new context",
+        "Communicating decisions clearly",
+        "Collaborating with stakeholders",
+        "Documenting work and outcomes",
+        "Handling exceptions and risks",
+        "Improving a process over time",
+        "Workplace case study",
+        "Independent practice",
+        "Knowledge review",
+        "Applied skills checkpoint",
+        "Personal action plan",
+        "Final reflection and next steps"
     ];
 
     return sections.map((sectionTitle, sectionIndex) => ({
         id: `section-${String(sectionIndex + 1).padStart(2, "0")}`,
         title: sectionTitle,
-        modules: chapters.slice(sectionIndex * 5, sectionIndex * 5 + 5).map((title, moduleIndex) => {
-            const chapter = sectionIndex * 5 + moduleIndex + 1;
-            const lessonTitle = chapter === 1 ? `${courseTitle}: ${title}` : title;
-            return {
-                id: `module-chapter-${String(chapter).padStart(2, "0")}`,
-                title: `Chapter ${String(chapter).padStart(2, "0")}: ${title}`,
-                lessons: [{
-                    id: `lesson-chapter-${String(chapter).padStart(2, "0")}`,
-                    title: lessonTitle,
-                    description: `Learn, practice, and apply this part of ${courseTitle} with a short guided activity.`,
-                    required: true,
-                    materials: []
-                }]
-            };
-        })
+        modules: chapters
+            .slice(sectionIndex * 5, sectionIndex * 5 + 5)
+            .map((title, moduleIndex) => {
+                const chapter = sectionIndex * 5 + moduleIndex + 1;
+                const lessonTitle =
+                    chapter === 1 ? `${courseTitle}: ${title}` : title;
+                return {
+                    id: `module-chapter-${String(chapter).padStart(2, "0")}`,
+                    title: `Chapter ${String(chapter).padStart(2, "0")}: ${title}`,
+                    lessons: [
+                        {
+                            id: `lesson-chapter-${String(chapter).padStart(2, "0")}`,
+                            title: lessonTitle,
+                            description: `Learn, practice, and apply this part of ${courseTitle} with a short guided activity.`,
+                            required: true,
+                            materials: []
+                        }
+                    ]
+                };
+            })
     }));
 }
 
@@ -320,29 +354,38 @@ function buildQuestionnaireQuestions() {
     ];
 }
 
-function buildAuditRecord(dataset, {
-    scope,
-    organizationId = null,
-    actor,
-    actorRole,
-    action,
-    category,
-    description,
-    resourceType,
-    resourceId,
-    resourceName,
-    severity = "info",
-    status = "success",
-    occurredAt = new Date(),
-    metadata = {}
-}) {
+function buildAuditRecord(
+    dataset,
+    {
+        scope,
+        organizationId = null,
+        actor,
+        actorRole,
+        action,
+        category,
+        description,
+        resourceType,
+        resourceId,
+        resourceName,
+        severity = "info",
+        status = "success",
+        occurredAt = new Date(),
+        metadata = {}
+    }
+) {
     return {
-        _id: stableObjectId(dataset, "audit-log", `${scope}:${action}:${resourceId}:${occurredAt.toISOString()}`),
+        _id: stableObjectId(
+            dataset,
+            "audit-log",
+            `${scope}:${action}:${resourceId}:${occurredAt.toISOString()}`
+        ),
         scope,
         organizationId,
         actorId: actor?._id ?? null,
         actorType: actor ? "user" : "system",
-        actorName: actor ? [actor.firstName, actor.lastName].filter(Boolean).join(" ") : "Ascendra demo seeder",
+        actorName: actor
+            ? [actor.firstName, actor.lastName].filter(Boolean).join(" ")
+            : "Ascendra demo seeder",
         actorEmail: actor?.email ?? null,
         actorRole: actorRole ?? null,
         action,
@@ -389,30 +432,46 @@ async function main() {
     try {
         const databaseName = mongoose.connection.name;
         if (/prod|production|live/i.test(databaseName)) {
-            throw new Error(`Refusing production-looking database '${databaseName}'.`);
+            throw new Error(
+                `Refusing production-looking database '${databaseName}'.`
+            );
         }
         if (options.apply && options.confirmDb !== databaseName) {
-            throw new Error(`Database confirmation mismatch. Connected to '${databaseName}'.`);
+            throw new Error(
+                `Database confirmation mismatch. Connected to '${databaseName}'.`
+            );
         }
 
         const datasetSlug = slugify(options.dataset);
         const organizationPrefix = `demo-${datasetSlug}-`;
-        const organizationRegex = new RegExp(`^${organizationPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+        const organizationRegex = new RegExp(
+            `^${organizationPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+        );
 
         const platformEmail = env.bootstrap.admin.email?.trim().toLowerCase();
         const platformAdmin = platformEmail
             ? await User.findOne({
-                email: platformEmail,
-                platformRole: "platform_admin",
-                status: "active"
-            }).select("firstName lastName email platformRole platformPermissions status").lean()
+                  email: platformEmail,
+                  platformRole: "platform_admin",
+                  status: "active"
+              })
+                  .select(
+                      "firstName lastName email platformRole platformPermissions status"
+                  )
+                  .lean()
             : await User.findOne({
-                platformRole: "platform_admin",
-                status: "active"
-            }).select("firstName lastName email platformRole platformPermissions status").lean();
+                  platformRole: "platform_admin",
+                  status: "active"
+              })
+                  .select(
+                      "firstName lastName email platformRole platformPermissions status"
+                  )
+                  .lean();
 
         if (!platformAdmin) {
-            throw new Error("No active platform administrator found. Run npm run bootstrap first.");
+            throw new Error(
+                "No active platform administrator found. Run npm run bootstrap first."
+            );
         }
 
         const platformMembership = await OrganizationMembership.exists({
@@ -420,7 +479,9 @@ async function main() {
         });
 
         if (platformMembership) {
-            throw new Error("The platform administrator has an active organization membership. Resolve this identity conflict before seeding.");
+            throw new Error(
+                "The platform administrator has an active organization membership. Resolve this identity conflict before seeding."
+            );
         }
 
         const organizations = await Organization.find({
@@ -429,16 +490,32 @@ async function main() {
         }).lean();
 
         if (!organizations.length) {
-            throw new Error("No active organizations found for this dataset. Run seed-demo-data.js first and use the same --dataset value.");
+            throw new Error(
+                "No active organizations found for this dataset. Run seed-demo-data.js first and use the same --dataset value."
+            );
         }
 
         const organizationIds = organizations.map((org) => org._id);
 
-        const [users, memberships, courses, enrollments, assessments, announcements] = await Promise.all([
+        const [
+            users,
+            memberships,
+            courses,
+            enrollments,
+            assessments,
+            announcements
+        ] = await Promise.all([
             User.find({
-                email: new RegExp(`@${options.dataset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.test$`, "i")
-            }).select("firstName lastName email status platformRole").lean(),
-            OrganizationMembership.find({ org: { $in: organizationIds } }).lean(),
+                email: new RegExp(
+                    `@${options.dataset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.test$`,
+                    "i"
+                )
+            })
+                .select("firstName lastName email status platformRole")
+                .lean(),
+            OrganizationMembership.find({
+                org: { $in: organizationIds }
+            }).lean(),
             Course.find({ org: { $in: organizationIds } }).lean(),
             Enrollment.find({ org: { $in: organizationIds } }).lean(),
             // Answer keys are hidden by default, but the bank copy requires them.
@@ -449,11 +526,15 @@ async function main() {
         ]);
 
         if (!users.length || !memberships.length || !courses.length) {
-            throw new Error("The base demo dataset is incomplete. Seed users, memberships and courses first.");
+            throw new Error(
+                "The base demo dataset is incomplete. Seed users, memberships and courses first."
+            );
         }
 
         const userById = new Map(users.map((user) => [String(user._id), user]));
-        const organizationById = new Map(organizations.map((org) => [String(org._id), org]));
+        const organizationById = new Map(
+            organizations.map((org) => [String(org._id), org])
+        );
         const membershipByOrg = new Map();
         for (const membership of memberships) {
             const key = String(membership.org);
@@ -463,13 +544,23 @@ async function main() {
 
         const adminByOrg = new Map();
         for (const org of organizations) {
-            const adminMembership = (membershipByOrg.get(String(org._id)) ?? [])
-                .find((membership) => membership.role === "admin" && membership.status === "approved");
+            const adminMembership = (
+                membershipByOrg.get(String(org._id)) ?? []
+            ).find(
+                (membership) =>
+                    membership.role === "admin" &&
+                    membership.status === "approved"
+            );
             if (!adminMembership) continue;
-            adminByOrg.set(String(org._id), userById.get(String(adminMembership.user)));
+            adminByOrg.set(
+                String(org._id),
+                userById.get(String(adminMembership.user))
+            );
         }
 
-        const passwordHash = options.apply ? await hashPassword(DEFAULT_PASSWORD) : "DRY_RUN_HASH";
+        const passwordHash = options.apply
+            ? await hashPassword(DEFAULT_PASSWORD)
+            : "DRY_RUN_HASH";
         const records = {
             applicantUsers: [],
             applicationOrganizations: [],
@@ -503,21 +594,42 @@ async function main() {
          */
         // Five application records let the private document seeder exercise
         // every application-file format from the local synthetic asset set.
-        const applicationStatuses = ["pending", "rejected", "suspended", "deactivated", "pending"];
+        const applicationStatuses = [
+            "pending",
+            "rejected",
+            "suspended",
+            "deactivated",
+            "pending"
+        ];
         for (const org of organizations) {
-            for (let statusIndex = 0; statusIndex < applicationStatuses.length; statusIndex += 1) {
+            for (
+                let statusIndex = 0;
+                statusIndex < applicationStatuses.length;
+                statusIndex += 1
+            ) {
                 const status = applicationStatuses[statusIndex];
-                const duplicateStatus = applicationStatuses.indexOf(status) !==
+                const duplicateStatus =
+                    applicationStatuses.indexOf(status) !==
                     applicationStatuses.lastIndexOf(status);
-                const statusKey = duplicateStatus &&
+                const statusKey =
+                    duplicateStatus &&
                     statusIndex === applicationStatuses.lastIndexOf(status)
-                    ? `${status}-${statusIndex + 1}`
-                    : status;
+                        ? `${status}-${statusIndex + 1}`
+                        : status;
                 const key = `${String(org._id)}:${statusKey}`;
-                const applicantId = stableObjectId(options.dataset, "applicant-user", key);
+                const applicantId = stableObjectId(
+                    options.dataset,
+                    "applicant-user",
+                    key
+                );
                 const applicantName = `Demo Applicant ${statusIndex + 1}`;
-                const applicantEmail = `applicant.${datasetSlug}.${String(org._id).slice(-6)}.${statusKey}@${datasetSlug}.test`.toLowerCase();
-                const applicationId = stableObjectId(options.dataset, "application-organization", key);
+                const applicantEmail =
+                    `applicant.${datasetSlug}.${String(org._id).slice(-6)}.${statusKey}@${datasetSlug}.test`.toLowerCase();
+                const applicationId = stableObjectId(
+                    options.dataset,
+                    "application-organization",
+                    key
+                );
                 const applicationSlug = `application-${datasetSlug}-${String(org._id).slice(-6)}-${statusKey}`;
 
                 records.applicantUsers.push({
@@ -541,9 +653,16 @@ async function main() {
                     contactPhone: "+919999000001",
                     address: "Demo address, India",
                     status,
-                    statusChangedAt: status === "pending" ? null : dateDaysAgo(10 + statusIndex),
-                    statusChangedBy: status === "pending" ? null : platformAdmin._id,
-                    statusChangeReason: status === "pending" ? null : `Synthetic ${status} lifecycle fixture.`,
+                    statusChangedAt:
+                        status === "pending"
+                            ? null
+                            : dateDaysAgo(10 + statusIndex),
+                    statusChangedBy:
+                        status === "pending" ? null : platformAdmin._id,
+                    statusChangeReason:
+                        status === "pending"
+                            ? null
+                            : `Synthetic ${status} lifecycle fixture.`,
                     supportingDocuments: [],
                     settings: { timezone: "Asia/Kolkata" },
                     createdBy: applicantId,
@@ -553,7 +672,14 @@ async function main() {
             }
         }
 
-        const allUserIds = [...new Map([...users, ...records.applicantUsers].map((user) => [String(user._id), user._id])).values()];
+        const allUserIds = [
+            ...new Map(
+                [...users, ...records.applicantUsers].map((user) => [
+                    String(user._id),
+                    user._id
+                ])
+            ).values()
+        ];
 
         /*
          * One revoked, unusable session per generated user.
@@ -564,7 +690,10 @@ async function main() {
             records.sessions.push({
                 _id: stableObjectId(options.dataset, "session", String(userId)),
                 user: userId,
-                refreshTokenHash: stableTokenHash(options.dataset, String(userId)),
+                refreshTokenHash: stableTokenHash(
+                    options.dataset,
+                    String(userId)
+                ),
                 userAgent: "Ascendra Demo Seeder/1.0",
                 ipAddress: "192.0.2.10",
                 device: "Synthetic revoked demo session",
@@ -578,7 +707,11 @@ async function main() {
             });
 
             records.professionalProfiles.push({
-                _id: stableObjectId(options.dataset, "professional-profile", String(userId)),
+                _id: stableObjectId(
+                    options.dataset,
+                    "professional-profile",
+                    String(userId)
+                ),
                 user: userId,
                 revision: 1,
                 headline: "Professional learning and development",
@@ -598,20 +731,29 @@ async function main() {
                         endDate: null
                     }
                 ],
-                skills: ["Communication", "Digital Literacy", "Project Coordination"],
+                skills: [
+                    "Communication",
+                    "Digital Literacy",
+                    "Project Coordination"
+                ],
                 interests: ["Professional development", "Workplace learning"],
                 createdAt: dateDaysAgo(120),
                 updatedAt: now
             });
 
             records.notificationPreferences.push({
-                _id: stableObjectId(options.dataset, "notification-preference", String(userId)),
+                _id: stableObjectId(
+                    options.dataset,
+                    "notification-preference",
+                    String(userId)
+                ),
                 user: userId,
                 inApp: true,
                 email: deterministicIndex(userId, 5) !== 0,
                 learning: true,
                 support: true,
-                announcements: deterministicIndex(String(userId) + ":ann", 4) !== 0,
+                announcements:
+                    deterministicIndex(String(userId) + ":ann", 4) !== 0,
                 createdAt: dateDaysAgo(100),
                 updatedAt: now
             });
@@ -627,22 +769,31 @@ async function main() {
             const user = userById.get(String(membership.user));
             const orgAdmin = adminByOrg.get(String(membership.org));
             const state = membershipSnapshot(membership);
-            const action = ({
-                approved: "approved",
-                rejected: "rejected",
-                suspended: "suspended",
-                pending: "requested"
-            })[membership.status] ?? "created";
+            const action =
+                {
+                    approved: "approved",
+                    rejected: "rejected",
+                    suspended: "suspended",
+                    pending: "requested"
+                }[membership.status] ?? "created";
             const actor = action === "requested" ? user : (orgAdmin ?? user);
 
             records.membershipHistory.push({
-                _id: stableObjectId(options.dataset, "membership-history", String(membership._id)),
+                _id: stableObjectId(
+                    options.dataset,
+                    "membership-history",
+                    String(membership._id)
+                ),
                 org: membership.org,
                 user: membership.user,
                 membership: membership._id,
                 action,
                 actor: actor?._id ?? membership.user,
-                actorName: actor ? [actor.firstName, actor.lastName].filter(Boolean).join(" ") : "Demo actor",
+                actorName: actor
+                    ? [actor.firstName, actor.lastName]
+                          .filter(Boolean)
+                          .join(" ")
+                    : "Demo actor",
                 actorRole: action === "requested" ? membership.role : "admin",
                 before: null,
                 after: state,
@@ -650,24 +801,31 @@ async function main() {
             });
 
             if (user && orgAdmin) {
-                records.auditLogs.push(buildAuditRecord(options.dataset, {
-                    scope: "organization",
-                    organizationId: membership.org,
-                    actor: orgAdmin,
-                    actorRole: "admin",
-                    action: `membership.${action}`,
-                    category: "membership",
-                    description: `Synthetic membership ${action} event for frontend audit-log testing.`,
-                    resourceType: "organization_membership",
-                    resourceId: membership._id,
-                    resourceName: `${user.firstName} ${user.lastName}`,
-                    occurredAt: membership.updatedAt ?? now,
-                    metadata: { memberRole: membership.role, memberStatus: membership.status }
-                }));
+                records.auditLogs.push(
+                    buildAuditRecord(options.dataset, {
+                        scope: "organization",
+                        organizationId: membership.org,
+                        actor: orgAdmin,
+                        actorRole: "admin",
+                        action: `membership.${action}`,
+                        category: "membership",
+                        description: `Synthetic membership ${action} event for frontend audit-log testing.`,
+                        resourceType: "organization_membership",
+                        resourceId: membership._id,
+                        resourceName: `${user.firstName} ${user.lastName}`,
+                        occurredAt: membership.updatedAt ?? now,
+                        metadata: {
+                            memberRole: membership.role,
+                            memberStatus: membership.status
+                        }
+                    })
+                );
             }
         }
 
-        const assessmentByCourse = new Map(assessments.map((item) => [String(item.course), item]));
+        const assessmentByCourse = new Map(
+            assessments.map((item) => [String(item.course), item])
+        );
         const enrollmentsByCourse = new Map();
         for (const enrollment of enrollments) {
             const key = String(enrollment.course);
@@ -683,7 +841,11 @@ async function main() {
 
             const assessment = assessmentByCourse.get(courseId);
             const courseEnrollments = enrollmentsByCourse.get(courseId) ?? [];
-            const curriculumId = stableObjectId(options.dataset, "course-curriculum", courseId);
+            const curriculumId = stableObjectId(
+                options.dataset,
+                "course-curriculum",
+                courseId
+            );
             const sections = buildCurriculumSections(course.title);
             const requiredAssessments = assessment ? [assessment._id] : [];
 
@@ -692,7 +854,13 @@ async function main() {
                 org: course.org,
                 course: course._id,
                 revision: 1,
-                publishedVersion: ["published", "ongoing", "completed"].includes(course.status) ? 1 : 0,
+                publishedVersion: [
+                    "published",
+                    "ongoing",
+                    "completed"
+                ].includes(course.status)
+                    ? 1
+                    : 0,
                 sections,
                 requiredAssessments,
                 updatedBy: course.trainer ?? admin._id,
@@ -702,7 +870,11 @@ async function main() {
 
             if (["published", "ongoing", "completed"].includes(course.status)) {
                 records.curriculumSnapshots.push({
-                    _id: stableObjectId(options.dataset, "curriculum-snapshot", `${courseId}:1`),
+                    _id: stableObjectId(
+                        options.dataset,
+                        "curriculum-snapshot",
+                        `${courseId}:1`
+                    ),
                     org: course.org,
                     course: course._id,
                     version: 1,
@@ -716,15 +888,25 @@ async function main() {
             if (assessment?.questions?.length) {
                 assessment.questions.forEach((question, questionIndex) => {
                     records.questionBank.push({
-                        _id: stableObjectId(options.dataset, "question-bank", `${courseId}:${question.questionId}`),
+                        _id: stableObjectId(
+                            options.dataset,
+                            "question-bank",
+                            `${courseId}:${question.questionId}`
+                        ),
                         org: course.org,
                         course: course._id,
                         createdBy: course.trainer ?? admin._id,
                         subject: course.title,
                         topic: `Module ${Math.floor(questionIndex / 2) + 1}`,
-                        difficulty: ["easy", "medium", "hard"][questionIndex % 3],
+                        difficulty: ["easy", "medium", "hard"][
+                            questionIndex % 3
+                        ],
                         question,
-                        status: ["archived", "cancelled"].includes(course.status) ? "archived" : "active",
+                        status: ["archived", "cancelled"].includes(
+                            course.status
+                        )
+                            ? "archived"
+                            : "active",
                         revision: 1,
                         createdAt: course.createdAt ?? now,
                         updatedAt: now
@@ -732,9 +914,19 @@ async function main() {
                 });
             }
 
-            const questionnaireId = stableObjectId(options.dataset, "questionnaire", courseId);
-            const questionnaireStatus = ["draft", "archived", "cancelled"].includes(course.status)
-                ? (course.status === "draft" ? "draft" : "archived")
+            const questionnaireId = stableObjectId(
+                options.dataset,
+                "questionnaire",
+                courseId
+            );
+            const questionnaireStatus = [
+                "draft",
+                "archived",
+                "cancelled"
+            ].includes(course.status)
+                ? course.status === "draft"
+                    ? "draft"
+                    : "archived"
                 : "published";
             const assignedTrainees = courseEnrollments
                 .filter((item) => item.status !== "withdrawn")
@@ -753,7 +945,10 @@ async function main() {
                 closesAt: course.endDate ?? null,
                 status: questionnaireStatus,
                 revision: 1,
-                publishedAt: questionnaireStatus === "published" ? (course.startDate ?? now) : null,
+                publishedAt:
+                    questionnaireStatus === "published"
+                        ? (course.startDate ?? now)
+                        : null,
                 createdAt: course.createdAt ?? now,
                 updatedAt: now
             });
@@ -764,25 +959,50 @@ async function main() {
 
                 const responseStatus = index % 5 === 0 ? "draft" : "submitted";
                 records.questionnaireResponses.push({
-                    _id: stableObjectId(options.dataset, "questionnaire-response", `${courseId}:${String(enrollment.trainee)}`),
+                    _id: stableObjectId(
+                        options.dataset,
+                        "questionnaire-response",
+                        `${courseId}:${String(enrollment.trainee)}`
+                    ),
                     org: course.org,
                     course: course._id,
                     questionnaire: questionnaireId,
                     trainee: enrollment.trainee,
                     answers: [
                         { questionId: "q-explanation", value: 3 + (index % 3) },
-                        { questionId: "q-practice", value: ["Demonstration", "Guided practice", "Group discussion", "Independent exercise"][index % 4] },
-                        { questionId: "q-improvement", value: "Add another practical example." }
+                        {
+                            questionId: "q-practice",
+                            value: [
+                                "Demonstration",
+                                "Guided practice",
+                                "Group discussion",
+                                "Independent exercise"
+                            ][index % 4]
+                        },
+                        {
+                            questionId: "q-improvement",
+                            value: "Add another practical example."
+                        }
                     ],
                     revision: 1,
                     status: responseStatus,
-                    submittedAt: responseStatus === "submitted" ? (enrollment.completedAt ?? dateDaysAgo(index % 45)) : null,
+                    submittedAt:
+                        responseStatus === "submitted"
+                            ? (enrollment.completedAt ??
+                              dateDaysAgo(index % 45))
+                            : null,
                     createdAt: enrollment.enrolledAt ?? now,
                     updatedAt: now
                 });
 
-                const notificationId = stableObjectId(options.dataset, "enrollment-notification", `${courseId}:${String(enrollment.trainee)}`);
-                const notificationStatus = ["read", "unread", "archived"][index % 3];
+                const notificationId = stableObjectId(
+                    options.dataset,
+                    "enrollment-notification",
+                    `${courseId}:${String(enrollment.trainee)}`
+                );
+                const notificationStatus = ["read", "unread", "archived"][
+                    index % 3
+                ];
                 const eventKey = `demo:${options.dataset}:enrollment:${courseId}:${String(enrollment.trainee)}`;
                 const notificationType = "enrollment_updated";
 
@@ -794,12 +1014,16 @@ async function main() {
                     recipient: enrollment.trainee,
                     actor: course.trainer ?? admin._id,
                     type: notificationType,
-                    title: enrollment.status === "completed" ? "Course completion recorded" : "Course enrollment updated",
+                    title:
+                        enrollment.status === "completed"
+                            ? "Course completion recorded"
+                            : "Course enrollment updated",
                     message: `Your enrollment in ${course.title} is currently ${enrollment.status.replaceAll("_", " ")}.`,
                     resource: { type: "enrollment", id: enrollment._id },
                     channels: ["in_app"],
                     status: notificationStatus,
-                    readAt: notificationStatus === "read" ? dateDaysAgo(2) : null,
+                    readAt:
+                        notificationStatus === "read" ? dateDaysAgo(2) : null,
                     expiresAt: null,
                     metadata: { demoDataset: options.dataset, synthetic: true },
                     createdAt: enrollment.updatedAt ?? now,
@@ -807,12 +1031,19 @@ async function main() {
                 });
 
                 records.notificationDeliveries.push({
-                    _id: stableObjectId(options.dataset, "notification-delivery", `${eventKey}:${String(enrollment.trainee)}`),
+                    _id: stableObjectId(
+                        options.dataset,
+                        "notification-delivery",
+                        `${eventKey}:${String(enrollment.trainee)}`
+                    ),
                     eventKey,
                     recipient: enrollment.trainee,
                     org: course.org,
                     category: "learning",
-                    title: enrollment.status === "completed" ? "Course completion recorded" : "Course enrollment updated",
+                    title:
+                        enrollment.status === "completed"
+                            ? "Course completion recorded"
+                            : "Course enrollment updated",
                     message: `Synthetic notification delivery fixture for ${course.title}.`,
                     path: "/learn/courses",
                     critical: false,
@@ -836,14 +1067,22 @@ async function main() {
                 if (enrollment.status === "completed") {
                     const isRevoked = index % 17 === 0;
                     records.certificates.push({
-                        _id: stableObjectId(options.dataset, "certificate", `${courseId}:${String(enrollment.trainee)}`),
+                        _id: stableObjectId(
+                            options.dataset,
+                            "certificate",
+                            `${courseId}:${String(enrollment.trainee)}`
+                        ),
                         org: course.org,
                         course: course._id,
                         trainee: enrollment.trainee,
                         curriculumVersion: 1,
                         number: `ASC-${datasetSlug.toUpperCase()}-${String(course._id).slice(-6)}-${String(enrollment.trainee).slice(-6)}`,
                         templateKey: "ascendra-completion-v1",
-                        verificationRef: stableHex(options.dataset, "certificate-verification", `${courseId}:${String(enrollment.trainee)}`).slice(0, 40),
+                        verificationRef: stableHex(
+                            options.dataset,
+                            "certificate-verification",
+                            `${courseId}:${String(enrollment.trainee)}`
+                        ).slice(0, 40),
                         recipientName: `${trainee.firstName} ${trainee.lastName}`,
                         recipientPublicName: `${trainee.firstName} ${trainee.lastName}`,
                         courseTitle: course.title,
@@ -853,7 +1092,9 @@ async function main() {
                         status: isRevoked ? "revoked" : "issued",
                         revokedAt: isRevoked ? dateDaysAgo(1) : null,
                         revokedBy: isRevoked ? admin._id : null,
-                        revocationReason: isRevoked ? "Synthetic revocation fixture for frontend testing." : null,
+                        revocationReason: isRevoked
+                            ? "Synthetic revocation fixture for frontend testing."
+                            : null,
                         createdAt: enrollment.completedAt ?? now,
                         updatedAt: now
                     });
@@ -869,21 +1110,36 @@ async function main() {
                 const startsAt = isDeadline
                     ? (course.endDate ?? new Date(Date.now() + 14 * DAY_MS))
                     : (course.startDate ?? new Date(Date.now() + 7 * DAY_MS));
-                const cancelled = course.status === "cancelled" || (eventIndex === 1 && course.status === "archived");
-                const eventId = stableObjectId(options.dataset, "calendar-event", `${courseId}:${eventIndex}`);
+                const cancelled =
+                    course.status === "cancelled" ||
+                    (eventIndex === 1 && course.status === "archived");
+                const eventId = stableObjectId(
+                    options.dataset,
+                    "calendar-event",
+                    `${courseId}:${eventIndex}`
+                );
                 const reminderMinutes = [15, 30, 60, 1440][eventIndex % 4];
-                const reminderAt = new Date(new Date(startsAt).getTime() - reminderMinutes * 60 * 1000);
+                const reminderAt = new Date(
+                    new Date(startsAt).getTime() - reminderMinutes * 60 * 1000
+                );
 
                 records.calendarEvents.push({
                     _id: eventId,
                     org: course.org,
                     course: course._id,
                     createdBy: admin._id,
-                    title: isDeadline ? `${course.title} - Completion deadline` : `${course.title} - Live learning session`,
-                    description: isDeadline ? "Synthetic course deadline event." : "Synthetic trainer-led learning session.",
+                    title: isDeadline
+                        ? `${course.title} - Completion deadline`
+                        : `${course.title} - Live learning session`,
+                    description: isDeadline
+                        ? "Synthetic course deadline event."
+                        : "Synthetic trainer-led learning session.",
                     category: isDeadline ? "deadline" : "session",
                     startsAt,
-                    endsAt: new Date(new Date(startsAt).getTime() + (isDeadline ? 30 : 90) * 60 * 1000),
+                    endsAt: new Date(
+                        new Date(startsAt).getTime() +
+                            (isDeadline ? 30 : 90) * 60 * 1000
+                    ),
                     timeZone: "Asia/Kolkata",
                     location: isDeadline ? "" : "Online learning room",
                     meetingUrl: "",
@@ -899,7 +1155,11 @@ async function main() {
 
                 if (!cancelled) {
                     records.deadlineDispatches.push({
-                        _id: stableObjectId(options.dataset, "deadline-dispatch", `${courseId}:${eventIndex}`),
+                        _id: stableObjectId(
+                            options.dataset,
+                            "deadline-dispatch",
+                            `${courseId}:${eventIndex}`
+                        ),
                         key: `demo:${options.dataset}:${courseId}:${eventIndex}`,
                         source: eventId,
                         at: startsAt,
@@ -910,20 +1170,23 @@ async function main() {
                 }
             }
 
-            records.auditLogs.push(buildAuditRecord(options.dataset, {
-                scope: "organization",
-                organizationId: course.org,
-                actor: admin,
-                actorRole: "admin",
-                action: "course.demo_fixture.created",
-                category: "courses",
-                description: "Synthetic course lifecycle fixture created for frontend testing.",
-                resourceType: "course",
-                resourceId: course._id,
-                resourceName: course.title,
-                occurredAt: course.createdAt ?? now,
-                metadata: { courseStatus: course.status }
-            }));
+            records.auditLogs.push(
+                buildAuditRecord(options.dataset, {
+                    scope: "organization",
+                    organizationId: course.org,
+                    actor: admin,
+                    actorRole: "admin",
+                    action: "course.demo_fixture.created",
+                    category: "courses",
+                    description:
+                        "Synthetic course lifecycle fixture created for frontend testing.",
+                    resourceType: "course",
+                    resourceId: course._id,
+                    resourceName: course.title,
+                    occurredAt: course.createdAt ?? now,
+                    metadata: { courseStatus: course.status }
+                })
+            );
         }
 
         /*
@@ -944,17 +1207,33 @@ async function main() {
 
             if (!admin || !reporters.length) continue;
 
-            for (let index = 0; index < options.supportCasesPerOrg; index += 1) {
+            for (
+                let index = 0;
+                index < options.supportCasesPerOrg;
+                index += 1
+            ) {
                 const reporterEntry = reporters[index % reporters.length];
                 const reporter = reporterEntry.user;
-                const status = SUPPORT_STATUSES[index % SUPPORT_STATUSES.length];
-                const priority = ["low", "normal", "high", "critical"][index % 4];
+                const status =
+                    SUPPORT_STATUSES[index % SUPPORT_STATUSES.length];
+                const priority = ["low", "normal", "high", "critical"][
+                    index % 4
+                ];
                 const confidential = index % 19 === 0;
-                const caseId = stableObjectId(options.dataset, "support-case", `${String(org._id)}:${index}`);
+                const caseId = stableObjectId(
+                    options.dataset,
+                    "support-case",
+                    `${String(org._id)}:${index}`
+                );
                 const assigned = status === "submitted" ? null : admin._id;
                 const hasAttachment = index % 10 === 0;
                 const history = [
-                    { action: "submitted", actor: reporter._id, at: dateDaysAgo(30 - (index % 20)), reason: "Synthetic demo case created." }
+                    {
+                        action: "submitted",
+                        actor: reporter._id,
+                        at: dateDaysAgo(30 - (index % 20)),
+                        reason: "Synthetic demo case created."
+                    }
                 ];
                 if (status !== "submitted") {
                     history.push({
@@ -980,8 +1259,16 @@ async function main() {
                         "Training schedule clarification",
                         "Certificate verification question"
                     ][index % 6],
-                    description: "This synthetic support case is included to exercise list filters, status transitions, priority badges, conversation history and detail views.",
-                    category: ["technical", "course", "assessment", "access", "video", "certificate"][index % 6],
+                    description:
+                        "This synthetic support case is included to exercise list filters, status transitions, priority badges, conversation history and detail views.",
+                    category: [
+                        "technical",
+                        "course",
+                        "assessment",
+                        "access",
+                        "video",
+                        "certificate"
+                    ][index % 6],
                     priority,
                     confidential,
                     authorizedHandlers: confidential ? [admin._id] : [],
@@ -1000,7 +1287,11 @@ async function main() {
                 });
 
                 records.caseMessages.push({
-                    _id: stableObjectId(options.dataset, "case-message", `${String(caseId)}:reporter`),
+                    _id: stableObjectId(
+                        options.dataset,
+                        "case-message",
+                        `${String(caseId)}:reporter`
+                    ),
                     case: caseId,
                     author: reporter._id,
                     visibility: "public",
@@ -1011,7 +1302,11 @@ async function main() {
 
                 if (assigned) {
                     records.caseMessages.push({
-                        _id: stableObjectId(options.dataset, "case-message", `${String(caseId)}:handler`),
+                        _id: stableObjectId(
+                            options.dataset,
+                            "case-message",
+                            `${String(caseId)}:handler`
+                        ),
                         case: caseId,
                         author: admin._id,
                         visibility: index % 5 === 0 ? "internal" : "public",
@@ -1022,11 +1317,17 @@ async function main() {
                 }
 
                 if (hasAttachment) {
-                    const attachment = supportAttachmentBuffers[
-                        Math.floor(index / 10) % supportAttachmentBuffers.length
-                    ];
+                    const attachment =
+                        supportAttachmentBuffers[
+                            Math.floor(index / 10) %
+                                supportAttachmentBuffers.length
+                        ];
                     records.caseAttachments.push({
-                        _id: stableObjectId(options.dataset, "case-attachment", String(caseId)),
+                        _id: stableObjectId(
+                            options.dataset,
+                            "case-attachment",
+                            String(caseId)
+                        ),
                         case: caseId,
                         uploadedBy: reporter._id,
                         name: attachment.filename,
@@ -1038,20 +1339,23 @@ async function main() {
                     });
                 }
 
-                records.auditLogs.push(buildAuditRecord(options.dataset, {
-                    scope: "organization",
-                    organizationId: org._id,
-                    actor: reporter,
-                    actorRole: reporterEntry.membership.role,
-                    action: "support.case.submitted",
-                    category: "support",
-                    description: "Synthetic support case submission for frontend audit testing.",
-                    resourceType: "support_case",
-                    resourceId: caseId,
-                    resourceName: `ASC-${String(caseId).slice(-8)}`,
-                    severity: priority === "critical" ? "critical" : "info",
-                    occurredAt: dateDaysAgo(30 - (index % 20))
-                }));
+                records.auditLogs.push(
+                    buildAuditRecord(options.dataset, {
+                        scope: "organization",
+                        organizationId: org._id,
+                        actor: reporter,
+                        actorRole: reporterEntry.membership.role,
+                        action: "support.case.submitted",
+                        category: "support",
+                        description:
+                            "Synthetic support case submission for frontend audit testing.",
+                        resourceType: "support_case",
+                        resourceId: caseId,
+                        resourceName: `ASC-${String(caseId).slice(-8)}`,
+                        severity: priority === "critical" ? "critical" : "info",
+                        occurredAt: dateDaysAgo(30 - (index % 20))
+                    })
+                );
             }
         }
 
@@ -1062,7 +1366,11 @@ async function main() {
          */
         for (let index = 0; index < 20; index += 1) {
             const status = SUPPORT_STATUSES[index % SUPPORT_STATUSES.length];
-            const caseId = stableObjectId(options.dataset, "platform-support-case", String(index));
+            const caseId = stableObjectId(
+                options.dataset,
+                "platform-support-case",
+                String(index)
+            );
             records.supportCases.push({
                 _id: caseId,
                 reference: `ASC-PLATFORM-${String(index + 1).padStart(4, "0")}`,
@@ -1071,27 +1379,46 @@ async function main() {
                 reporter: platformAdmin._id,
                 reporterRole: "platform_admin",
                 subject: "Platform operations demonstration case",
-                description: "Synthetic platform-level support case for testing platform operations analytics.",
-                category: ["technical", "security", "privacy", "suggestion"][index % 4],
+                description:
+                    "Synthetic platform-level support case for testing platform operations analytics.",
+                category: ["technical", "security", "privacy", "suggestion"][
+                    index % 4
+                ],
                 priority: ["low", "normal", "high", "critical"][index % 4],
                 confidential: index % 5 === 0,
                 authorizedHandlers: index % 5 === 0 ? [platformAdmin._id] : [],
                 assignedTo: platformAdmin._id,
                 status,
-                resolution: ["resolved", "closed"].includes(status) ? "Synthetic platform case resolution." : "",
+                resolution: ["resolved", "closed"].includes(status)
+                    ? "Synthetic platform case resolution."
+                    : "",
                 route: "platform-support",
                 revision: 2,
                 attachmentCount: 0,
                 escalatedCase: null,
                 history: [
-                    { action: "submitted", actor: platformAdmin._id, at: dateDaysAgo(12), reason: "Synthetic platform case." },
-                    { action: status, actor: platformAdmin._id, at: dateDaysAgo(3), reason: "Synthetic lifecycle fixture." }
+                    {
+                        action: "submitted",
+                        actor: platformAdmin._id,
+                        at: dateDaysAgo(12),
+                        reason: "Synthetic platform case."
+                    },
+                    {
+                        action: status,
+                        actor: platformAdmin._id,
+                        at: dateDaysAgo(3),
+                        reason: "Synthetic lifecycle fixture."
+                    }
                 ],
                 createdAt: dateDaysAgo(12),
                 updatedAt: dateDaysAgo(3)
             });
             records.caseMessages.push({
-                _id: stableObjectId(options.dataset, "case-message", `${String(caseId)}:platform`),
+                _id: stableObjectId(
+                    options.dataset,
+                    "case-message",
+                    `${String(caseId)}:platform`
+                ),
                 case: caseId,
                 author: platformAdmin._id,
                 visibility: "public",
@@ -1099,34 +1426,44 @@ async function main() {
                 createdAt: dateDaysAgo(3),
                 updatedAt: dateDaysAgo(3)
             });
-            records.auditLogs.push(buildAuditRecord(options.dataset, {
-                scope: "platform",
-                actor: platformAdmin,
-                actorRole: "platform_admin",
-                action: "support.platform_case.created",
-                category: "support",
-                description: "Synthetic platform support case created for operations dashboard testing.",
-                resourceType: "support_case",
-                resourceId: caseId,
-                resourceName: `ASC-PLATFORM-${index + 1}`,
-                occurredAt: dateDaysAgo(12)
-            }));
+            records.auditLogs.push(
+                buildAuditRecord(options.dataset, {
+                    scope: "platform",
+                    actor: platformAdmin,
+                    actorRole: "platform_admin",
+                    action: "support.platform_case.created",
+                    category: "support",
+                    description:
+                        "Synthetic platform support case created for operations dashboard testing.",
+                    resourceType: "support_case",
+                    resourceId: caseId,
+                    resourceName: `ASC-PLATFORM-${index + 1}`,
+                    occurredAt: dateDaysAgo(12)
+                })
+            );
         }
 
         /*
          * Fanout jobs are marked finished so a live worker cannot send
          * duplicate synthetic notifications to real recipients.
          */
-        for (const announcement of announcements.filter((item) => item.status === "published")) {
+        for (const announcement of announcements.filter(
+            (item) => item.status === "published"
+        )) {
             records.notificationFanouts.push({
-                _id: stableObjectId(options.dataset, "notification-fanout", String(announcement._id)),
+                _id: stableObjectId(
+                    options.dataset,
+                    "notification-fanout",
+                    String(announcement._id)
+                ),
                 eventKey: `demo:${options.dataset}:announcement:${String(announcement._id)}`,
                 org: announcement.org,
                 course: null,
                 audience: announcement.audience ?? "everyone",
                 kind: "announcement_published",
                 title: announcement.title,
-                message: "Synthetic completed fanout fixture; no recipient delivery is pending.",
+                message:
+                    "Synthetic completed fanout fixture; no recipient delivery is pending.",
                 path: "/workspace/announcements",
                 category: "announcements",
                 critical: false,
@@ -1148,19 +1485,22 @@ async function main() {
          * administrator only as the reviewing actor, never as a tenant member.
          */
         for (const application of records.applicationOrganizations) {
-            records.auditLogs.push(buildAuditRecord(options.dataset, {
-                scope: "platform",
-                actor: platformAdmin,
-                actorRole: "platform_admin",
-                action: `organization.application.${application.status}`,
-                category: "organizations",
-                description: `Synthetic organization application in ${application.status} state.`,
-                resourceType: "organization",
-                resourceId: application._id,
-                resourceName: application.name,
-                occurredAt: application.statusChangedAt ?? application.createdAt,
-                metadata: { applicationStatus: application.status }
-            }));
+            records.auditLogs.push(
+                buildAuditRecord(options.dataset, {
+                    scope: "platform",
+                    actor: platformAdmin,
+                    actorRole: "platform_admin",
+                    action: `organization.application.${application.status}`,
+                    category: "organizations",
+                    description: `Synthetic organization application in ${application.status} state.`,
+                    resourceType: "organization",
+                    resourceId: application._id,
+                    resourceName: application.name,
+                    occurredAt:
+                        application.statusChangedAt ?? application.createdAt,
+                    metadata: { applicationStatus: application.status }
+                })
+            );
         }
 
         /*
@@ -1175,10 +1515,22 @@ async function main() {
                 supportEmail: "support@ascendra-demo.test",
                 allowOrganizationApplications: true,
                 issueCategories: [
-                    "technical", "authentication", "upload_download", "video",
-                    "course", "assessment", "enrollment", "organization_access",
-                    "permissions", "security", "privacy", "data_exposure",
-                    "misconduct", "complaint", "suggestion", "other"
+                    "technical",
+                    "authentication",
+                    "upload_download",
+                    "video",
+                    "course",
+                    "assessment",
+                    "enrollment",
+                    "organization_access",
+                    "permissions",
+                    "security",
+                    "privacy",
+                    "data_exposure",
+                    "misconduct",
+                    "complaint",
+                    "suggestion",
+                    "other"
                 ],
                 updatedBy: platformAdmin._id,
                 createdAt: now,
@@ -1213,19 +1565,43 @@ async function main() {
 
         console.log("\nWriting applicant identities and applications...");
         await insertMissing(User, records.applicantUsers, "Applicant User");
-        await insertMissing(Organization, records.applicationOrganizations, "Organization Application");
+        await insertMissing(
+            Organization,
+            records.applicationOrganizations,
+            "Organization Application"
+        );
 
         console.log("\nWriting linked operational and learning fixtures...");
         const insertionPlan = [
             [Session, records.sessions, "Revoked Session"],
-            [ProfessionalProfile, records.professionalProfiles, "Professional Profile"],
-            [NotificationPreference, records.notificationPreferences, "Notification Preference"],
-            [MembershipHistory, records.membershipHistory, "Membership History"],
+            [
+                ProfessionalProfile,
+                records.professionalProfiles,
+                "Professional Profile"
+            ],
+            [
+                NotificationPreference,
+                records.notificationPreferences,
+                "Notification Preference"
+            ],
+            [
+                MembershipHistory,
+                records.membershipHistory,
+                "Membership History"
+            ],
             [CourseCurriculum, records.curricula, "Course Curriculum"],
-            [CurriculumSnapshot, records.curriculumSnapshots, "Curriculum Snapshot"],
+            [
+                CurriculumSnapshot,
+                records.curriculumSnapshots,
+                "Curriculum Snapshot"
+            ],
             [QuestionBank, records.questionBank, "Question Bank"],
             [Questionnaire, records.questionnaires, "Questionnaire"],
-            [QuestionnaireResponse, records.questionnaireResponses, "Questionnaire Response"],
+            [
+                QuestionnaireResponse,
+                records.questionnaireResponses,
+                "Questionnaire Response"
+            ],
             [Certificate, records.certificates, "Certificate"],
             [CalendarEvent, records.calendarEvents, "Calendar Event"],
             [DeadlineDispatch, records.deadlineDispatches, "Deadline Dispatch"],
@@ -1233,14 +1609,24 @@ async function main() {
             [CaseMessage, records.caseMessages, "Case Message"],
             [CaseAttachment, records.caseAttachments, "Case Attachment"],
             [Notification, records.notifications, "Notification"],
-            [NotificationDelivery, records.notificationDeliveries, "Notification Delivery"],
-            [NotificationFanout, records.notificationFanouts, "Notification Fanout"],
+            [
+                NotificationDelivery,
+                records.notificationDeliveries,
+                "Notification Delivery"
+            ],
+            [
+                NotificationFanout,
+                records.notificationFanouts,
+                "Notification Fanout"
+            ],
             [AuditLog, records.auditLogs, "Audit Log"]
         ];
 
         for (const [Model, docs, label] of insertionPlan) {
             const result = await insertMissing(Model, docs, label);
-            console.log(`  ${label.padEnd(28)} inserted ${result.inserted} | existing ${result.existing}`);
+            console.log(
+                `  ${label.padEnd(28)} inserted ${result.inserted} | existing ${result.existing}`
+            );
         }
 
         // Seed timestamps only on insert; automatic timestamps would conflict
@@ -1258,10 +1644,18 @@ async function main() {
         );
 
         console.log("\nExtended demo seeding completed.");
-        console.log("All generated events and records are synthetic development fixtures.");
-        console.log("No active refresh-token sessions or password-reset tokens were created.");
-        console.log("No upload intents were created because upload intents must originate from real upload workflows.");
-        console.log("Organization application fixtures have no membership; the platform administrator remains outside all tenants.");
+        console.log(
+            "All generated events and records are synthetic development fixtures."
+        );
+        console.log(
+            "No active refresh-token sessions or password-reset tokens were created."
+        );
+        console.log(
+            "No upload intents were created because upload intents must originate from real upload workflows."
+        );
+        console.log(
+            "Organization application fixtures have no membership; the platform administrator remains outside all tenants."
+        );
     } finally {
         await disconnectDatabase();
     }

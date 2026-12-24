@@ -1,4 +1,3 @@
-
 /**
  * seed-course-content.js
  *
@@ -49,21 +48,12 @@ import CourseMaterial from "../src/modules/courseMaterials/courseMaterial.model.
 import LearningProgress from "../src/modules/learningProgress/learningProgress.model.js";
 import { CurriculumSnapshot } from "../src/modules/courses/curriculum/courseCurriculum.model.js";
 
-import {
-    reconcileCourseContentCurriculum
-} from "./lib/reconcile-course-content-curriculum.js";
+import { reconcileCourseContentCurriculum } from "./lib/reconcile-course-content-curriculum.js";
 
-import {
-    ELIGIBLE_ENROLLMENT_STATUSES
-} from "./lib/course-curriculum-integrity.js";
+import { ELIGIBLE_ENROLLMENT_STATUSES } from "./lib/course-curriculum-integrity.js";
 
-import {
-    verifyCourseMaterialResource
-} from "../src/modules/courseMaterials/courseMaterial.storage.js";
-import {
-    courseMaterialType,
-    listSeedAssets
-} from "./lib/seed-assets.js";
+import { verifyCourseMaterialResource } from "../src/modules/courseMaterials/courseMaterial.storage.js";
+import { courseMaterialType, listSeedAssets } from "./lib/seed-assets.js";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -129,7 +119,15 @@ export function parseArgs(argv) {
         const token = inlineValue ? argument.slice(0, equals) : argument;
 
         if (
-            ["--apply", "--upload", "--json", "--resume", "--restart", "--help", "-h"].includes(token) &&
+            [
+                "--apply",
+                "--upload",
+                "--json",
+                "--resume",
+                "--restart",
+                "--help",
+                "-h"
+            ].includes(token) &&
             inlineValue
         ) {
             throw new Error(`${token} does not accept a value.`);
@@ -196,9 +194,7 @@ export function parseArgs(argv) {
             options[key] < 0 ||
             options[key] > 10000
         ) {
-            throw new Error(
-                `--${key} must be an integer between 0 and 10000.`
-            );
+            throw new Error(`--${key} must be an integer between 0 and 10000.`);
         }
     }
 
@@ -241,10 +237,7 @@ function getCourseCheckpointPath(dataset) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
-    return path.join(
-        SEED_PROGRESS_DIR,
-        `${datasetSlug}-course-content.json`
-    );
+    return path.join(SEED_PROGRESS_DIR, `${datasetSlug}-course-content.json`);
 }
 
 function formatEta(milliseconds) {
@@ -253,7 +246,9 @@ function formatEta(milliseconds) {
     if (minutes < 60) return `about ${minutes} min`;
     const hours = Math.floor(minutes / 60);
     const remaining = minutes % 60;
-    return remaining ? `about ${hours} hr ${remaining} min` : `about ${hours} hr`;
+    return remaining
+        ? `about ${hours} hr ${remaining} min`
+        : `about ${hours} hr`;
 }
 
 async function saveCourseCheckpoint(checkpointPath, checkpoint) {
@@ -296,9 +291,7 @@ async function loadCourseCheckpoint({
     if (!options.resume) return null;
 
     try {
-        const checkpoint = JSON.parse(
-            await readFile(checkpointPath, "utf8")
-        );
+        const checkpoint = JSON.parse(await readFile(checkpointPath, "utf8"));
         const matches =
             checkpoint.version === freshCheckpoint.version &&
             checkpoint.dataset === options.dataset &&
@@ -350,10 +343,7 @@ function stableUuid(dataset, key) {
     const hex = stableHex(dataset, key).slice(0, 32).split("");
 
     hex[12] = "4";
-    hex[16] = (
-        (Number.parseInt(hex[16], 16) & 0x3) |
-        0x8
-    ).toString(16);
+    hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
 
     const value = hex.join("");
 
@@ -436,9 +426,7 @@ async function getVideoFiles(directory) {
         });
     }
 
-    return files.sort((a, b) =>
-        a.originalName.localeCompare(b.originalName)
-    );
+    return files.sort((a, b) => a.originalName.localeCompare(b.originalName));
 }
 
 /**
@@ -446,7 +434,9 @@ async function getVideoFiles(directory) {
  * exists in the organized source directory before the seeder contacts storage.
  */
 async function getCourseDocumentFiles(directory) {
-    const sourceAssets = await listSeedAssets(directory, { maxBytes: 500 * 1024 * 1024 });
+    const sourceAssets = await listSeedAssets(directory, {
+        maxBytes: 500 * 1024 * 1024
+    });
     const assetsByName = new Map(
         sourceAssets.map((asset) => [asset.originalName, asset])
     );
@@ -509,10 +499,7 @@ async function buildCloudinaryInventory() {
         const resources = response?.resources ?? [];
 
         for (const resource of resources) {
-            if (
-                !resource?.public_id ||
-                !resource?.resource_type
-            ) {
+            if (!resource?.public_id || !resource?.resource_type) {
                 throw new Error(
                     "Cloudinary inventory returned an asset without its public ID or resource type."
                 );
@@ -554,13 +541,10 @@ async function buildCloudinaryInventory() {
  * @returns {object} Verified CourseMaterial file metadata.
  */
 function verifyInventoryAsset(resource, expected) {
-    const expectedFolder =
-        `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
+    const expectedFolder = `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
 
     if (resource.type !== "authenticated") {
-        throw new Error(
-            `Asset '${expected.publicId}' is not authenticated.`
-        );
+        throw new Error(`Asset '${expected.publicId}' is not authenticated.`);
     }
 
     if (resource.asset_folder !== expectedFolder) {
@@ -591,23 +575,25 @@ function verifyInventoryAsset(resource, expected) {
  * @returns {Promise<object>} Verified file metadata.
  */
 async function uploadMissingAsset(expected) {
-    const assetFolder =
-        `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
+    const assetFolder = `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
 
     let resource;
 
     if (expected.resourceType === "video") {
-        resource = await cloudinary.uploader.upload(expected.videoFile.filePath, {
-            resource_type: "video",
-            type: "authenticated",
-            asset_folder: assetFolder,
-            public_id: expected.publicId,
-            timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
-            overwrite: false,
-            unique_filename: false,
-            use_filename: false,
-            chunk_size: 6 * 1024 * 1024
-        });
+        resource = await cloudinary.uploader.upload(
+            expected.videoFile.filePath,
+            {
+                resource_type: "video",
+                type: "authenticated",
+                asset_folder: assetFolder,
+                public_id: expected.publicId,
+                timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
+                overwrite: false,
+                unique_filename: false,
+                use_filename: false,
+                chunk_size: 6 * 1024 * 1024
+            }
+        );
     } else {
         resource = await uploadBuffer(expected.buffer, {
             resource_type: "raw",
@@ -668,8 +654,7 @@ async function findOrUploadAsset(input) {
         public_id: input.publicId,
         resource_type: input.resourceType,
         type: "authenticated",
-        asset_folder:
-            `${CLOUDINARY_FOLDER_PREFIX}/${input.orgId}/${input.courseId}`,
+        asset_folder: `${CLOUDINARY_FOLDER_PREFIX}/${input.orgId}/${input.courseId}`,
         bytes: input.size,
         format: file.format,
         duration: file.durationSeconds
@@ -727,9 +712,7 @@ async function insertMissing(
 
         inserted += result.length;
 
-        console.log(
-            `  ${label}: ${inserted}/${missing.length} inserted`
-        );
+        console.log(`  ${label}: ${inserted}/${missing.length} inserted`);
     }
 
     return {
@@ -761,10 +744,10 @@ function createProgress({
     } else if (enrollmentStatus === "in_progress") {
         const bucket =
             Number.parseInt(
-                stableHex(
-                    dataset,
-                    `${enrollment._id}:${materialId}`
-                ).slice(0, 2),
+                stableHex(dataset, `${enrollment._id}:${materialId}`).slice(
+                    0,
+                    2
+                ),
                 16
             ) % 100;
 
@@ -776,10 +759,7 @@ function createProgress({
                   : "not_started";
     }
 
-    const duration = Math.max(
-        0,
-        Math.floor(durationSeconds ?? 0)
-    );
+    const duration = Math.max(0, Math.floor(durationSeconds ?? 0));
 
     const watchedSeconds =
         duration > 0 && status === "completed"
@@ -787,15 +767,11 @@ function createProgress({
             : status === "in_progress" && duration > 0
               ? Math.max(
                     1,
-                    Math.floor(
-                        duration *
-                        (0.2 + (materialIndex % 5) * 0.12)
-                    )
+                    Math.floor(duration * (0.2 + (materialIndex % 5) * 0.12))
                 )
               : 0;
 
-    const positionSeconds =
-        status === "completed" ? duration : watchedSeconds;
+    const positionSeconds = status === "completed" ? duration : watchedSeconds;
 
     const startedAt =
         status === "not_started"
@@ -816,31 +792,18 @@ function createProgress({
         positionSeconds,
         watchedSeconds,
         watchedRanges:
-            watchedSeconds > 0
-                ? [{ start: 0, end: watchedSeconds }]
-                : [],
+            watchedSeconds > 0 ? [{ start: 0, end: watchedSeconds }] : [],
         maxPositionSeconds: positionSeconds,
         lastPlaybackAt:
-            status === "not_started"
-                ? null
-                : (enrollment.updatedAt ?? now),
+            status === "not_started" ? null : (enrollment.updatedAt ?? now),
         playbackRevision:
-            status === "completed"
-                ? 4
-                : status === "in_progress"
-                  ? 2
-                  : 0,
-        playbackVerified:
-            duration > 0 && status !== "not_started",
+            status === "completed" ? 4 : status === "in_progress" ? 2 : 0,
+        playbackVerified: duration > 0 && status !== "not_started",
         startedAt,
         lastAccessedAt:
-            status === "not_started"
-                ? null
-                : (enrollment.updatedAt ?? now),
+            status === "not_started" ? null : (enrollment.updatedAt ?? now),
         completedAt:
-            status === "completed"
-                ? (enrollment.completedAt ?? now)
-                : null,
+            status === "completed" ? (enrollment.completedAt ?? now) : null,
         createdAt: startedAt ?? enrollment.enrolledAt ?? now,
         updatedAt: enrollment.updatedAt ?? now
     };
@@ -890,13 +853,11 @@ async function processCourse({
     }
 
     const enrollmentRows = enrollments.filter(
-        (enrollment) =>
-            String(enrollment.org) === String(course.org)
+        (enrollment) => String(enrollment.org) === String(course.org)
     );
 
-    const eligibleEnrollments = enrollmentRows.filter(
-        (enrollment) =>
-            ELIGIBLE_ENROLLMENT_STATUSES.includes(enrollment.status)
+    const eligibleEnrollments = enrollmentRows.filter((enrollment) =>
+        ELIGIBLE_ENROLLMENT_STATUSES.includes(enrollment.status)
     );
 
     const materialRecords = [];
@@ -931,16 +892,31 @@ async function processCourse({
 
     // Keep existing materials in the plan when a later run increases the count.
     const documentLimit = Math.min(options.pdfsPerCourse, documents.length);
-    const rotation = documentLimit ? (coursePosition * options.pdfsPerCourse) % documents.length : 0;
-    const candidates = [...documents.slice(rotation), ...documents.slice(0, rotation)].map((document) => {
+    const rotation = documentLimit
+        ? (coursePosition * options.pdfsPerCourse) % documents.length
+        : 0;
+    const candidates = [
+        ...documents.slice(rotation),
+        ...documents.slice(0, rotation)
+    ].map((document) => {
         const materialKey = `${courseId}:document:${document.key}`;
-        return { document, materialKey, id: stableObjectId(options.dataset, `material:${materialKey}`) };
+        return {
+            document,
+            materialKey,
+            id: stableObjectId(options.dataset, `material:${materialKey}`)
+        };
     });
-    const existingIds = documentLimit ? new Set((await CourseMaterial.distinct("_id", {
-        org: course.org,
-        course: course._id,
-        _id: { $in: candidates.map(({ id }) => id) }
-    })).map(String)) : new Set();
+    const existingIds = documentLimit
+        ? new Set(
+              (
+                  await CourseMaterial.distinct("_id", {
+                      org: course.org,
+                      course: course._id,
+                      _id: { $in: candidates.map(({ id }) => id) }
+                  })
+              ).map(String)
+          )
+        : new Set();
     const selectedDocuments = [
         ...candidates.filter(({ id }) => existingIds.has(String(id))),
         ...candidates.filter(({ id }) => !existingIds.has(String(id)))
@@ -949,9 +925,10 @@ async function processCourse({
     for (const { document, materialKey, id: materialId } of selectedDocuments) {
         const originalName = document.originalName;
         const buffer = document.buffer;
-        const publicId = document.resourceType === "raw"
-            ? `${stableUuid(options.dataset, `asset:${materialKey}`)}${document.extension}`
-            : stableUuid(options.dataset, `asset:${materialKey}`);
+        const publicId =
+            document.resourceType === "raw"
+                ? `${stableUuid(options.dataset, `asset:${materialKey}`)}${document.extension}`
+                : stableUuid(options.dataset, `asset:${materialKey}`);
 
         const existing = await findExistingMaterial(materialId);
 
@@ -985,10 +962,7 @@ async function processCourse({
                 file: { ...file, uploadedAt: now },
                 uploadedBy,
                 displayOrder: materialIndex + 1,
-                status:
-                    course.status === "archived"
-                        ? "archived"
-                        : "active",
+                status: course.status === "archived" ? "archived" : "active",
                 createdAt: now,
                 updatedAt: now
             });
@@ -1006,24 +980,19 @@ async function processCourse({
     ) {
         const video =
             videos[
-                ((options.skipCourses + courseIndex) *
-                    options.videosPerCourse +
+                ((options.skipCourses + courseIndex) * options.videosPerCourse +
                     videoIndex) %
                     videos.length
             ];
 
-        const materialKey =
-            `${courseId}:video:${videoIndex + 1}`;
+        const materialKey = `${courseId}:video:${videoIndex + 1}`;
 
         const materialId = stableObjectId(
             options.dataset,
             `material:${materialKey}`
         );
 
-        const publicId = stableUuid(
-            options.dataset,
-            `asset:${materialKey}`
-        );
+        const publicId = stableUuid(options.dataset, `asset:${materialKey}`);
 
         const existing = await findExistingMaterial(materialId);
 
@@ -1052,16 +1021,12 @@ async function processCourse({
                 org: course.org,
                 course: course._id,
                 title: `${course.title} - Video Lesson ${videoIndex + 1}`,
-                description:
-                    `Synthetic training video: ${path.basename(video.originalName, video.extension).replace(/[-_]/g, " ")}.`,
+                description: `Synthetic training video: ${path.basename(video.originalName, video.extension).replace(/[-_]/g, " ")}.`,
                 materialType: "video",
                 file: { ...file, uploadedAt: now },
                 uploadedBy,
                 displayOrder: materialIndex + 1,
-                status:
-                    course.status === "archived"
-                        ? "archived"
-                        : "active",
+                status: course.status === "archived" ? "archived" : "active",
                 createdAt: now,
                 updatedAt: now
             });
@@ -1105,21 +1070,19 @@ async function processCourse({
     const existingProgress =
         eligibleEnrollments.length && courseMaterials.length
             ? await LearningProgress.find({
-                org: course.org,
-                course: course._id,
-                trainee: {
-                    $in: eligibleEnrollments.map(
-                        (enrollment) => enrollment.trainee
-                    )
-                },
-                material: {
-                    $in: courseMaterials.map(
-                        (material) => material._id
-                    )
-                }
-            })
-                .select("trainee material")
-                .lean()
+                  org: course.org,
+                  course: course._id,
+                  trainee: {
+                      $in: eligibleEnrollments.map(
+                          (enrollment) => enrollment.trainee
+                      )
+                  },
+                  material: {
+                      $in: courseMaterials.map((material) => material._id)
+                  }
+              })
+                  .select("trainee material")
+                  .lean()
             : [];
 
     const progressPairKey = (traineeId, materialId) =>
@@ -1134,10 +1097,7 @@ async function processCourse({
 
     for (const material of courseMaterials) {
         for (const enrollment of eligibleEnrollments) {
-            const key = progressPairKey(
-                enrollment.trainee,
-                material._id
-            );
+            const key = progressPairKey(enrollment.trainee, material._id);
 
             if (existingProgressPairs.has(key)) continue;
 
@@ -1187,8 +1147,7 @@ async function processCourse({
             uploaded: assetsUploaded
         },
         progress: {
-            planned:
-                courseMaterials.length * eligibleEnrollments.length,
+            planned: courseMaterials.length * eligibleEnrollments.length,
             inserted: progressResult.inserted,
             existing: existingProgress.length
         },
@@ -1202,9 +1161,7 @@ async function processCourse({
  * @param {string[]} [argv] CLI arguments.
  * @returns {Promise<object|void>} Run summary or help.
  */
-export async function seedCourseContent(
-    argv = process.argv.slice(2)
-) {
+export async function seedCourseContent(argv = process.argv.slice(2)) {
     const options = parseArgs(argv);
 
     if (options.help) {
@@ -1231,9 +1188,7 @@ export async function seedCourseContent(
     }
 
     if (env.nodeEnv === "production") {
-        throw new Error(
-            "Refusing course content seeding in production."
-        );
+        throw new Error("Refusing course content seeding in production.");
     }
 
     const startedAt = new Date();
@@ -1250,10 +1205,7 @@ export async function seedCourseContent(
             );
         }
 
-        if (
-            options.apply &&
-            options.confirmDb !== databaseName
-        ) {
+        if (options.apply && options.confirmDb !== databaseName) {
             throw new Error(
                 `Database confirmation mismatch. Connected to '${databaseName}'.`
             );
@@ -1275,10 +1227,7 @@ export async function seedCourseContent(
                 ? await getVideoFiles(options.videoDir)
                 : [];
 
-        if (
-            options.videosPerCourse > 0 &&
-            !videos.length
-        ) {
+        if (options.videosPerCourse > 0 && !videos.length) {
             throw new Error(
                 `No supported video files found in '${options.videoDir}'.`
             );
@@ -1291,10 +1240,7 @@ export async function seedCourseContent(
 
         const prefix = `demo-${datasetSlug}-`;
 
-        const escapedPrefix = prefix.replace(
-            /[.*+?^${}()|[\]\\]/g,
-            "\\$&"
-        );
+        const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
         const organizations = await Organization.find({
             slug: new RegExp(`^${escapedPrefix}`),
@@ -1303,9 +1249,7 @@ export async function seedCourseContent(
             .select("_id")
             .lean();
 
-        const orgIds = organizations.map(
-            (item) => item._id
-        );
+        const orgIds = organizations.map((item) => item._id);
 
         const allCourses = await Course.find({
             org: { $in: orgIds },
@@ -1314,36 +1258,24 @@ export async function seedCourseContent(
             .sort({ org: 1, _id: 1 })
             .lean();
 
-        const skippedCourses = allCourses.slice(
-            0,
-            options.skipCourses
-        );
+        const skippedCourses = allCourses.slice(0, options.skipCourses);
 
-        const remainingCourses = allCourses.slice(
-            options.skipCourses
-        );
+        const remainingCourses = allCourses.slice(options.skipCourses);
 
         const courses =
             options.maxCourses === 0
                 ? remainingCourses
-                : remainingCourses.slice(
-                    0,
-                    options.maxCourses
-                );
+                : remainingCourses.slice(0, options.maxCourses);
 
-        const selectedCourseIds = courses.map(
-            (course) => String(course._id)
-        );
-        const courseCheckpointPath = getCourseCheckpointPath(
-            options.dataset
-        );
+        const selectedCourseIds = courses.map((course) => String(course._id));
+        const courseCheckpointPath = getCourseCheckpointPath(options.dataset);
         const courseCheckpoint = options.apply
             ? await loadCourseCheckpoint({
-                checkpointPath: courseCheckpointPath,
-                options,
-                databaseName,
-                selectedCourseIds
-            })
+                  checkpointPath: courseCheckpointPath,
+                  options,
+                  databaseName,
+                  selectedCourseIds
+              })
             : null;
         const completedCourseIds = new Set(
             courseCheckpoint?.completedCourseIds ?? []
@@ -1356,15 +1288,10 @@ export async function seedCourseContent(
                 coursePosition: options.skipCourses + courseIndex
             }))
             .filter(
-                ({ course }) =>
-                    !completedCourseIds.has(String(course._id))
+                ({ course }) => !completedCourseIds.has(String(course._id))
             );
-        const coursesToProcess = courseEntries.map(
-            ({ course }) => course
-        );
-        const courseIds = coursesToProcess.map(
-            (course) => course._id
-        );
+        const coursesToProcess = courseEntries.map(({ course }) => course);
+        const courseIds = coursesToProcess.map((course) => course._id);
 
         const enrollments = await Enrollment.find({
             org: { $in: orgIds },
@@ -1388,32 +1315,23 @@ export async function seedCourseContent(
             documents.length
         );
 
-        const perCourse =
-            effectiveDocumentCount + options.videosPerCourse;
+        const perCourse = effectiveDocumentCount + options.videosPerCourse;
 
-        const plannedMaterials =
-            coursesToProcess.length * perCourse;
+        const plannedMaterials = coursesToProcess.length * perCourse;
 
         const eligibleEnrollmentCount = coursesToProcess.reduce(
             (total, course) =>
                 total +
-                (
-                    enrollmentsByCourse.get(
-                        String(course._id)
-                    ) ?? []
-                ).filter(
+                (enrollmentsByCourse.get(String(course._id)) ?? []).filter(
                     (enrollment) =>
                         ELIGIBLE_ENROLLMENT_STATUSES.includes(
                             enrollment.status
-                        ) &&
-                        String(enrollment.org) ===
-                            String(course.org)
+                        ) && String(enrollment.org) === String(course.org)
                 ).length,
             0
         );
 
-        const plannedProgress =
-            eligibleEnrollmentCount * perCourse;
+        const plannedProgress = eligibleEnrollmentCount * perCourse;
 
         console.log(
             "\nASCENDRA COURSE CONTENT SEEDER\n------------------------------"
@@ -1426,7 +1344,9 @@ export async function seedCourseContent(
         console.log(`Eligible courses: ${allCourses.length}`);
         console.log(`Skipped before selection: ${skippedCourses.length}`);
         console.log(`Course range selected: ${courses.length}`);
-        console.log(`Already complete in checkpoint: ${completedCourseIds.size}`);
+        console.log(
+            `Already complete in checkpoint: ${completedCourseIds.size}`
+        );
         console.log(`Courses remaining this run: ${coursesToProcess.length}`);
 
         console.log(
@@ -1519,17 +1439,13 @@ export async function seedCourseContent(
         };
 
         const snapshotsBefore =
-            await CurriculumSnapshot.countDocuments(
-                snapshotScope
-            );
+            await CurriculumSnapshot.countDocuments(snapshotScope);
 
         console.log(
             `\nStarting incremental processing for ${courses.length} courses.`
         );
 
-        console.log(
-            `Existing Cloudinary inventory entries: ${inventory.size}`
-        );
+        console.log(`Existing Cloudinary inventory entries: ${inventory.size}`);
 
         const processingStartedAt = Date.now();
 
@@ -1547,10 +1463,7 @@ export async function seedCourseContent(
                 documents,
                 videos,
                 inventory,
-                enrollments:
-                    enrollmentsByCourse.get(
-                        String(course._id)
-                    ) ?? [],
+                enrollments: enrollmentsByCourse.get(String(course._id)) ?? [],
                 now
             });
 
@@ -1558,9 +1471,7 @@ export async function seedCourseContent(
 
             if (courseCheckpoint && !outcome.skipped) {
                 completedCourseIds.add(String(course._id));
-                courseCheckpoint.completedCourseIds = [
-                    ...completedCourseIds
-                ];
+                courseCheckpoint.completedCourseIds = [...completedCourseIds];
                 courseCheckpoint.updatedAt = new Date().toISOString();
                 await saveCourseCheckpoint(
                     courseCheckpointPath,
@@ -1570,39 +1481,29 @@ export async function seedCourseContent(
 
             if (outcome.skipped) {
                 skippedSelectedCourses += 1;
-                console.warn(
-                    `  Skipped: ${outcome.reason}`
-                );
+                console.warn(`  Skipped: ${outcome.reason}`);
                 continue;
             }
 
             processedCourses += 1;
 
-            totalMaterialPlanned +=
-                outcome.materials.planned;
+            totalMaterialPlanned += outcome.materials.planned;
 
-            totalMaterialInserted +=
-                outcome.materials.inserted;
+            totalMaterialInserted += outcome.materials.inserted;
 
-            totalMaterialExisting +=
-                outcome.materials.existing;
+            totalMaterialExisting += outcome.materials.existing;
 
             totalMaterialStored += outcome.materials.stored;
 
-            totalProgressPlanned +=
-                outcome.progress.planned;
+            totalProgressPlanned += outcome.progress.planned;
 
-            totalProgressInserted +=
-                outcome.progress.inserted;
+            totalProgressInserted += outcome.progress.inserted;
 
-            totalProgressExisting +=
-                outcome.progress.existing;
+            totalProgressExisting += outcome.progress.existing;
 
-            totalAssetsReused +=
-                outcome.assets.reused;
+            totalAssetsReused += outcome.assets.reused;
 
-            totalAssetsUploaded +=
-                outcome.assets.uploaded;
+            totalAssetsUploaded += outcome.assets.uploaded;
 
             console.log(
                 `  Course saved: materials ${outcome.materials.inserted} inserted / ${outcome.materials.existing} existing; progress ${outcome.progress.inserted} inserted / ${outcome.progress.existing} existing`
@@ -1617,8 +1518,7 @@ export async function seedCourseContent(
             );
 
             const processedInThisRun = processingIndex + 1;
-            const coursesRemaining =
-                courseEntries.length - processedInThisRun;
+            const coursesRemaining = courseEntries.length - processedInThisRun;
             const averageCourseMs =
                 (Date.now() - processingStartedAt) / processedInThisRun;
             console.log(
@@ -1656,8 +1556,7 @@ export async function seedCourseContent(
             outcomes
                 .filter((item) => !item.skipped)
                 .reduce(
-                    (total, item) =>
-                        total + (item.curriculum?.[field] ?? 0),
+                    (total, item) => total + (item.curriculum?.[field] ?? 0),
                     0
                 );
 
@@ -1665,10 +1564,8 @@ export async function seedCourseContent(
             (item) =>
                 !item.skipped &&
                 !item.curriculum.draftsCreated &&
-                (
-                    item.curriculum.draftContentRowsModified ||
-                    item.curriculum.publishedPointerRowsModified
-                )
+                (item.curriculum.draftContentRowsModified ||
+                    item.curriculum.publishedPointerRowsModified)
         ).length;
 
         const createdCourses = sum("draftsCreated");
@@ -1718,9 +1615,7 @@ export async function seedCourseContent(
                         !item.curriculum.draftContentRowsModified &&
                         !item.curriculum.publishedPointerRowsModified
                 ).length,
-                contentRowsModified: sum(
-                    "draftContentRowsModified"
-                ),
+                contentRowsModified: sum("draftContentRowsModified"),
                 publishedPointerRowsModified: sum(
                     "publishedPointerRowsModified"
                 )
@@ -1739,9 +1634,7 @@ export async function seedCourseContent(
             },
 
             enrollments: {
-                eligibleForPublishedSnapshot: sum(
-                    "eligibleEnrollments"
-                ),
+                eligibleForPublishedSnapshot: sum("eligibleEnrollments"),
                 pinsModified: sum("enrollmentsPinned"),
                 alreadyPinned: sum("enrollmentsAlreadyPinned")
             },
@@ -1749,9 +1642,7 @@ export async function seedCourseContent(
             courses: outcomes
         };
 
-        console.log(
-            "\nCOURSE CONTENT SEEDING COMPLETED"
-        );
+        console.log("\nCOURSE CONTENT SEEDING COMPLETED");
 
         console.log(
             `Courses processed: ${processedCourses}; skipped: ${skippedSelectedCourses}`
@@ -1789,18 +1680,14 @@ export async function seedCourseContent(
             `Batch selection: eligible ${summary.eligibleCourses}; skipped ${summary.skippedBeforeSelection}; selected ${summary.selectedCourses}; processed ${summary.processedCourses}; skipped after selection ${summary.skippedSelectedCourses}`
         );
 
-        console.log(
-            `Run ID: ${runId}; completed: ${summary.completedAt}`
-        );
+        console.log(`Run ID: ${runId}; completed: ${summary.completedAt}`);
 
         console.log(
             "Each completed course was persisted independently. If a later course fails, rerun the same batch to resume."
         );
 
         if (options.json) {
-            console.log(
-                `SEED_JSON=${JSON.stringify(summary)}`
-            );
+            console.log(`SEED_JSON=${JSON.stringify(summary)}`);
         }
 
         return summary;

@@ -15,21 +15,44 @@ import {
 } from "./course-curriculum-integrity.js";
 
 const DEMO_CHAPTERS = [
-    "Course orientation and learning goals", "Baseline knowledge and expectations",
-    "Key terms and shared vocabulary", "Foundational concepts", "How the concepts connect",
-    "Principles and decision criteria", "Common tools and their purpose", "Selecting the right approach",
-    "Reading examples and reference material", "Quality and safety considerations",
-    "Planning a task", "Breaking work into manageable steps", "Demonstration: a worked example",
-    "Guided exercise: first attempt", "Guided exercise: review and improve",
-    "Troubleshooting common mistakes", "Using feedback to improve results", "Working through a realistic scenario",
-    "Applying the method to a new context", "Communicating decisions clearly", "Collaborating with stakeholders",
-    "Documenting work and outcomes", "Handling exceptions and risks", "Improving a process over time",
-    "Workplace case study", "Independent practice", "Knowledge review", "Applied skills checkpoint",
-    "Personal action plan", "Final reflection and next steps"
+    "Course orientation and learning goals",
+    "Baseline knowledge and expectations",
+    "Key terms and shared vocabulary",
+    "Foundational concepts",
+    "How the concepts connect",
+    "Principles and decision criteria",
+    "Common tools and their purpose",
+    "Selecting the right approach",
+    "Reading examples and reference material",
+    "Quality and safety considerations",
+    "Planning a task",
+    "Breaking work into manageable steps",
+    "Demonstration: a worked example",
+    "Guided exercise: first attempt",
+    "Guided exercise: review and improve",
+    "Troubleshooting common mistakes",
+    "Using feedback to improve results",
+    "Working through a realistic scenario",
+    "Applying the method to a new context",
+    "Communicating decisions clearly",
+    "Collaborating with stakeholders",
+    "Documenting work and outcomes",
+    "Handling exceptions and risks",
+    "Improving a process over time",
+    "Workplace case study",
+    "Independent practice",
+    "Knowledge review",
+    "Applied skills checkpoint",
+    "Personal action plan",
+    "Final reflection and next steps"
 ];
 const DEMO_SECTIONS = [
-    "Orientation and outcomes", "Core knowledge", "Tools and techniques",
-    "Guided practice", "Workplace application", "Assessment and reflection"
+    "Orientation and outcomes",
+    "Core knowledge",
+    "Tools and techniques",
+    "Guided practice",
+    "Workplace application",
+    "Assessment and reflection"
 ];
 
 function canonical(value) {
@@ -94,10 +117,14 @@ function addMaterials(existingSections, materialRefs) {
     }
     while (chapterCount < DEMO_CHAPTERS.length) {
         let section = sections.find(
-            (candidate) => (candidate.modules ?? []).length < DEMO_CHAPTERS.length / DEMO_SECTIONS.length
+            (candidate) =>
+                (candidate.modules ?? []).length <
+                DEMO_CHAPTERS.length / DEMO_SECTIONS.length
         );
         if (!section) {
-            section = sections.find((candidate) => !(candidate.modules ?? []).length);
+            section = sections.find(
+                (candidate) => !(candidate.modules ?? []).length
+            );
         }
         if (!section) break;
         const chapterNumber = chapterCount + 1;
@@ -106,13 +133,15 @@ function addMaterials(existingSections, materialRefs) {
         section.modules.push({
             id: `module-chapter-${String(chapterNumber).padStart(2, "0")}`,
             title: `Chapter ${String(chapterNumber).padStart(2, "0")}: ${chapterTitle}`,
-            lessons: [{
-                id: `lesson-chapter-${String(chapterNumber).padStart(2, "0")}`,
-                title: chapterTitle,
-                description: `Learn, practice, and apply this part of the course with a short guided activity.`,
-                required: true,
-                materials: []
-            }]
+            lessons: [
+                {
+                    id: `lesson-chapter-${String(chapterNumber).padStart(2, "0")}`,
+                    title: chapterTitle,
+                    description: `Learn, practice, and apply this part of the course with a short guided activity.`,
+                    required: true,
+                    materials: []
+                }
+            ]
         });
         chapterCount += 1;
         changed = true;
@@ -191,10 +220,19 @@ export async function reconcileCourseContentCurriculum({
                 ["published", "ongoing", "completed"].includes(course.status);
             const context = { orgId: course.org, courseId: course._id };
             const existingLessons = (draft?.sections ?? []).flatMap((section) =>
-                (section.modules ?? []).flatMap((module) => module.lessons ?? [])
+                (section.modules ?? []).flatMap(
+                    (module) => module.lessons ?? []
+                )
             );
-            if (publishedExpected && existingLessons.length && existingLessons.every((lesson) => lesson.required === false)) {
-                await validateCurriculumReferences(context, draft, { publishing: true, session });
+            if (
+                publishedExpected &&
+                existingLessons.length &&
+                existingLessons.every((lesson) => lesson.required === false)
+            ) {
+                await validateCurriculumReferences(context, draft, {
+                    publishing: true,
+                    session
+                });
             }
             const updated = addMaterials(draft?.sections, materialRefs);
             if (!draft) {

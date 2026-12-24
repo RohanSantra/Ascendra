@@ -645,16 +645,19 @@ async function uploadVerifiedCourseAsset({
     inventory
 }) {
     const resourceType = asset.resourceType;
-    const publicId = resourceType === "raw"
-        ? `${stableUuid(dataset, `course-file:${courseId}`)}${asset.extension}`
-        : stableUuid(dataset, `course-file:${courseId}`);
+    const publicId =
+        resourceType === "raw"
+            ? `${stableUuid(dataset, `course-file:${courseId}`)}${asset.extension}`
+            : stableUuid(dataset, `course-file:${courseId}`);
     const assetFolder = `ascendra/course-materials/${orgId}/${courseId}`;
-    const resource = (await uploadAuthenticatedSeedAsset({
-        asset,
-        publicId,
-        assetFolder,
-        inventory
-    })).resource;
+    const resource = (
+        await uploadAuthenticatedSeedAsset({
+            asset,
+            publicId,
+            assetFolder,
+            inventory
+        })
+    ).resource;
 
     return verifyCourseMaterialResource({
         resource,
@@ -913,14 +916,15 @@ function buildDataset(options, passwordHash) {
                 `trainer.${String(trainerIndex + 1).padStart(3, "0")}.${orgKey}@${options.dataset}.test`.toLowerCase();
             // Keep the minimum three demo trainers eligible for matching and
             // course assignment. Additional trainers retain lifecycle variety.
-            const membershipStatus = trainerIndex < 3
-                ? "approved"
-                : chooseStatus(rng, [
-                      ["approved", 0.82],
-                      ["pending", 0.12],
-                      ["rejected", 0.04],
-                      ["suspended", 0.02]
-                  ]);
+            const membershipStatus =
+                trainerIndex < 3
+                    ? "approved"
+                    : chooseStatus(rng, [
+                          ["approved", 0.82],
+                          ["pending", 0.12],
+                          ["rejected", 0.04],
+                          ["suspended", 0.02]
+                      ]);
             const membershipDate = offsetDate(-rng.int(3, 550));
             const membershipId = id("memberships", trainerKey);
             add("users", {
@@ -1253,16 +1257,31 @@ function buildDataset(options, passwordHash) {
         // Requirements include draft, ready, matched, assigned, cancelled and archived stages.
         const requirementTemplates = [
             { title: "Digital Workplace Support Cohort", status: "draft" },
-            { title: "Community Project Coordination Programme", status: "ready" },
-            { title: "Data Literacy Facilitator Requirement", status: "matched" },
+            {
+                title: "Community Project Coordination Programme",
+                status: "ready"
+            },
+            {
+                title: "Data Literacy Facilitator Requirement",
+                status: "matched"
+            },
             { title: "Professional Skills Trainer Cohort", status: "assigned" },
             { title: "Workplace Learning Programme", status: "assigned" },
-            { title: "Leadership Development Facilitator Cohort", status: "assigned" },
+            {
+                title: "Leadership Development Facilitator Cohort",
+                status: "assigned"
+            },
             { title: "Operations Support Trainer Cohort", status: "assigned" },
             { title: "Digital Skills Delivery Cohort", status: "assigned" },
             { title: "Archived Programme Delivery Cohort", status: "assigned" },
-            { title: "Archived Leadership Development Requirement", status: "archived" },
-            { title: "Cancelled Operations Support Requirement", status: "cancelled" }
+            {
+                title: "Archived Leadership Development Requirement",
+                status: "archived"
+            },
+            {
+                title: "Cancelled Operations Support Requirement",
+                status: "cancelled"
+            }
         ];
 
         /*
@@ -1274,8 +1293,10 @@ function buildDataset(options, passwordHash) {
         const requirementSpecs = Array.from(
             { length: options.requirementsPerOrg },
             (_, index) => {
-                const template = requirementTemplates[index % requirementTemplates.length];
-                const cycle = Math.floor(index / requirementTemplates.length) + 1;
+                const template =
+                    requirementTemplates[index % requirementTemplates.length];
+                const cycle =
+                    Math.floor(index / requirementTemplates.length) + 1;
 
                 return {
                     title: `${template.title} ${String(cycle).padStart(2, "0")}-${String(index + 1).padStart(3, "0")}`,
@@ -2059,7 +2080,9 @@ async function buildCloudinaryMaterials(options, dataset, applyWrites) {
         }
     );
     if (!documentAssets.length) {
-        throw new Error("No supported course documents are available in scripts/assets/course-materials/documents.");
+        throw new Error(
+            "No supported course documents are available in scripts/assets/course-materials/documents."
+        );
     }
     const inventory = await listAscendraCloudinaryAssets();
     let insertedMaterials = 0;
@@ -2076,7 +2099,8 @@ async function buildCloudinaryMaterials(options, dataset, applyWrites) {
             const materialId = course.materialId;
             let material = await CourseMaterial.findById(materialId).lean();
             if (!material) {
-                const asset = documentAssets[assetIndex++ % documentAssets.length];
+                const asset =
+                    documentAssets[assetIndex++ % documentAssets.length];
                 const file = await uploadVerifiedCourseAsset({
                     dataset: options.dataset,
                     orgId: String(org.orgId),

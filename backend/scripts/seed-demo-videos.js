@@ -46,7 +46,12 @@ import {
 import { formatSeedError } from "./lib/seed-error.js";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_VIDEO_DIR = path.join(SCRIPT_DIR, "assets", "course-materials", "videos");
+const DEFAULT_VIDEO_DIR = path.join(
+    SCRIPT_DIR,
+    "assets",
+    "course-materials",
+    "videos"
+);
 const VIDEO_MIME_TYPES = {
     ".mp4": "video/mp4",
     ".webm": "video/webm",
@@ -71,7 +76,8 @@ function parseArgs(argv) {
         else if (token === "--help" || token === "-h") options.help = true;
         else if (token.startsWith("--")) {
             const value = argv[index + 1];
-            if (!value || value.startsWith("--")) throw new Error(`Missing value for ${token}.`);
+            if (!value || value.startsWith("--"))
+                throw new Error(`Missing value for ${token}.`);
             index += 1;
             const key = {
                 "--dataset": "dataset",
@@ -88,10 +94,18 @@ function parseArgs(argv) {
 
     options.videoDir = path.resolve(options.videoDir);
     if (!/^[a-z0-9][a-z0-9._-]{2,50}$/i.test(options.dataset)) {
-        throw new Error("--dataset must be 3-51 letters, numbers, dots, underscores or hyphens.");
+        throw new Error(
+            "--dataset must be 3-51 letters, numbers, dots, underscores or hyphens."
+        );
     }
-    if (!Number.isInteger(options.maxCourses) || options.maxCourses < 0 || options.maxCourses > 10000) {
-        throw new Error("--max-courses must be 0 (all) or an integer between 1 and 10000.");
+    if (
+        !Number.isInteger(options.maxCourses) ||
+        options.maxCourses < 0 ||
+        options.maxCourses > 10000
+    ) {
+        throw new Error(
+            "--max-courses must be 0 (all) or an integer between 1 and 10000."
+        );
     }
     if (options.upload && !options.apply) {
         throw new Error("--upload requires --apply.");
@@ -103,7 +117,10 @@ function parseArgs(argv) {
 }
 
 function stableHex(dataset, key) {
-    return crypto.createHash("sha256").update(`${dataset}:video:${key}`).digest("hex");
+    return crypto
+        .createHash("sha256")
+        .update(`${dataset}:video:${key}`)
+        .digest("hex");
 }
 
 function stableObjectId(dataset, key) {
@@ -127,17 +144,24 @@ async function insertMissing(Model, records, label, batchSize = 500) {
     for (let offset = 0; offset < ids.length; offset += 800) {
         const found = await Model.find({
             _id: { $in: ids.slice(offset, offset + 800) }
-        }).select("_id").lean();
+        })
+            .select("_id")
+            .lean();
         found.forEach((item) => existingIds.add(String(item._id)));
     }
 
-    const missing = records.filter((record) => !existingIds.has(String(record._id)));
+    const missing = records.filter(
+        (record) => !existingIds.has(String(record._id))
+    );
     let inserted = 0;
 
     for (let offset = 0; offset < missing.length; offset += batchSize) {
-        const result = await Model.insertMany(missing.slice(offset, offset + batchSize), {
-            ordered: true
-        });
+        const result = await Model.insertMany(
+            missing.slice(offset, offset + batchSize),
+            {
+                ordered: true
+            }
+        );
         inserted += result.length;
         console.log(`  ${label}: ${inserted}/${missing.length}`);
     }
@@ -146,8 +170,14 @@ async function insertMissing(Model, records, label, batchSize = 500) {
 }
 
 function configureCloudinary() {
-    if (!env.cloudinary.cloudName || !env.cloudinary.apiKey || !env.cloudinary.apiSecret) {
-        throw new Error("Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.");
+    if (
+        !env.cloudinary.cloudName ||
+        !env.cloudinary.apiKey ||
+        !env.cloudinary.apiSecret
+    ) {
+        throw new Error(
+            "Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
+        );
     }
 
     cloudinary.config({
@@ -186,12 +216,14 @@ async function getVideoFiles(directory) {
 }
 
 async function uploadOrReuseVideo({ file, publicId, assetFolder, inventory }) {
-    const resource = (await uploadAuthenticatedSeedAsset({
-        asset: { ...file, resourceType: "video" },
-        publicId,
-        assetFolder,
-        inventory
-    })).resource;
+    const resource = (
+        await uploadAuthenticatedSeedAsset({
+            asset: { ...file, resourceType: "video" },
+            publicId,
+            assetFolder,
+            inventory
+        })
+    ).resource;
 
     return verifyCourseMaterialResource({
         resource,
@@ -205,31 +237,45 @@ async function uploadOrReuseVideo({ file, publicId, assetFolder, inventory }) {
     });
 }
 
-function createProgressRecord({ dataset, course, enrollment, materialId, durationSeconds, now }) {
+function createProgressRecord({
+    dataset,
+    course,
+    enrollment,
+    materialId,
+    durationSeconds,
+    now
+}) {
     const enrollmentStatus = enrollment.status;
-    const status = enrollmentStatus === "completed"
-        ? "completed"
-        : enrollmentStatus === "in_progress"
-          ? "in_progress"
-          : "not_started";
+    const status =
+        enrollmentStatus === "completed"
+            ? "completed"
+            : enrollmentStatus === "in_progress"
+              ? "in_progress"
+              : "not_started";
 
     const duration = Math.max(1, Math.floor(durationSeconds ?? 15));
-    const watchedSeconds = status === "completed"
-        ? duration
-        : status === "in_progress"
-          ? Math.max(1, Math.floor(duration * 0.45))
-          : 0;
-    const positionSeconds = status === "completed"
-        ? duration
-        : status === "in_progress"
-          ? Math.max(watchedSeconds, Math.floor(duration * 0.62))
-          : 0;
-    const startedAt = status === "not_started"
-        ? null
-        : (enrollment.startedAt ?? enrollment.enrolledAt ?? now);
+    const watchedSeconds =
+        status === "completed"
+            ? duration
+            : status === "in_progress"
+              ? Math.max(1, Math.floor(duration * 0.45))
+              : 0;
+    const positionSeconds =
+        status === "completed"
+            ? duration
+            : status === "in_progress"
+              ? Math.max(watchedSeconds, Math.floor(duration * 0.62))
+              : 0;
+    const startedAt =
+        status === "not_started"
+            ? null
+            : (enrollment.startedAt ?? enrollment.enrolledAt ?? now);
 
     return {
-        _id: stableObjectId(dataset, `${String(course._id)}:${String(enrollment.trainee)}:${String(materialId)}`),
+        _id: stableObjectId(
+            dataset,
+            `${String(course._id)}:${String(enrollment.trainee)}:${String(materialId)}`
+        ),
         org: course.org,
         course: course._id,
         enrollment: enrollment._id,
@@ -238,15 +284,20 @@ function createProgressRecord({ dataset, course, enrollment, materialId, duratio
         status,
         positionSeconds,
         watchedSeconds,
-        watchedRanges: watchedSeconds > 0 ? [{ start: 0, end: watchedSeconds }] : [],
+        watchedRanges:
+            watchedSeconds > 0 ? [{ start: 0, end: watchedSeconds }] : [],
         maxPositionSeconds: positionSeconds,
-        lastPlaybackAt: status === "not_started" ? null : (enrollment.updatedAt ?? now),
-        playbackRevision: status === "completed" ? 4 : status === "in_progress" ? 2 : 0,
+        lastPlaybackAt:
+            status === "not_started" ? null : (enrollment.updatedAt ?? now),
+        playbackRevision:
+            status === "completed" ? 4 : status === "in_progress" ? 2 : 0,
         playbackVerified: status !== "not_started",
         startedAt,
-        lastAccessedAt: status === "not_started" ? null : (enrollment.updatedAt ?? now),
-        completedAt: status === "completed" ? (enrollment.completedAt ?? now) : null,
-        createdAt: startedAt ?? (enrollment.enrolledAt ?? now),
+        lastAccessedAt:
+            status === "not_started" ? null : (enrollment.updatedAt ?? now),
+        completedAt:
+            status === "completed" ? (enrollment.completedAt ?? now) : null,
+        createdAt: startedAt ?? enrollment.enrolledAt ?? now,
         updatedAt: enrollment.updatedAt ?? now
     };
 }
@@ -269,39 +320,56 @@ Dry-run is the default. External uploads require both --apply and --upload.
         return;
     }
 
-    if (env.nodeEnv === "production") throw new Error("Refusing video seeding in production.");
+    if (env.nodeEnv === "production")
+        throw new Error("Refusing video seeding in production.");
     await connectDatabase();
 
     try {
         const databaseName = mongoose.connection.name;
         if (/prod|production|live/i.test(databaseName)) {
-            throw new Error(`Refusing production-looking database '${databaseName}'.`);
+            throw new Error(
+                `Refusing production-looking database '${databaseName}'.`
+            );
         }
         if (options.apply && options.confirmDb !== databaseName) {
-            throw new Error(`Database confirmation mismatch. Connected to '${databaseName}'.`);
+            throw new Error(
+                `Database confirmation mismatch. Connected to '${databaseName}'.`
+            );
         }
 
         const files = await getVideoFiles(options.videoDir);
         if (!files.length) {
-            throw new Error(`No supported video files found in '${options.videoDir}'. Run generate-demo-videos.js first.`);
+            throw new Error(
+                `No supported video files found in '${options.videoDir}'. Run generate-demo-videos.js first.`
+            );
         }
 
-        const datasetSlug = options.dataset.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const datasetSlug = options.dataset
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
         const orgPrefix = `demo-${datasetSlug}-`;
         const organizations = await Organization.find({
-            slug: new RegExp(`^${orgPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+            slug: new RegExp(
+                `^${orgPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`
+            ),
             status: "active"
-        }).select("_id").lean();
+        })
+            .select("_id")
+            .lean();
 
         const orgIds = organizations.map((org) => org._id);
         const courses = await Course.find({
             org: { $in: orgIds },
             status: { $ne: "cancelled" }
-        }).sort({ org: 1, _id: 1 }).lean();
+        })
+            .sort({ org: 1, _id: 1 })
+            .lean();
 
-        const selectedCourses = options.maxCourses === 0
-            ? courses
-            : courses.slice(0, options.maxCourses);
+        const selectedCourses =
+            options.maxCourses === 0
+                ? courses
+                : courses.slice(0, options.maxCourses);
 
         const courseIds = selectedCourses.map((course) => course._id);
         const enrollments = await Enrollment.find({
@@ -316,7 +384,9 @@ Dry-run is the default. External uploads require both --apply and --upload.
         }
 
         const plannedProgress = selectedCourses.reduce(
-            (total, course) => total + (enrollmentsByCourse.get(String(course._id))?.length ?? 0),
+            (total, course) =>
+                total +
+                (enrollmentsByCourse.get(String(course._id))?.length ?? 0),
             0
         );
 
@@ -331,11 +401,15 @@ Dry-run is the default. External uploads require both --apply and --upload.
         console.log(`Mode: ${options.apply ? "APPLY" : "DRY RUN"}`);
 
         if (!options.apply) {
-            console.log("\nDry run complete. No Cloudinary uploads or database writes were performed.");
+            console.log(
+                "\nDry run complete. No Cloudinary uploads or database writes were performed."
+            );
             return;
         }
         if (!options.upload) {
-            throw new Error("Video seeding writes require --upload because CourseMaterial requires a verified external video asset.");
+            throw new Error(
+                "Video seeding writes require --upload because CourseMaterial requires a verified external video asset."
+            );
         }
 
         configureCloudinary();
@@ -350,18 +424,29 @@ Dry-run is the default. External uploads require both --apply and --upload.
             const file = files[index % files.length];
             const orgId = String(course.org);
             const courseId = String(course._id);
-            const materialId = stableObjectId(options.dataset, `${courseId}:video:1`);
-            const existingMaterial = await CourseMaterial.findById(materialId).lean();
+            const materialId = stableObjectId(
+                options.dataset,
+                `${courseId}:video:1`
+            );
+            const existingMaterial =
+                await CourseMaterial.findById(materialId).lean();
             let verifiedFile;
 
             if (existingMaterial) {
-                console.log(`  Reusing existing material ${index + 1}/${selectedCourses.length}: ${course.title}`);
+                console.log(
+                    `  Reusing existing material ${index + 1}/${selectedCourses.length}: ${course.title}`
+                );
                 verifiedFile = existingMaterial.file;
             } else {
-                const publicId = stableUuid(options.dataset, `${courseId}:video:1`);
+                const publicId = stableUuid(
+                    options.dataset,
+                    `${courseId}:video:1`
+                );
                 const assetFolder = `ascendra/course-materials/${orgId}/${courseId}`;
 
-                console.log(`  Uploading ${index + 1}/${selectedCourses.length}: ${course.title}`);
+                console.log(
+                    `  Uploading ${index + 1}/${selectedCourses.length}: ${course.title}`
+                );
                 verifiedFile = await uploadOrReuseVideo({
                     file,
                     publicId,
@@ -374,7 +459,8 @@ Dry-run is the default. External uploads require both --apply and --upload.
                     org: course.org,
                     course: course._id,
                     title: `${course.title} - Training Video`,
-                    description: "Synthetic video material uploaded to authenticated Cloudinary storage for frontend testing.",
+                    description:
+                        "Synthetic video material uploaded to authenticated Cloudinary storage for frontend testing.",
                     materialType: "video",
                     file: {
                         ...verifiedFile,
@@ -382,7 +468,8 @@ Dry-run is the default. External uploads require both --apply and --upload.
                     },
                     uploadedBy: course.trainer,
                     displayOrder: 1,
-                    status: course.status === "archived" ? "archived" : "active",
+                    status:
+                        course.status === "archived" ? "archived" : "active",
                     createdAt: now,
                     updatedAt: now
                 });
@@ -390,14 +477,16 @@ Dry-run is the default. External uploads require both --apply and --upload.
 
             const courseEnrollments = enrollmentsByCourse.get(courseId) ?? [];
             for (const enrollment of courseEnrollments) {
-                progressRows.push(createProgressRecord({
-                    dataset: options.dataset,
-                    course,
-                    enrollment,
-                    materialId,
-                    durationSeconds: verifiedFile.durationSeconds,
-                    now
-                }));
+                progressRows.push(
+                    createProgressRecord({
+                        dataset: options.dataset,
+                        course,
+                        enrollment,
+                        materialId,
+                        durationSeconds: verifiedFile.durationSeconds,
+                        now
+                    })
+                );
             }
 
             await CourseCurriculum.updateOne(
@@ -411,14 +500,30 @@ Dry-run is the default. External uploads require both --apply and --upload.
             );
         }
 
-        const materialResult = await insertMissing(CourseMaterial, materials, "CourseMaterial");
-        const progressResult = await insertMissing(LearningProgress, progressRows, "LearningProgress");
+        const materialResult = await insertMissing(
+            CourseMaterial,
+            materials,
+            "CourseMaterial"
+        );
+        const progressResult = await insertMissing(
+            LearningProgress,
+            progressRows,
+            "LearningProgress"
+        );
 
         console.log("\nVideo seeding completed.");
-        console.log(`CourseMaterial inserted: ${materialResult.inserted}; already present: ${materialResult.existing}`);
-        console.log(`LearningProgress inserted: ${progressResult.inserted}; already present: ${progressResult.existing}`);
-        console.log("Cloudinary assets use authenticated delivery; the script does not create public URLs.");
-        console.log("If MongoDB insertion fails after an upload, rerun with the same dataset to reuse the deterministic Cloudinary asset.");
+        console.log(
+            `CourseMaterial inserted: ${materialResult.inserted}; already present: ${materialResult.existing}`
+        );
+        console.log(
+            `LearningProgress inserted: ${progressResult.inserted}; already present: ${progressResult.existing}`
+        );
+        console.log(
+            "Cloudinary assets use authenticated delivery; the script does not create public URLs."
+        );
+        console.log(
+            "If MongoDB insertion fails after an upload, rerun with the same dataset to reuse the deterministic Cloudinary asset."
+        );
     } finally {
         await disconnectDatabase();
     }

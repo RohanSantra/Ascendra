@@ -25,14 +25,15 @@ function redactSecrets(value, secrets) {
 export function formatSeedError(error, { secrets = [] } = {}) {
     const status = Number(
         error?.http_code ??
-        error?.statusCode ??
-        error?.status ??
-        error?.error?.http_code ??
-        0
+            error?.statusCode ??
+            error?.status ??
+            error?.error?.http_code ??
+            0
     );
     const rawMessage = error?.error?.message ?? error?.message;
     const message = redactSecrets(
-        rawMessage ?? "Unexpected seeding failure; provider request details omitted.",
+        rawMessage ??
+            "Unexpected seeding failure; provider request details omitted.",
         secrets
     );
 
@@ -47,9 +48,10 @@ export function formatSeedError(error, { secrets = [] } = {}) {
         const resetDate = reset
             ? new Date(`${reset.replace(" ", "T")}Z`)
             : null;
-        const resetMarker = resetDate && Number.isFinite(resetDate.getTime())
-            ? ` RATE_LIMIT_RESET_AT=${resetDate.toISOString()}.`
-            : "";
+        const resetMarker =
+            resetDate && Number.isFinite(resetDate.getTime())
+                ? ` RATE_LIMIT_RESET_AT=${resetDate.toISOString()}.`
+                : "";
         return `Provider rate limit reached${status ? ` (HTTP ${status})` : ""}: ${message}.${resetMarker} Rerun the same deterministic seed command after the quota reset to reconcile saved records and assets.`;
     }
 
@@ -57,6 +59,7 @@ export function formatSeedError(error, { secrets = [] } = {}) {
         return `Provider request failed${status ? ` (HTTP ${status})` : ""}: ${message}`;
     }
 
-    const detail = error instanceof Error ? error.stack ?? error.message : message;
+    const detail =
+        error instanceof Error ? (error.stack ?? error.message) : message;
     return redactSecrets(detail, secrets);
 }

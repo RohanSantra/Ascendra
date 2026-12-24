@@ -422,7 +422,10 @@ export async function processNotificationOutbox({ limit = 25 } = {}) {
                         title: delivery.title,
                         message: delivery.message,
                         path: delivery.path,
-                        messageId: `${delivery._id}@ascendra`
+                        messageId: `${delivery._id}@ascendra`,
+                        category: delivery.category,
+                        critical: Boolean(delivery.critical),
+                        recipientName: user.firstName
                     });
 
                     emailStatus = "sent";

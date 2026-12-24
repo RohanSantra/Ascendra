@@ -74,21 +74,84 @@ import { listCalendarWithSources } from "./calendarSources.service.js";
  * @param {import("mongoose").ClientSession} session - Active transaction session.
  * @returns {Promise<void>}
  */
+function formatEventSchedule(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Kolkata"
+    }).format(date);
+}
+
+function buildCalendarDetails(item, courseTitle = "") {
+    const startText = formatEventSchedule(item.startsAt);
+    const endText = formatEventSchedule(item.endsAt);
+    const lines = [];
+    if (item.description) {
+        const desc = String(item.description).trim().replace(/\s+/g, " ");
+        lines.push(desc.length > 260 ? `${desc.slice(0, 259)}…` : desc);
+    }
+    if (item.title) lines.push(`Event: ${item.title}`);
+    if (courseTitle) lines.push(`Course: ${courseTitle}`);
+    if (item.type) {
+        lines.push(
+            `Type: ${String(item.type)
+                .replaceAll("_", " ")
+                .replace(/\b\w/g, (c) => c.toUpperCase())}`
+        );
+    }
+    if (startText) lines.push(`Starts: ${startText} IST`);
+    if (endText) lines.push(`Ends: ${endText} IST`);
+    if (item.location) lines.push(`Location: ${item.location}`);
+    if (item.audience) {
+        lines.push(
+            `Audience: ${String(item.audience)
+                .replaceAll("_", " ")
+                .replace(/\b\w/g, (c) => c.toUpperCase())}`
+        );
+    }
+    const text = lines.join("\n");
+    return text.length > 980 ? `${text.slice(0, 977).trimEnd()}…` : text;
+}
+
 async function queueCalendarChange(item, action, session) {
     /*
      * Revision and action form part of the idempotency key so separate
      * event revisions and lifecycle operations do not share the same key.
      */
     const eventKey = `calendar:${item._id}:${item.revision}:${action}`;
+    let courseTitle = "";
+
+    if (item.course) {
+        const courseDoc = await Course.findOne({
+            _id: item.course,
+            org: item.org
+        })
+            .select("title")
+            .session(session)
+            .lean();
+        courseTitle = courseDoc?.title ?? "";
+    }
+
+    const actionLabel =
+        action === "cancelled"
+            ? "cancelled"
+            : action === "created"
+              ? "scheduled"
+              : "updated";
 
     const event = {
         org: item.org,
         course: item.course,
-        title:
-            action === "cancelled"
-                ? "Learning event cancelled"
-                : "Learning schedule updated",
+        title: item.title
+            ? `Event ${actionLabel}: ${item.title}`.slice(0, 190)
+            : action === "cancelled"
+              ? "Learning event cancelled"
+              : "Learning schedule updated",
         message:
+            buildCalendarDetails(item, courseTitle) ||
             "A learning calendar event has changed. Open your calendar for the current schedule.",
         path: "/workspace/calendar",
         category: "learning"
@@ -668,8 +731,10 @@ export async function queueCalendarReminders({ limit = 10 } = {}) {
                             recipient: membership.user,
                             org: event.org,
                             category: "learning",
-                            title: "Upcoming learning activity",
-                            message: `Your scheduled activity starts at ${new Date(event.startsAt).toISOString()}. Open your calendar for details.`,
+                            title: event.title
+                                ? `Reminder: ${event.title}`.slice(0, 190)
+                                : "Upcoming learning activity",
+                            message: buildCalendarDetails(event),
                             path: "/workspace/calendar",
                             sendEmail: true,
                             calendarEvent: event._id,

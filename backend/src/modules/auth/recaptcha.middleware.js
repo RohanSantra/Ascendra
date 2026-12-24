@@ -31,10 +31,7 @@ export const verifyRecaptchaV2 = async (token, remoteIp, options = {}) => {
         );
     }
 
-    if (
-        !localMode &&
-        allowedHostnames.length === 0
-    ) {
+    if (!localMode && allowedHostnames.length === 0) {
         throw new AppError(
             "Human verification hostnames are not configured.",
             HTTP_STATUS.SERVICE_UNAVAILABLE,

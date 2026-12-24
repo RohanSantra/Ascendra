@@ -285,9 +285,27 @@ export async function issueCertificate(context, { courseId, traineeId }) {
                     recipient: traineeId,
                     org: context.orgId,
                     category: "learning",
-                    title: "Your certificate is ready",
-                    message:
-                        "You have completed your course requirements. Your certificate is available in Achievements.",
+                    title: certificate.courseTitle
+                        ? `Certificate ready: ${certificate.courseTitle}`.slice(
+                              0,
+                              190
+                          )
+                        : "Your certificate is ready",
+                    message: [
+                        "Congratulations! Your certificate has been issued and is now ready to download and share.",
+                        ...(certificate.courseTitle
+                            ? [`Course: ${certificate.courseTitle}`]
+                            : []),
+                        ...(certificate.certificateNumber ||
+                        certificate.verificationCode
+                            ? [
+                                  `Reference: ${certificate.certificateNumber || certificate.verificationCode}`
+                              ]
+                            : []),
+                        `Status: Issued`
+                    ]
+                        .join("\n")
+                        .slice(0, 980),
                     path: "/workspace/certificates",
                     sendEmail: true
                 },
@@ -574,9 +592,28 @@ export async function revokeCertificate(context, id, reason) {
                     recipient: certificate.trainee,
                     org: context.orgId,
                     category: "learning",
-                    title: "Certificate status updated",
-                    message:
-                        "An issued certificate has been revoked. Review Achievements or contact your organization administrator.",
+                    title: certificate.courseTitle
+                        ? `Certificate revoked: ${certificate.courseTitle}`.slice(
+                              0,
+                              190
+                          )
+                        : "Certificate status updated",
+                    message: [
+                        "An issued certificate associated with your account has been revoked. Open Certificates for full details or contact your organisation administrator.",
+                        ...(certificate.courseTitle
+                            ? [`Course: ${certificate.courseTitle}`]
+                            : []),
+                        ...(certificate.certificateNumber ||
+                        certificate.verificationCode
+                            ? [
+                                  `Reference: ${certificate.certificateNumber || certificate.verificationCode}`
+                              ]
+                            : []),
+                        ...(reason ? [`Reason: ${reason}`] : []),
+                        `Status: Revoked`
+                    ]
+                        .join("\n")
+                        .slice(0, 980),
                     path: "/workspace/certificates",
                     sendEmail: true
                 },

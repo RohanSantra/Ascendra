@@ -310,6 +310,39 @@ export async function queueDeadlineReminders({
                          * Recipient user identifier.
                          * @returns {Promise<void>}
                          */
+                        const formattedWhen = new Intl.DateTimeFormat("en-IN", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                            timeZone: "Asia/Kolkata"
+                        }).format(new Date(source[field]));
+                        const itemName =
+                            source.title || course.title || "Learning activity";
+                        const deadlineLabel =
+                            field === "opensAt"
+                                ? "Opens"
+                                : field === "startDate"
+                                  ? "Starts"
+                                  : field === "closesAt"
+                                    ? "Closes"
+                                    : field === "endDate"
+                                      ? "Ends"
+                                      : "Due";
+                        const reminderTitle =
+                            field === "opensAt"
+                                ? `Assessment opens soon: ${itemName}`
+                                : field === "startDate"
+                                  ? `Course starts soon: ${itemName}`
+                                  : `Deadline reminder: ${itemName}`;
+                        const reminderLines = [
+                            `This is a reminder for your upcoming scheduled ${Model.modelName.toLowerCase()} in Ascendra.`,
+                            `Activity: ${itemName}`,
+                            ...(course.title && course.title !== itemName
+                                ? [`Course: ${course.title}`]
+                                : []),
+                            `Milestone: ${deadlineLabel}`,
+                            `Scheduled Time: ${formattedWhen} IST`
+                        ];
+
                         const notify = async (recipient) =>
                             queueBusinessNotification(
                                 {
@@ -317,15 +350,10 @@ export async function queueDeadlineReminders({
                                     recipient,
                                     org: source.org,
                                     category: "learning",
-                                    title:
-                                        field === "opensAt"
-                                            ? "Assessment opens soon"
-                                            : field === "startDate"
-                                              ? "Course starts soon"
-                                              : "Learning deadline reminder",
-                                    message: `A learning activity is scheduled for ${new Date(
-                                        source[field]
-                                    ).toISOString()}. Open your calendar for details.`,
+                                    title: reminderTitle.slice(0, 190),
+                                    message: reminderLines
+                                        .join("\n")
+                                        .slice(0, 980),
                                     path: "/workspace/calendar",
                                     sendEmail: true,
                                     sourceModel: Model.modelName,

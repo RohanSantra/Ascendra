@@ -1,4 +1,3 @@
-
 /**
  * @file course-curriculum-integrity.js
  * @description Read-only curriculum/material/pinned-enrollment integrity checks.
@@ -180,20 +179,16 @@ export async function auditCourseCurricula({
     for (const course of courses) {
         const courseKey = String(course._id);
 
-        const sameCourse = (item) =>
-            String(item.course) === courseKey;
+        const sameCourse = (item) => String(item.course) === courseKey;
 
-        const sameTenant = (item) =>
-            String(item.org) === String(course.org);
+        const sameTenant = (item) => String(item.org) === String(course.org);
 
         const courseMaterials = materialsByCourse.get(courseKey) ?? [];
         const courseDrafts = draftsByCourse.get(courseKey) ?? [];
         const courseSnapshots = snapshotsByCourse.get(courseKey) ?? [];
         const courseEnrollments = enrollmentsByCourse.get(courseKey) ?? [];
 
-        const candidates = new Set(
-            courseSeedMaterialIds(dataset, course._id)
-        );
+        const candidates = new Set(courseSeedMaterialIds(dataset, course._id));
 
         const seeded = courseMaterials
             .filter(
@@ -289,9 +284,7 @@ export async function auditCourseCurricula({
             }
 
             const lessons = (document.sections ?? []).flatMap((section) =>
-                (section.modules ?? []).flatMap(
-                    (unit) => unit.lessons ?? []
-                )
+                (section.modules ?? []).flatMap((unit) => unit.lessons ?? [])
             );
 
             const publicationErrors = [];
@@ -319,17 +312,11 @@ export async function auditCourseCurricula({
                     hasInvalidMaterialReference ||
                     hasInvalidAssessmentReference
                 ) {
-                    publicationErrors.push(
-                        "CURRICULUM_REFERENCE_INVALID"
-                    );
+                    publicationErrors.push("CURRICULUM_REFERENCE_INVALID");
                 } else if (
                     !lessons.length ||
-                    !lessons.some(
-                        (lesson) => lesson.required !== false
-                    ) ||
-                    lessons.some(
-                        (lesson) => !lesson.materials.length
-                    )
+                    !lessons.some((lesson) => lesson.required !== false) ||
+                    lessons.some((lesson) => !lesson.materials.length)
                 ) {
                     publicationErrors.push("CURRICULUM_EMPTY");
                 }
@@ -378,8 +365,7 @@ export async function auditCourseCurricula({
         );
 
         const current = snapshotReports.find(
-            (item) =>
-                item.version === draftReport?.publishedVersion
+            (item) => item.version === draftReport?.publishedVersion
         );
 
         if (!draft) issues.push("MISSING_CURRICULUM_DRAFT");
@@ -401,10 +387,10 @@ export async function auditCourseCurricula({
 
         const currentSnapshotFailsPublication = Boolean(
             current &&
-                (current.publicationErrors.length ||
-                    current.schemaErrors.length ||
-                    current.malformedSections ||
-                    current.invalidMaterialIds)
+            (current.publicationErrors.length ||
+                current.schemaErrors.length ||
+                current.malformedSections ||
+                current.invalidMaterialIds)
         );
 
         if (currentSnapshotFailsPublication)
@@ -425,25 +411,13 @@ export async function auditCourseCurricula({
         )
             issues.push("INVALID_CURRICULUM_STRUCTURE");
 
-        if (
-            allRecords.some(
-                (item) => item.missingMaterialReferences.length
-            )
-        )
+        if (allRecords.some((item) => item.missingMaterialReferences.length))
             issues.push("DANGLING_CURRICULUM_MATERIAL_REFERENCES");
 
-        if (
-            allRecords.some(
-                (item) => item.foreignMaterialReferences.length
-            )
-        )
+        if (allRecords.some((item) => item.foreignMaterialReferences.length))
             issues.push("FOREIGN_CURRICULUM_MATERIAL_REFERENCES");
 
-        if (
-            allRecords.some(
-                (item) => item.invalidRequiredAssessments.length
-            )
-        )
+        if (allRecords.some((item) => item.invalidRequiredAssessments.length))
             issues.push("INVALID_REQUIRED_ASSESSMENT_REFERENCES");
 
         if (
@@ -454,9 +428,7 @@ export async function auditCourseCurricula({
 
         const newerSnapshots = snapshotReports
             .filter(
-                (item) =>
-                    item.version >
-                    (draftReport?.publishedVersion ?? 0)
+                (item) => item.version > (draftReport?.publishedVersion ?? 0)
             )
             .map((item) => item.version);
 
@@ -481,13 +453,10 @@ export async function auditCourseCurricula({
                 (item) => item.version === version
             );
 
-            if (!Number.isInteger(version) || version <= 0)
-                unassigned += 1;
-            else if (!pinned)
-                missingPinned += 1;
+            if (!Number.isInteger(version) || version <= 0) unassigned += 1;
+            else if (!pinned) missingPinned += 1;
 
-            if (pinned?.missingSeededMaterials.length)
-                incompletePinned += 1;
+            if (pinned?.missingSeededMaterials.length) incompletePinned += 1;
 
             if (
                 pinned &&
@@ -498,19 +467,13 @@ export async function auditCourseCurricula({
             )
                 invalidPinned += 1;
 
-            if (
-                seeded.length &&
-                current &&
-                version !== current.version
-            )
+            if (seeded.length && current && version !== current.version)
                 notOnCurrent += 1;
         }
 
-        if (unassigned)
-            issues.push("UNASSIGNED_ELIGIBLE_ENROLLMENT_VERSIONS");
+        if (unassigned) issues.push("UNASSIGNED_ELIGIBLE_ENROLLMENT_VERSIONS");
 
-        if (missingPinned)
-            issues.push("MISSING_PINNED_SNAPSHOTS");
+        if (missingPinned) issues.push("MISSING_PINNED_SNAPSHOTS");
 
         if (incompletePinned)
             issues.push("PINNED_SNAPSHOTS_MISSING_SEEDED_MATERIALS");
@@ -518,11 +481,9 @@ export async function auditCourseCurricula({
         if (notOnCurrent)
             issues.push("SEEDED_DEMO_ENROLLMENTS_NOT_ON_PUBLISHED_VERSION");
 
-        if (invalidPinned)
-            issues.push("PINNED_SNAPSHOT_NOT_PUBLISHABLE");
+        if (invalidPinned) issues.push("PINNED_SNAPSHOT_NOT_PUBLISHABLE");
 
-        if (tenantMismatches)
-            issues.push("COURSE_TENANT_MISMATCH");
+        if (tenantMismatches) issues.push("COURSE_TENANT_MISMATCH");
 
         rows.push({
             courseId: String(course._id),
@@ -546,19 +507,15 @@ export async function auditCourseCurricula({
         });
     }
 
-    const sum = (field) =>
-        rows.reduce((total, item) => total + item[field], 0);
+    const sum = (field) => rows.reduce((total, item) => total + item[field], 0);
 
     return {
         dataset,
         selectedCourses: rows.length,
-        seededCourses: rows.filter(
-            (item) => item.seededMaterialCount > 0
-        ).length,
+        seededCourses: rows.filter((item) => item.seededMaterialCount > 0)
+            .length,
         summary: {
-            coursesWithIssues: rows.filter(
-                (item) => item.issues.length
-            ).length,
+            coursesWithIssues: rows.filter((item) => item.issues.length).length,
             seededMaterials: sum("seededMaterialCount"),
             eligibleEnrollments: sum("eligibleEnrollments"),
             publishedSnapshotsFailingValidation: rows.filter(
@@ -567,9 +524,7 @@ export async function auditCourseCurricula({
             enrollmentsPinnedToInvalidSnapshots: sum(
                 "enrollmentsPinnedToInvalidSnapshots"
             ),
-            unassignedEnrollmentVersions: sum(
-                "unassignedEnrollmentVersions"
-            ),
+            unassignedEnrollmentVersions: sum("unassignedEnrollmentVersions"),
             missingPinnedSnapshots: sum("missingPinnedSnapshots"),
             pinnedSnapshotsMissingSeededMaterials: sum(
                 "pinnedSnapshotsMissingSeededMaterials"

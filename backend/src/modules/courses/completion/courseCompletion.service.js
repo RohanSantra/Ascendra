@@ -467,15 +467,38 @@ export async function completeOwnCourse(context) {
              * The event key provides an idempotency identity for this
              * course-completion notification.
              */
+            const completedCourseDoc = await mongoose
+                .model("Course")
+                .findOne({ _id: context.courseId, org: context.orgId })
+                .select("title")
+                .session(session)
+                .lean();
+            const completedCourseTitle =
+                completedCourseDoc?.title || "your enrolled course";
+            const completedOn = new Intl.DateTimeFormat("en-IN", {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: "Asia/Kolkata"
+            }).format(new Date());
+
             await queueBusinessNotification(
                 {
                     eventKey: `course:${context.courseId}:completed`,
                     recipient: context.userId,
                     org: context.orgId,
                     category: "learning",
-                    title: "Course completed",
-                    message:
-                        "You have met your course completion requirements.",
+                    title: `Course completed: ${completedCourseTitle}`.slice(
+                        0,
+                        190
+                    ),
+                    message: [
+                        `Congratulations! You have completed all required items for ${completedCourseTitle}.`,
+                        `Course: ${completedCourseTitle}`,
+                        `Completed On: ${completedOn} IST`,
+                        `Status: Completed`
+                    ]
+                        .join("\n")
+                        .slice(0, 980),
                     path: "/workspace/my-learning",
                     sendEmail: true
                 },

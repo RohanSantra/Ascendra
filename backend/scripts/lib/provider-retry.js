@@ -11,19 +11,22 @@ function getDefaultMaxWaitMs() {
     const configuredHours = configuredValue?.trim()
         ? Number(configuredValue)
         : Number.NaN;
-    const hours = Number.isFinite(configuredHours) && configuredHours >= 0 && configuredHours <= 24
-        ? configuredHours
-        : DEFAULT_MAX_WAIT_HOURS;
+    const hours =
+        Number.isFinite(configuredHours) &&
+        configuredHours >= 0 &&
+        configuredHours <= 24
+            ? configuredHours
+            : DEFAULT_MAX_WAIT_HOURS;
     return hours * 60 * 60 * 1000;
 }
 
 function getStatus(error) {
     return Number(
         error?.http_code ??
-        error?.statusCode ??
-        error?.status ??
-        error?.error?.http_code ??
-        0
+            error?.statusCode ??
+            error?.status ??
+            error?.error?.http_code ??
+            0
     );
 }
 
@@ -58,22 +61,29 @@ function getRetryAt(error) {
 
 function isTransientNetworkError(error) {
     const code = String(error?.code ?? "");
-    return [
-        "ECONNRESET",
-        "ECONNREFUSED",
-        "ETIMEDOUT",
-        "EAI_AGAIN",
-        "ENETUNREACH",
-        "ECONNABORTED"
-    ].includes(code) || /socket hang up|network error|request timeout/i.test(getErrorText(error));
+    return (
+        [
+            "ECONNRESET",
+            "ECONNREFUSED",
+            "ETIMEDOUT",
+            "EAI_AGAIN",
+            "ENETUNREACH",
+            "ECONNABORTED"
+        ].includes(code) ||
+        /socket hang up|network error|request timeout/i.test(
+            getErrorText(error)
+        )
+    );
 }
 
 function formatDate(date) {
-    return new Intl.DateTimeFormat("en-IN", {
-        timeZone: "Asia/Kolkata",
-        dateStyle: "medium",
-        timeStyle: "short"
-    }).format(date) + " IST";
+    return (
+        new Intl.DateTimeFormat("en-IN", {
+            timeZone: "Asia/Kolkata",
+            dateStyle: "medium",
+            timeStyle: "short"
+        }).format(date) + " IST"
+    );
 }
 
 function wait(milliseconds) {

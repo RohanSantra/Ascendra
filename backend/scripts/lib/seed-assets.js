@@ -72,7 +72,10 @@ export async function listSeedAssets(
 
             const extension = path.extname(entry.name).toLowerCase();
             const definition = SEED_FILE_TYPES[extension];
-            if (!definition || (extensionAllowlist && !extensionAllowlist.has(extension))) {
+            if (
+                !definition ||
+                (extensionAllowlist && !extensionAllowlist.has(extension))
+            ) {
                 continue;
             }
 
@@ -120,16 +123,21 @@ export function courseMaterialType(extension) {
 export function verifySeedAssetMetadata(resource, expected) {
     const mismatches = [];
     if (resource?.public_id !== expected.publicId) mismatches.push("public ID");
-    if (resource?.resource_type !== expected.resourceType) mismatches.push("resource type");
+    if (resource?.resource_type !== expected.resourceType)
+        mismatches.push("resource type");
     if (resource?.type !== "authenticated") mismatches.push("delivery type");
-    if (resource?.asset_folder !== expected.assetFolder) mismatches.push("asset folder");
+    if (resource?.asset_folder !== expected.assetFolder)
+        mismatches.push("asset folder");
     if (resource?.bytes !== expected.size) mismatches.push("byte size");
 
     const actualFormat =
         typeof resource?.format === "string" && resource.format
             ? resource.format.toLowerCase()
             : expected.resourceType === "raw"
-              ? path.extname(resource?.public_id ?? "").slice(1).toLowerCase()
+              ? path
+                    .extname(resource?.public_id ?? "")
+                    .slice(1)
+                    .toLowerCase()
               : null;
     const expectedFormat = expected.extension
         ? expected.extension.replace(/^\./, "").toLowerCase()
@@ -207,7 +215,9 @@ export async function listAscendraCloudinaryAssets({ maxPages = 100 } = {}) {
                 );
             }
 
-            let query = cloudinary.search.expression(expression).max_results(500);
+            let query = cloudinary.search
+                .expression(expression)
+                .max_results(500);
             if (cursor) query = query.next_cursor(cursor);
 
             const response = await withProviderReadRetry(
@@ -216,14 +226,21 @@ export async function listAscendraCloudinaryAssets({ maxPages = 100 } = {}) {
             );
             const resources = response?.resources ?? [];
             for (const resource of resources) {
-                if (!resource?.public_id || !resource?.resource_type || !resource?.type) {
+                if (
+                    !resource?.public_id ||
+                    !resource?.resource_type ||
+                    !resource?.type
+                ) {
                     throw new Error(
                         "Cloudinary inventory returned a resource without its complete identity."
                     );
                 }
                 const folder = String(resource.asset_folder ?? "");
-                const hasAscendraFolder = folder === "ascendra" || folder.startsWith("ascendra/");
-                const hasAscendraPublicId = String(resource.public_id).startsWith("ascendra/");
+                const hasAscendraFolder =
+                    folder === "ascendra" || folder.startsWith("ascendra/");
+                const hasAscendraPublicId = String(
+                    resource.public_id
+                ).startsWith("ascendra/");
                 if (!hasAscendraFolder && !hasAscendraPublicId) continue;
 
                 const key = `${resource.resource_type}:${resource.type}:${resource.public_id}`;

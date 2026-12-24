@@ -45,6 +45,298 @@ import { NotificationFanout } from "../fanout/notificationFanout.model.js";
 const valueAt = (document, path) =>
     path.split(".").reduce((value, key) => value?.[key], document);
 
+const truncateText = (value, maxLength = 320) => {
+    const clean = String(value ?? "")
+        .trim()
+        .replace(/\s+/g, " ");
+    if (!clean) return "";
+    return clean.length > maxLength
+        ? `${clean.slice(0, maxLength - 1).trimEnd()}…`
+        : clean;
+};
+
+const humanizeState = (state) =>
+    String(state ?? "")
+        .replaceAll("_", " ")
+        .trim()
+        .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const formatUserLabel = (user) => {
+    if (!user) return "";
+    const fullName = [user.firstName, user.lastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+    if (fullName && user.email) return `${fullName} (${user.email})`;
+    return fullName || user.email || "";
+};
+
+const clampMessage = (lines) => {
+    const text = lines.filter(Boolean).join("\n").trim();
+    return text.length > 980 ? `${text.slice(0, 977).trimEnd()}…` : text;
+};
+
+async function resolveEventDetails(domain, document, org, session) {
+    const details = {
+        organizationName: "",
+        courseTitle: "",
+        recipientLabel: "",
+        actorLabel: "",
+        itemTitle:
+            document.title ||
+            document.name ||
+            document.subject ||
+            document.reference ||
+            ""
+    };
+
+    const safeLookup = async (fn) => {
+        try {
+            return await fn();
+        } catch {
+            return null;
+        }
+    };
+
+    if (org) {
+        const orgDoc = await safeLookup(() =>
+            mongoose
+                .model("Organization")
+                .findById(org)
+                .select("name")
+                .session(session)
+                .lean()
+        );
+        details.organizationName = orgDoc?.name ?? "";
+    } else if (domain === "organization") {
+        details.organizationName = document.name ?? "";
+    }
+
+    const courseId =
+        domain === "course" ? document._id : document.course || null;
+    if (courseId) {
+        const courseDoc = await safeLookup(() =>
+            mongoose
+                .model("Course")
+                .findById(courseId)
+                .select("title code")
+                .session(session)
+                .lean()
+        );
+        if (courseDoc?.title) {
+            details.courseTitle = courseDoc.code
+                ? `${courseDoc.title} (${courseDoc.code})`
+                : courseDoc.title;
+        }
+    }
+
+    const targetUserId =
+        document.trainee || document.user || document.trainer || null;
+    if (targetUserId) {
+        const userDoc = await safeLookup(() =>
+            mongoose
+                .model("User")
+                .findById(targetUserId)
+                .select("firstName lastName email")
+                .session(session)
+                .lean()
+        );
+        details.recipientLabel = formatUserLabel(userDoc);
+    }
+
+    return details;
+}
+
+function buildEventCopy({
+    config,
+    domain,
+    document,
+    state,
+    details,
+    isCourseTrainerCopy = false
+}) {
+    const readableState = humanizeState(state);
+    const lines = [];
+    let title;
+
+    if (domain === "announcement") {
+        const heading = details.itemTitle || "New announcement";
+        title = heading;
+        lines.push(
+            document.body ||
+                document.content ||
+                document.summary ||
+                `A new announcement has been ${readableState.toLowerCase()}.`
+        );
+        if (details.organizationName) {
+            lines.push(`Organisation: ${details.organizationName}`);
+        }
+        if (details.courseTitle) {
+            lines.push(`Course: ${details.courseTitle}`);
+        }
+        if (document.audience) {
+            lines.push(`Audience: ${humanizeState(document.audience)}`);
+        }
+        if (document.priority) {
+            lines.push(`Priority: ${humanizeState(document.priority)}`);
+        }
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "enrollment") {
+        const courseName = details.courseTitle || "a course";
+        if (isCourseTrainerCopy) {
+            title =
+                state === "created" || state === "enrolled"
+                    ? `New enrolment in ${courseName}`
+                    : `Enrolment updated: ${courseName}`;
+            lines.push(
+                details.recipientLabel
+                    ? `${details.recipientLabel} has an updated enrolment status for ${courseName}.`
+                    : `A learner enrolment has been updated for ${courseName}.`
+            );
+        } else {
+            title =
+                state === "created" || state === "enrolled"
+                    ? `Enrolled in ${courseName}`
+                    : `Enrolment update: ${courseName}`;
+            lines.push(
+                `Your enrolment for ${courseName} is now ${readableState.toLowerCase()}.`
+            );
+        }
+        if (details.recipientLabel) {
+            lines.push(`Learner: ${details.recipientLabel}`);
+        }
+        lines.push(`Course: ${courseName}`);
+        if (details.organizationName) {
+            lines.push(`Organisation: ${details.organizationName}`);
+        }
+        lines.push(`Status: ${readableState}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "organization") {
+        const orgName = details.organizationName || "An organisation";
+        title =
+            state === "created"
+                ? `New organisation application: ${orgName}`
+                : `Organisation ${readableState.toLowerCase()}: ${orgName}`;
+        lines.push(
+            state === "created"
+                ? `${orgName} has submitted an organisation application and is awaiting platform review.`
+                : `The organisation status for ${orgName} has been updated to ${readableState.toLowerCase()}.`
+        );
+        lines.push(`Organisation: ${orgName}`);
+        lines.push(`Status: ${readableState}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "membership" || domain === "trainer_eligibility") {
+        const label =
+            domain === "trainer_eligibility"
+                ? "Trainer eligibility"
+                : "Organisation membership";
+        title = `${label} ${readableState.toLowerCase()}${details.organizationName ? ` — ${details.organizationName}` : ""}`;
+        lines.push(
+            details.recipientLabel
+                ? `${label} for ${details.recipientLabel} is now ${readableState.toLowerCase()}.`
+                : `${label} status has been updated to ${readableState.toLowerCase()}.`
+        );
+        if (details.recipientLabel) {
+            lines.push(`Member: ${details.recipientLabel}`);
+        }
+        if (document.role) {
+            lines.push(`Role: ${humanizeState(document.role)}`);
+        }
+        if (details.organizationName) {
+            lines.push(`Organisation: ${details.organizationName}`);
+        }
+        lines.push(`Status: ${readableState}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "course") {
+        const courseName = details.courseTitle || details.itemTitle || "Course";
+        title =
+            state === "published"
+                ? `New course available: ${courseName}`
+                : `Course ${readableState.toLowerCase()}: ${courseName}`;
+        lines.push(
+            document.description
+                ? truncateText(document.description, 260)
+                : `${courseName} has been updated to ${readableState.toLowerCase()}.`
+        );
+        lines.push(`Course: ${courseName}`);
+        if (details.organizationName) {
+            lines.push(`Organisation: ${details.organizationName}`);
+        }
+        lines.push(`Status: ${readableState}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "assessment" || domain === "course_material") {
+        const itemLabel =
+            domain === "assessment" ? "Assessment" : "Course material";
+        const itemName = details.itemTitle || itemLabel;
+        title = `${itemLabel} ${readableState.toLowerCase()}: ${itemName}`;
+        lines.push(
+            details.courseTitle
+                ? `${itemName} in ${details.courseTitle} has been ${readableState.toLowerCase()}.`
+                : `${itemName} has been ${readableState.toLowerCase()}.`
+        );
+        lines.push(`${itemLabel}: ${itemName}`);
+        if (details.courseTitle) {
+            lines.push(`Course: ${details.courseTitle}`);
+        }
+        if (details.organizationName) {
+            lines.push(`Organisation: ${details.organizationName}`);
+        }
+        lines.push(`Status: ${readableState}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    // Fallback with full context details instead of vague placeholder text.
+    const subjectName = details.itemTitle || details.courseTitle || "";
+    title = subjectName
+        ? `${config.title}: ${subjectName}`
+        : `${config.title} — ${readableState}`;
+    lines.push(
+        subjectName
+            ? `${config.title} "${subjectName}" has moved to ${readableState.toLowerCase()}.`
+            : `${config.title} status has changed to ${readableState.toLowerCase()}.`
+    );
+    if (details.organizationName) {
+        lines.push(`Organisation: ${details.organizationName}`);
+    }
+    if (details.courseTitle) {
+        lines.push(`Course: ${details.courseTitle}`);
+    }
+    if (details.recipientLabel) {
+        lines.push(`Participant: ${details.recipientLabel}`);
+    }
+    lines.push(`Status: ${readableState}`);
+
+    return { title: truncateText(title, 190), message: clampMessage(lines) };
+}
+
 /**
  * Installs audit and notification hooks on a Mongoose schema.
  *
@@ -114,6 +406,20 @@ export function installBusinessEventHooks(schema, config) {
 
         const recipients = primary ? [primary._id ?? primary] : [];
 
+        const details = await resolveEventDetails(
+            config.domain,
+            document,
+            org,
+            session
+        );
+        const primaryCopy = buildEventCopy({
+            config,
+            domain: config.domain,
+            document,
+            state,
+            details
+        });
+
         // Organization applications are routed to platform administrators.
         if (config.domain === "organization" && state === "created") {
             await queueFanout(
@@ -121,8 +427,8 @@ export function installBusinessEventHooks(schema, config) {
                     eventKey,
                     kind: "platform_admins",
                     org: null,
-                    title: "Organization application received",
-                    message: "An organization application is awaiting review.",
+                    title: primaryCopy.title,
+                    message: primaryCopy.message,
                     path: "/workspace/organization-applications"
                 },
                 session
@@ -140,8 +446,8 @@ export function installBusinessEventHooks(schema, config) {
                     eventKey,
                     kind: "organization_admins",
                     org: document.org,
-                    title: "Approval request received",
-                    message: "A new request is awaiting organization review.",
+                    title: primaryCopy.title,
+                    message: primaryCopy.message,
                     path:
                         config.domain === "trainer_eligibility"
                             ? "/workspace/trainer-approvals"
@@ -188,8 +494,8 @@ export function installBusinessEventHooks(schema, config) {
                             ? document._id
                             : document.course,
                     audience: document.audience,
-                    title: `${config.title} update`,
-                    message: `${config.title} information has changed. Open Ascendra for the current details.`,
+                    title: primaryCopy.title,
+                    message: primaryCopy.message,
                     path:
                         kind === "course_discovery"
                             ? "/workspace/course-catalogue"
@@ -256,6 +562,20 @@ export function installBusinessEventHooks(schema, config) {
         // The unique eventKey/recipient pair makes delivery creation
         // idempotent when the same lifecycle event is encountered again.
         for (const recipient of recipients) {
+            const isCourseTrainerRecipient =
+                config.domain === "enrollment" &&
+                String(recipient) !== String(primary);
+            const deliveryCopy = isCourseTrainerRecipient
+                ? buildEventCopy({
+                      config,
+                      domain: config.domain,
+                      document,
+                      state,
+                      details,
+                      isCourseTrainerCopy: true
+                  })
+                : primaryCopy;
+
             await NotificationDelivery.updateOne(
                 {
                     eventKey,
@@ -269,13 +589,11 @@ export function installBusinessEventHooks(schema, config) {
                         category: config.critical
                             ? "security"
                             : (config.notificationCategory ?? "learning"),
-                        title: `${config.title} update`,
-                        message: `${config.title} status: ${String(state).replaceAll("_", " ")}. Open Ascendra for details.`,
-                        path:
-                            config.domain === "enrollment" &&
-                            String(recipient) !== String(primary)
-                                ? "/workspace/enrollments"
-                                : config.path,
+                        title: deliveryCopy.title,
+                        message: deliveryCopy.message,
+                        path: isCourseTrainerRecipient
+                            ? "/workspace/enrollments"
+                            : config.path,
                         sendEmail: true,
                         critical: Boolean(config.critical)
                     }

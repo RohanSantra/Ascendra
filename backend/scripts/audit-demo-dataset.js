@@ -23,11 +23,7 @@ const ROOT = path.resolve(
     "modules"
 );
 
-const ELIGIBLE_STATUSES = [
-    "enrolled",
-    "in_progress",
-    "completed"
-];
+const ELIGIBLE_STATUSES = ["enrolled", "in_progress", "completed"];
 
 const EPHEMERAL_MODELS = new Set([
     "PasswordResetToken",
@@ -38,10 +34,7 @@ const EPHEMERAL_MODELS = new Set([
     "DeadlineDispatch"
 ]);
 
-const SINGLETON_MODELS = new Set([
-    "GovernanceGuard",
-    "PlatformSettings"
-]);
+const SINGLETON_MODELS = new Set(["GovernanceGuard", "PlatformSettings"]);
 
 /** Logs the duration of a read-only audit stage. */
 async function runStage(label, operation) {
@@ -81,10 +74,7 @@ async function findModelFiles(directory) {
 
         if (entry.isDirectory())
             files.push(...(await findModelFiles(fullPath)));
-        else if (
-            entry.isFile() &&
-            entry.name.endsWith(".model.js")
-        )
+        else if (entry.isFile() && entry.name.endsWith(".model.js"))
             files.push(fullPath);
     }
 
@@ -95,8 +85,7 @@ async function findModelFiles(directory) {
 async function registerModels() {
     const files = await findModelFiles(ROOT);
 
-    for (const file of files.sort())
-        await import(pathToFileURL(file).href);
+    for (const file of files.sort()) await import(pathToFileURL(file).href);
 
     return files.length;
 }
@@ -117,10 +106,7 @@ async function getStatusDistribution(Model) {
     ]).option({ allowDiskUse: true });
 
     return Object.fromEntries(
-        rows.map((row) => [
-            row._id ?? "(missing)",
-            row.count
-        ])
+        rows.map((row) => [row._id ?? "(missing)", row.count])
     );
 }
 
@@ -141,37 +127,34 @@ async function relationshipAudit(curricula) {
     const ProfessionalDocument = mongoose.model("ProfessionalDocument");
     const User = mongoose.model("User");
 
-    const totals = await runStage(
-        "Relationship totals",
-        async () => {
-            const [
-                courses,
-                materials,
-                enrollments,
-                eligibleEnrollments,
-                progress,
-                professionalDocuments
-            ] = await Promise.all([
-                Course.countDocuments(),
-                CourseMaterial.countDocuments(),
-                Enrollment.countDocuments(),
-                Enrollment.countDocuments({
-                    status: { $in: ELIGIBLE_STATUSES }
-                }),
-                LearningProgress.countDocuments(),
-                ProfessionalDocument.countDocuments()
-            ]);
+    const totals = await runStage("Relationship totals", async () => {
+        const [
+            courses,
+            materials,
+            enrollments,
+            eligibleEnrollments,
+            progress,
+            professionalDocuments
+        ] = await Promise.all([
+            Course.countDocuments(),
+            CourseMaterial.countDocuments(),
+            Enrollment.countDocuments(),
+            Enrollment.countDocuments({
+                status: { $in: ELIGIBLE_STATUSES }
+            }),
+            LearningProgress.countDocuments(),
+            ProfessionalDocument.countDocuments()
+        ]);
 
-            return {
-                courses,
-                materials,
-                enrollments,
-                eligibleEnrollments,
-                progress,
-                professionalDocuments
-            };
-        }
-    );
+        return {
+            courses,
+            materials,
+            enrollments,
+            eligibleEnrollments,
+            progress,
+            professionalDocuments
+        };
+    });
 
     const orphanDocuments = await runStage(
         "Professional documents without users",
@@ -213,10 +196,7 @@ async function relationshipAudit(curricula) {
                             {
                                 $match: {
                                     $expr: {
-                                        $eq: [
-                                            "$course",
-                                            "$$courseId"
-                                        ]
+                                        $eq: ["$course", "$$courseId"]
                                     }
                                 }
                             },
@@ -375,10 +355,7 @@ async function relationshipAudit(curricula) {
                                     $expr: {
                                         $and: [
                                             {
-                                                $eq: [
-                                                    "$org",
-                                                    "$$enrollmentOrg"
-                                                ]
+                                                $eq: ["$org", "$$enrollmentOrg"]
                                             },
                                             {
                                                 $eq: [
@@ -440,10 +417,7 @@ async function relationshipAudit(curricula) {
                                     $expr: {
                                         $and: [
                                             {
-                                                $eq: [
-                                                    "$org",
-                                                    "$$enrollmentOrg"
-                                                ]
+                                                $eq: ["$org", "$$enrollmentOrg"]
                                             },
                                             {
                                                 $eq: [
@@ -483,10 +457,7 @@ async function relationshipAudit(curricula) {
                                     $expr: {
                                         $and: [
                                             {
-                                                $eq: [
-                                                    "$org",
-                                                    "$$enrollmentOrg"
-                                                ]
+                                                $eq: ["$org", "$$enrollmentOrg"]
                                             },
                                             {
                                                 $eq: [
@@ -552,8 +523,7 @@ async function relationshipAudit(curricula) {
             duplicateEnrollmentMaterialPairs,
             expectedEligibleEnrollmentMaterialPairs:
                 expectedEligibleMaterialPairs,
-            missingEligibleEnrollmentMaterialProgressRows:
-                missingEligiblePairs,
+            missingEligibleEnrollmentMaterialProgressRows: missingEligiblePairs,
             professionalDocumentsWithoutUser: orphanDocuments
         },
         curricula,
@@ -572,28 +542,17 @@ export function parseAuditArgs(argv) {
     for (let index = 0; index < argv.length; index += 1) {
         const [name, ...inline] = argv[index].split("=");
 
-        if (name === "--json" && !inline.length)
-            options.json = true;
-        else if (
-            (name === "--help" || name === "-h") &&
-            !inline.length
-        )
+        if (name === "--json" && !inline.length) options.json = true;
+        else if ((name === "--help" || name === "-h") && !inline.length)
             options.help = true;
-        else if (
-            name === "--dataset" ||
-            name === "--max-courses"
-        ) {
-            const value = inline.length
-                ? inline.join("=")
-                : argv[++index];
+        else if (name === "--dataset" || name === "--max-courses") {
+            const value = inline.length ? inline.join("=") : argv[++index];
 
             if (!value || value.startsWith("--"))
                 throw new Error(`Missing value for ${name}.`);
 
-            if (name === "--dataset")
-                options.dataset = value;
-            else
-                options.maxCourses = Number(value);
+            if (name === "--dataset") options.dataset = value;
+            else options.maxCourses = Number(value);
         } else {
             throw new Error(
                 `Unknown audit argument: ${argv[index]}. In PowerShell use npm.cmd run audit:demo -- --max-courses=5 --json.`
@@ -697,9 +656,8 @@ export async function auditDemoDataset({
             }
         );
 
-        const { auditCourseCurricula } = await import(
-            "./lib/course-curriculum-integrity.js"
-        );
+        const { auditCourseCurricula } =
+            await import("./lib/course-curriculum-integrity.js");
 
         const curricula = await runStage(
             `Curriculum integrity (${dataset}, maxCourses=${maxCourses || "all"})`,
@@ -719,9 +677,7 @@ export async function auditDemoDataset({
         if (print) {
             console.log("\nASCENDRA DATABASE DATASET AUDIT");
             console.log(`Database: ${databaseName}`);
-            console.log(
-                `Registered models audited: ${report.length}`
-            );
+            console.log(`Registered models audited: ${report.length}`);
 
             console.log("\nMODEL COUNTS");
 
@@ -756,10 +712,8 @@ export async function auditDemoDataset({
                     course: item.courseId,
                     status: item.status,
                     seededMaterials: item.seededMaterialCount,
-                    publishedVersion:
-                        item.draft?.publishedVersion ?? null,
-                    eligibleEnrollments:
-                        item.eligibleEnrollments,
+                    publishedVersion: item.draft?.publishedVersion ?? null,
+                    eligibleEnrollments: item.eligibleEnrollments,
                     versionGaps:
                         item.unassignedEnrollmentVersions +
                         item.missingPinnedSnapshots +
@@ -770,10 +724,7 @@ export async function auditDemoDataset({
 
             console.log("\nNo database records were modified.");
 
-            if (json)
-                console.log(
-                    `\nAUDIT_JSON=${JSON.stringify(output)}`
-                );
+            if (json) console.log(`\nAUDIT_JSON=${JSON.stringify(output)}`);
         }
 
         return output;
@@ -787,11 +738,7 @@ if (
     import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
     Promise.resolve()
-        .then(() =>
-            auditDemoDataset(
-                parseAuditArgs(process.argv.slice(2))
-            )
-        )
+        .then(() => auditDemoDataset(parseAuditArgs(process.argv.slice(2))))
         .catch((error) => {
             console.error(
                 "\nDataset audit failed:",

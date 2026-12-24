@@ -1,4 +1,3 @@
-
 /**
  * @file courseMaterial.storage.js
  * @module courseMaterials/courseMaterial.storage.js
