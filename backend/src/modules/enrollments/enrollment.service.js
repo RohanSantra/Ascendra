@@ -92,7 +92,8 @@ const ensureApprovedMembership = async ({
         org: orgId,
         user: userId,
         role,
-        status: "approved"
+        status: "approved",
+        endedAt: null
     });
 
     if (session) {

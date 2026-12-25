@@ -150,7 +150,8 @@ export async function eligibleHandlers(
             {
                 org: context.orgId,
                 role: "admin",
-                status: "approved"
+                status: "approved",
+                endedAt: null
             }
         );
 

@@ -71,7 +71,8 @@ const assertNoActiveMembershipElsewhere = async (
     const activeMembership = await OrganizationMembership.findOne({
         user: userId,
         org: { $ne: targetOrgId },
-        status: "approved"
+        status: "approved",
+        endedAt: null
     })
         .select("_id org")
         .session(session)
@@ -141,7 +142,7 @@ export const createMembershipRequest = async ({ orgId, userId, role }) => {
 
             const rejoining = Boolean(membership?.endedAt);
             if (membership) {
-                if (membership.status === "approved") {
+                if (membership.status === "approved" && !membership.endedAt) {
                     throw createMembershipError(
                         "You already have an approved membership in this organization.",
                         HTTP_STATUS.CONFLICT,

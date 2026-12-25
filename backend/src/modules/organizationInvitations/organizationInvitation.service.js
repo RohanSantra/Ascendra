@@ -284,7 +284,10 @@ export const createOrganizationInvitation = async ({
                         );
                     }
 
-                    if (existingMembership.status === "approved") {
+                    if (
+                        existingMembership.status === "approved" &&
+                        !existingMembership.endedAt
+                    ) {
                         throw createInvitationError(
                             "This user already has an approved membership in the organisation.",
                             HTTP_STATUS.CONFLICT,
@@ -621,7 +624,8 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                 await OrganizationMembership.findOne({
                     user: userId,
                     org: { $ne: invitation.org },
-                    status: "approved"
+                    status: "approved",
+                    endedAt: null
                 })
                     .select("_id org")
                     .session(mongoSession)
@@ -658,7 +662,7 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                     );
                 }
 
-                if (membership.status === "approved") {
+                if (membership.status === "approved" && !membership.endedAt) {
                     throw createInvitationError(
                         "You already have an approved membership in this organisation.",
                         HTTP_STATUS.CONFLICT,

@@ -147,16 +147,24 @@ export function notify(item, userId, key, session) {
 export async function notifyHandlers(item, key, session, excluding = null) {
     let ids;
 
-    if (item.assignedTo) {
-        // Once a case is assigned, notify its assignee rather than the
-        // entire administrative handler group.
-        ids = [item.assignedTo];
-    } else if (item.confidential) {
-        // Confidential handler discovery must never fall back to the
-        // general platform administrator list.
+    if (item.confidential) {
+        const authorizedHandlers = item.authorizedHandlers ?? [];
+        const assignedHandlerIsAuthorized =
+            !item.assignedTo ||
+            authorizedHandlers.some(
+                (id) => String(id) === String(item.assignedTo)
+            );
+        const candidateIds = item.assignedTo
+            ? assignedHandlerIsAuthorized
+                ? [item.assignedTo]
+                : []
+            : authorizedHandlers;
+
+        // Revalidate confidential access at delivery time. Assignments and
+        // case routing can outlive a handler's platform permission.
         ids = (
             await User.find({
-                _id: { $in: item.authorizedHandlers },
+                _id: { $in: candidateIds },
                 status: "active",
                 platformRole: "platform_admin",
                 platformPermissions: "confidential_cases"
@@ -165,6 +173,10 @@ export async function notifyHandlers(item, key, session, excluding = null) {
                 .session(session)
                 .lean()
         ).map((row) => row._id);
+    } else if (item.assignedTo) {
+        // Once a case is assigned, notify its assignee rather than the
+        // entire administrative handler group.
+        ids = [item.assignedTo];
     } else if (item.scope === "platform") {
         ids = (
             await User.find({
@@ -179,7 +191,8 @@ export async function notifyHandlers(item, key, session, excluding = null) {
         ids = await OrganizationMembership.distinct("user", {
             org: item.org,
             status: "approved",
-            role: "admin"
+            role: "admin",
+            endedAt: null
         }).session(session);
     }
 

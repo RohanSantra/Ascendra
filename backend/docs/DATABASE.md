@@ -39,7 +39,7 @@ The inventory below is exported from router imports with `npm run docs:inventory
 | `OrganizationApplicationDocument` | `organizationapplicationdocuments` | No explicit schema index |
 | `OrganizationApplicationUploadIntent` | `organizationapplicationuploadintents` | `{"organization":1}`; `{"user":1}`; `{"publicId":1}` unique; `{"expiresAt":1}` TTL |
 | `OrganizationInvitation` | `organizationinvitations` | `{"org":1,"email":1}` unique; `{"tokenHash":1}` unique; `{"org":1,"status":1,"createdAt":-1}` |
-| `OrganizationMembership` | `organizationmemberships` | `{"org":1,"user":1}` unique; `{"user":1}` unique where `status="approved"` (partial); `{"org":1,"role":1,"status":1}`; `{"user":1,"status":1}` |
+| `OrganizationMembership` | `organizationmemberships` | `{"org":1,"user":1}` unique; `{"user":1}` unique where `status="approved"` and `endedAt=null` (partial); `{"org":1,"role":1,"status":1}`; `{"user":1,"status":1}` |
 | `PasswordResetToken` | `passwordresettokens` | `{"user":1}` unique; `{"tokenHash":1}` unique; `{"expiresAt":1}` TTL |
 | `PlatformSettings` | `platformsettings` | `{"key":1}` unique |
 | `ProfessionalDocument` | `professionaldocuments` | `{"user":1}`; `{"user":1,"type":1,"createdAt":-1}`; `{"user":1,"storageKey":1}` unique |
@@ -69,6 +69,8 @@ Unique indexes enforce account/profile/configuration identities, idempotent even
 ## Historical records
 
 Audit and membership history are append-only. Published curriculum snapshots, copied assessment content and matching results preserve the historical decision/input version. Enrollment completion evaluates the pinned curriculum. Certificate revocation changes status while retaining issuance history. Avoid destructive cleanup that rewrites these references.
+
+The `membership_one_active_approved_per_user` index now includes `endedAt: null` in its partial filter. MongoDB does not change an existing index's partial filter when an index with the same name is declared by the application. Before deployment, inspect the live index and, if it still filters only on `status: "approved"`, drop and recreate it with the model's current definition during a planned index change.
 
 ## Source reorganization
 

@@ -32,6 +32,7 @@ import { requestContext } from "../../../src/core/runtime/requestContext.js";
 import { archiveCourseMaterialRecord } from "../../../src/modules/courseMaterials/courseMaterial.service.js";
 import { getCurriculum, saveCurriculum, publishCurriculum } from "../../../src/modules/courses/curriculum/courseCurriculum.service.js";
 import { getCompletion } from "../../../src/modules/courses/completion/courseCompletion.service.js";
+import { createCourseEnrollment } from "../../../src/modules/enrollments/enrollment.service.js";
 import { calculatePlaybackProgress } from "../../../src/modules/learningProgress/playbackProgress.js";
 import { updateMaterialProgress } from "../../../src/modules/learningProgress/learningProgress.service.js";
 import {
@@ -48,6 +49,7 @@ import { queueDeadlineReminders } from "../../../src/modules/calendar/reminders/
 import { processNotificationFanout } from "../../../src/modules/notifications/fanout/notificationFanout.service.js";
 import { NotificationFanout } from "../../../src/modules/notifications/fanout/notificationFanout.model.js";
 import { eligibleHandlers, confidentialRoutingQueue, configureConfidentialHandlers } from "../../../src/modules/support/administration/caseAdministration.service.js";
+import { notifyHandlers } from "../../../src/modules/support/shared/supportCase.notification.service.js";
 
 let server, baseUrl;
 const originalCreateTransport = nodemailer.createTransport;
@@ -235,6 +237,45 @@ test("certificate generation requires an enrolled recipient and an organization-
     );
     assert.equal(await Certificate.countDocuments(), 0);
 });
+test("ended approved memberships cannot access completion or create course enrollments", async () => {
+    const f = await fixture();
+    await OrganizationMembership.updateOne(
+        { org: f.org, user: f.trainee },
+        { $set: { endedAt: new Date() } }
+    );
+    await assert.rejects(getCompletion(f.learn), { statusCode: 403 });
+
+    const endedTrainee = oid();
+    await User.collection.insertOne({
+        _id: endedTrainee,
+        firstName: "Ended",
+        lastName: "Learner",
+        email: "ended-learner@example.test",
+        status: "active",
+        platformRole: "user"
+    });
+    await OrganizationMembership.collection.insertOne({
+        org: f.org,
+        user: endedTrainee,
+        role: "trainee",
+        status: "approved",
+        endedAt: new Date()
+    });
+    await assert.rejects(
+        createCourseEnrollment({
+            orgId: String(f.org),
+            courseId: String(f.course),
+            traineeId: String(endedTrainee),
+            requestedBy: String(f.admin),
+            role: "admin"
+        }),
+        { statusCode: 403 }
+    );
+    assert.equal(
+        await Enrollment.countDocuments({ org: f.org, trainee: endedTrainee }),
+        0
+    );
+});
 test("assessment passing requirements use the historical attempt rules", async () => {
     const f = await fixture(), assessment = oid();
     const { default: Assessment } = await import("../../../src/modules/assessments/assessment/assessment.model.js");
@@ -285,6 +326,37 @@ test("confidential cases are invisible to intermediate and ordinary platform adm
     assert.equal(own.messages.length, 1); assert.equal(own.item.history, undefined); assert.equal(own.item.authorizedHandlers, undefined);
     assert.equal(own.messages[0].visibility, "public");
     await assert.rejects(replyToCase(reporter, item._id, { body: "Attempted internal note.", visibility: "internal" }), { statusCode: 403 });
+});
+test("confidential case notifications do not reach an assigned handler after access is revoked", async () => {
+    const f = await fixture();
+    const itemId = oid();
+    await User.updateOne(
+        { _id: f.platform },
+        { $set: { platformPermissions: [] } }
+    );
+
+    await notifyHandlers(
+        {
+            _id: itemId,
+            reference: "ASC-REVOKED-HANDLER",
+            scope: "platform",
+            confidential: true,
+            category: "privacy",
+            reporter: f.trainee,
+            assignedTo: f.platform,
+            authorizedHandlers: [f.platform]
+        },
+        `case:${itemId}:revoked-handler`,
+        null
+    );
+
+    assert.equal(
+        await NotificationDelivery.countDocuments({
+            eventKey: `case:${itemId}:revoked-handler`,
+            recipient: f.platform
+        }),
+        0
+    );
 });
 test("reporter administrator never receives internal notes and foreign organizations cannot inspect a case", async () => {
     const f = await fixture();

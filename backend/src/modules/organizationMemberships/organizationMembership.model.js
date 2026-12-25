@@ -128,7 +128,7 @@ organizationMembershipSchema.index(
     { user: 1 },
     {
         unique: true,
-        partialFilterExpression: { status: "approved" },
+        partialFilterExpression: { status: "approved", endedAt: null },
         name: "membership_one_active_approved_per_user"
     }
 );

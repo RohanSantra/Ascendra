@@ -351,7 +351,8 @@ const ensureApprovedTraineeMembership = async ({ orgId, userId }) => {
         org: orgId,
         user: userId,
         role: "trainee",
-        status: "approved"
+        status: "approved",
+        endedAt: null
     }).lean();
 
     if (!membership) {

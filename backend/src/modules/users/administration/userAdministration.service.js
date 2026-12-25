@@ -415,7 +415,8 @@ const preventTenantIdentityPromotion = async (userId, session) => {
         user: userId,
         status: {
             $in: ["pending", "approved", "suspended"]
-        }
+        },
+        endedAt: null
     }).session(session);
 
     const application = await Organization.exists({

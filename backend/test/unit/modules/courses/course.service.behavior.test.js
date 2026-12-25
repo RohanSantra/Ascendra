@@ -195,7 +195,8 @@ test("checks trainee membership and enrollment before returning available course
         org: orgId,
         user: userId,
         role: "trainee",
-        status: "approved"
+        status: "approved",
+        endedAt: null
     });
     assert.deepEqual(enrollmentFind.mock.calls[0].arguments[0].status.$in, [
         "enrolled",

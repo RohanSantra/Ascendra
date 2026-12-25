@@ -423,6 +423,30 @@ test("rejected history permits a separate platform identity, which cannot reques
     });
     expectStatus(application, 403);
 });
+test("ended membership history does not block platform identity promotion", async () => {
+    const f = await fixture();
+    const membershipId = await pending(f, "suspended");
+    const endedAt = new Date();
+    await model("OrganizationMembership").updateOne(
+        { _id: membershipId },
+        { $set: { endedAt } }
+    );
+
+    expectStatus(
+        await api(
+            f.tokens.governor,
+            "PATCH",
+            `/platform-admin/users/${f.subject}`,
+            promoteBody
+        ),
+        200
+    );
+    assert.equal(
+        (await model("OrganizationMembership").findById(membershipId).lean())
+            .endedAt.getTime(),
+        endedAt.getTime()
+    );
+});
 test("membership approval rejects a legacy pending platform identity and rolls back the grant", async () => {
     const f = await fixture(),
         membershipId = await pending(f);
@@ -443,6 +467,80 @@ test("membership approval rejects a legacy pending platform identity and rolls b
         (await model("OrganizationMembership").findById(membershipId).lean()).status,
         "pending"
     );
+});
+test("an ended approved membership in another organization does not block approval", async () => {
+    const f = await fixture();
+    const membershipId = await pending(f);
+    await model("OrganizationMembership").collection.insertOne({
+        org: f.orgB,
+        user: f.subject,
+        role: "trainee",
+        status: "approved",
+        endedAt: new Date()
+    });
+
+    expectStatus(
+        await api(
+            f.tokens.admin,
+            "PATCH",
+            `/memberships/${membershipId}/approve`,
+            undefined,
+            f.org
+        ),
+        200
+    );
+    assert.equal(
+        (await model("OrganizationMembership").findById(membershipId).lean())
+            .status,
+        "approved"
+    );
+});
+test("an approved membership with endedAt can be resubmitted for rejoining", async () => {
+    const f = await fixture();
+    const membershipId = await pending(f, "approved");
+    await model("OrganizationMembership").updateOne(
+        { _id: membershipId },
+        { $set: { endedAt: new Date() } }
+    );
+    await model("ProfessionalDocument").collection.insertMany([
+        {
+            user: f.subject,
+            type: "resume",
+            title: "Resume",
+            originalName: "resume.pdf",
+            storageProvider: "cloudinary",
+            storageKey: "raw:resume-rejoin-fixture",
+            resourceType: "raw",
+            mimeType: "application/pdf",
+            size: 1,
+            uploadedAt: new Date()
+        },
+        {
+            user: f.subject,
+            type: "certificate",
+            title: "Identity",
+            originalName: "identity.pdf",
+            storageProvider: "cloudinary",
+            storageKey: "raw:identity-rejoin-fixture",
+            resourceType: "raw",
+            mimeType: "application/pdf",
+            size: 1,
+            uploadedAt: new Date()
+        }
+    ]);
+
+    expectStatus(
+        await api(f.tokens.subject, "POST", "/memberships/request", {
+            orgId: String(f.org),
+            role: "trainee"
+        }),
+        201
+    );
+    const membership = await model("OrganizationMembership")
+        .findById(membershipId)
+        .lean();
+    assert.equal(membership.status, "pending");
+    assert.equal(membership.endedAt, null);
 });
 test("applicant review and decisions reject direct access and cross-organization administrators", async () => {
     const f = await fixture();
