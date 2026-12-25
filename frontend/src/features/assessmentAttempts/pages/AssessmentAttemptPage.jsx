@@ -619,6 +619,77 @@ function AssessmentAttemptContent({ assessmentId }) {
             </Card>
           )}
 
+          {isEvaluated && attempt.review?.available && (
+            <Card className="space-y-4">
+              <h2 className="font-semibold">Answer review</h2>
+              {questions.map((question, index) => {
+                const feedback = attempt.review.questions?.find(
+                  (item) => item.questionId === question.questionId
+                );
+                const selectedOption = question.options?.find(
+                  (option) => option.optionId === feedback?.selectedOptionId
+                );
+
+                return (
+                  <article
+                    key={question.questionId}
+                    className="border-border space-y-3 border-t pt-4 first:border-0 first:pt-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-medium">
+                        Question {index + 1}: {question.questionText}
+                      </h3>
+                      <Badge
+                        tone={
+                          feedback?.isCorrect === true
+                            ? "success"
+                            : feedback?.isCorrect === false
+                              ? "danger"
+                              : "neutral"
+                        }
+                      >
+                        {feedback?.isCorrect === true
+                          ? "Correct"
+                          : feedback?.isCorrect === false
+                            ? "Incorrect"
+                            : "Answer key unavailable"}
+                      </Badge>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-muted-foreground text-xs font-medium">
+                          Your answer
+                        </p>
+                        <p className="mt-1 text-sm break-words">
+                          {selectedOption?.text ?? "Unanswered"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground text-xs font-medium">
+                          Correct answer
+                        </p>
+                        <p className="mt-1 text-sm break-words">
+                          {feedback?.correctOptionText ??
+                            "The answer key was not recorded for this attempt."}
+                        </p>
+                      </div>
+                    </div>
+                    {feedback?.explanation ? (
+                      <div>
+                        <p className="text-muted-foreground text-xs font-medium">
+                          Explanation
+                        </p>
+                        <p className="mt-1 text-sm leading-6 break-words whitespace-pre-wrap">
+                          {feedback.explanation}
+                        </p>
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </Card>
+          )}
+
           {isExpired && (
             <Card>
               <p className="text-destructive text-sm">

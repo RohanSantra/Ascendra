@@ -86,7 +86,7 @@ function createEmptyQuestion() {
     questionId: createClientId(),
     questionText: "",
     options,
-    correctOptionId: options[0].optionId,
+    correctOptionId: "",
     marks: 1,
     explanation: ""
   };
@@ -534,15 +534,13 @@ function AssessmentWorkspace() {
           (option) => option.optionId !== optionId
         );
 
-        const correctOptionId =
-          question.correctOptionId === optionId
-            ? options[0].optionId
-            : question.correctOptionId;
-
         return {
           ...question,
           options,
-          correctOptionId
+          correctOptionId:
+            question.correctOptionId === optionId
+              ? ""
+              : question.correctOptionId
         };
       })
     }));
@@ -1610,9 +1608,14 @@ function AssessmentWorkspace() {
                         />
                       </div>
 
-                      <div className="space-y-3">
+                      <fieldset
+                        className="space-y-3"
+                        aria-label={`Correct answer for question ${questionIndex + 1}`}
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-sm font-medium">Options</label>
+                          <legend className="text-sm font-medium">
+                            Options and correct answer
+                          </legend>
                           <Button
                             type="button"
                             size="sm"
@@ -1678,10 +1681,19 @@ function AssessmentWorkspace() {
                           </div>
                         ))}
 
-                        <p className={helperClassName}>
-                          Select the radio button beside the correct answer.
+                        <p
+                          className={
+                            question.correctOptionId
+                              ? "text-success text-xs"
+                              : "text-destructive text-xs"
+                          }
+                          role={question.correctOptionId ? "status" : "alert"}
+                        >
+                          {question.correctOptionId
+                            ? "Correct answer selected."
+                            : "Select the radio button beside the correct answer."}
                         </p>
-                      </div>
+                      </fieldset>
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>

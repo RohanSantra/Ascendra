@@ -542,10 +542,15 @@ export const publishAssessment = async ({
         );
     }
 
-    const assessment = await getAssessmentById({
-        orgId,
-        assessmentId
-    });
+    const assessment = await getAssessmentById(
+        {
+            orgId,
+            assessmentId
+        },
+        {
+            includeCorrectAnswers: true
+        }
+    );
 
     if (!assessment) {
         throw createAssessmentError(
@@ -577,6 +582,24 @@ export const publishAssessment = async ({
     ) {
         throw createAssessmentError(
             "An assessment must contain valid questions and marks before publication.",
+            HTTP_STATUS.BAD_REQUEST,
+            ERROR_CODES.VALIDATION_ERROR
+        );
+    }
+
+    const hasValidAnswerKey = assessment.questions.every(
+        (question) =>
+            typeof question.correctOptionId === "string" &&
+            question.correctOptionId.length > 0 &&
+            Array.isArray(question.options) &&
+            question.options.some(
+                (option) => option.optionId === question.correctOptionId
+            )
+    );
+
+    if (!hasValidAnswerKey) {
+        throw createAssessmentError(
+            "Select a correct option for every question before publication.",
             HTTP_STATUS.BAD_REQUEST,
             ERROR_CODES.VALIDATION_ERROR
         );

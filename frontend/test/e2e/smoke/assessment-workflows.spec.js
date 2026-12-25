@@ -286,6 +286,95 @@ test("bank editing recovers a conflict and copies the saved question independent
     state.bank.question.questionId
   );
 });
+
+test("new assessment questions require an explicit correct-answer selection", async ({
+  page
+}) => {
+  await courseApi(page);
+  let created;
+  await page.route(`**/api/v1/courses/${courseId}/assessments?*`, (route) =>
+    route.fulfill({
+      json: envelope(created ? [created] : [], {
+        page: 1,
+        total: created ? 1 : 0,
+        totalPages: 1
+      })
+    })
+  );
+  await page.route(`**/api/v1/courses/${courseId}/assessments`, (route) => {
+    if (route.request().method() === "POST") {
+      created = {
+        ...route.request().postDataJSON(),
+        id: assessmentId,
+        _id: assessmentId,
+        status: "draft",
+        version: 1,
+        __v: 0,
+        totalMarks: 1
+      };
+      return route.fulfill({ status: 201, json: envelope(created) });
+    }
+    return route.fulfill({ json: envelope([]) });
+  });
+  await page.route(`**/api/v1/courses/${courseId}/question-bank**`, (route) =>
+    route.fulfill({
+      json: envelope([], { page: 1, total: 0, totalPages: 1 })
+    })
+  );
+  await page.goto(`/workspace/assessments?courseId=${courseId}`);
+  await page
+    .getByRole("button", { name: "Create assessment", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Create assessment",
+    exact: true
+  });
+  await dialog.getByLabel("Title", { exact: true }).fill("Explicit answer key");
+  await dialog
+    .getByLabel("Question text", { exact: true })
+    .fill("Choose the correct response.");
+  await dialog
+    .getByLabel("Question 1, option 1", { exact: true })
+    .fill("First response");
+  await dialog
+    .getByLabel("Question 1, option 2", { exact: true })
+    .fill("Second response");
+  await expect(
+    dialog.getByRole("radio", { name: "Mark option 1 as correct" })
+  ).not.toBeChecked();
+  await expect(
+    dialog.getByText("Select the radio button beside the correct answer.")
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Create draft", exact: true })
+    .click();
+  expect(created).toBeUndefined();
+  await expect(
+    dialog.getByText("Select the radio button beside the correct answer.")
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Add option", exact: true }).click();
+  await dialog
+    .getByLabel("Question 1, option 3", { exact: true })
+    .fill("Third response");
+  await dialog.getByRole("radio", { name: "Mark option 2 as correct" }).check();
+  await dialog.getByRole("button", { name: "Remove option 2" }).click();
+  await expect(
+    dialog.getByRole("radio", { name: "Mark option 1 as correct" })
+  ).not.toBeChecked();
+  await expect(
+    dialog.getByText("Select the radio button beside the correct answer.")
+  ).toBeVisible();
+  await dialog.getByRole("radio", { name: "Mark option 1 as correct" }).check();
+  await dialog
+    .getByRole("button", { name: "Create draft", exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  expect(created.questions[0].correctOptionId).toBe(
+    created.questions[0].options[0].optionId
+  );
+});
+
 async function attemptApi(page) {
   await courseApi(page, "trainee");
   const snapshot = {
@@ -361,7 +450,30 @@ async function attemptApi(page) {
         ...state.attempt,
         status: "evaluated",
         score: 4,
-        percentage: 100
+        percentage: 100,
+        review: {
+          available: true,
+          questions: [
+            {
+              questionId: "q1",
+              correctOptionText: "Verify first",
+              selectedOptionId: "a",
+              isCorrect: true,
+              marksAwarded: 2,
+              maxMarks: 2,
+              explanation: "Verify before acting."
+            },
+            {
+              questionId: "q2",
+              correctOptionText: "Verify first",
+              selectedOptionId: "a",
+              isCorrect: true,
+              marksAwarded: 2,
+              maxMarks: 2,
+              explanation: "Check the facts first."
+            }
+          ]
+        }
       };
       if (state.failSubmitResponse) {
         state.failSubmitResponse = false;
@@ -429,6 +541,13 @@ test("answers autosave, flush before navigation, resume and submit from the orig
     .click();
   await expect(
     page.getByRole("heading", { name: "Assessment result" })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Answer review" })
+  ).toBeVisible();
+  await expect(page.getByText("Verify before acting.")).toBeVisible();
+  await expect(
+    page.getByText("Correct answer", { exact: true }).first()
   ).toBeVisible();
   expect(state.starts).toBe(2);
   expect(state.attempt.assessmentVersion).toBe(1);

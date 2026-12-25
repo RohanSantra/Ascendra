@@ -738,6 +738,43 @@ test("assessment access, lifecycle and expired-attempt branches return expected 
         }
     );
 
+    const invalidAnswerKeyDraft = await invokeHandler(
+        createAssessmentHandler,
+        createRequest({
+            user: trainer,
+            role: "trainer",
+            params: { courseId: course._id.toString() },
+            body: {
+                ...assessmentPayload,
+                title: "Invalid answer key"
+            }
+        })
+    );
+    const invalidAnswerKeyId = invalidAnswerKeyDraft.body.data._id;
+    await Assessment.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(invalidAnswerKeyId) },
+        { $unset: { "questions.0.correctOptionId": "" } }
+    );
+    await assert.rejects(
+        invokeHandler(
+            publishAssessmentHandler,
+            createRequest({
+                user: trainer,
+                role: "trainer",
+                params: { assessmentId: invalidAnswerKeyId.toString() }
+            })
+        ),
+        (error) => {
+            assert.equal(error.statusCode, 400);
+            assert.equal(error.code, "VALIDATION_ERROR");
+            return true;
+        }
+    );
+    assert.equal(
+        (await Assessment.findById(invalidAnswerKeyId).lean()).status,
+        "draft"
+    );
+
     const publishResponse = await invokeHandler(
         publishAssessmentHandler,
         createRequest({
