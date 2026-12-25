@@ -14,7 +14,7 @@ describe("LandingPage", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /turn skill gaps into\s+learning paths\./i
+        name: /build skills.*unlock potential.*move forward/i
       })
     ).toBeInTheDocument();
   });
