@@ -9,6 +9,13 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      CLIENT_URL: http://localhost:3000
+      MONGODB_URI: mongodb://127.0.0.1:27017/ascendra_ci
+      JWT_ACCESS_SECRET: ci-access-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      AUTH_OTP_SECRET: ci-otp-secret
+      RECAPTCHA_SECRET_KEY: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
