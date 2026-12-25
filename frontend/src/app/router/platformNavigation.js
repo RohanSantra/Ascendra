@@ -33,12 +33,14 @@ export const platformNavigationSections = [
       {
         label: "Platform users",
         path: "/workspace/platform-users",
-        icon: "UsersRound"
+        icon: "UsersRound",
+        permission: "manage_administrators"
       },
       {
         label: "Platform settings",
         path: "/workspace/platform-settings",
-        icon: "Settings2"
+        icon: "Settings2",
+        permission: "manage_settings"
       },
       {
         label: "Notification delivery",
