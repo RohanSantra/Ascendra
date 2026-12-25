@@ -617,6 +617,24 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                 );
             }
 
+            const activeMembershipElsewhere =
+                await OrganizationMembership.findOne({
+                    user: userId,
+                    org: { $ne: invitation.org },
+                    status: "approved"
+                })
+                    .select("_id org")
+                    .session(mongoSession)
+                    .lean();
+
+            if (activeMembershipElsewhere) {
+                throw createInvitationError(
+                    "You already have an active approved membership in another organization.",
+                    HTTP_STATUS.CONFLICT,
+                    "ACTIVE_MEMBERSHIP_EXISTS"
+                );
+            }
+
             /**
              * Retrieve the existing organisation membership,
              * if one already exists.
@@ -653,29 +671,6 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                         "Your membership is suspended. Contact the organisation administrator.",
                         HTTP_STATUS.FORBIDDEN,
                         "MEMBERSHIP_SUSPENDED"
-                    );
-                }
-
-                const activeMembershipElsewhere =
-                    await OrganizationMembership.findOne({
-                        user: userId,
-                        org: { $ne: invitation.org },
-                        status: "approved"
-                    })
-                        .select("_id org")
-                        .session(mongoSession)
-                        .lean();
-
-                if (
-                    activeMembershipElsewhere &&
-                    activeMembershipElsewhere.org &&
-                    String(activeMembershipElsewhere.org) !==
-                        String(invitation.org)
-                ) {
-                    throw createInvitationError(
-                        "You already have an active approved membership in another organization.",
-                        HTTP_STATUS.CONFLICT,
-                        "ACTIVE_MEMBERSHIP_EXISTS"
                     );
                 }
 

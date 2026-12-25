@@ -779,7 +779,8 @@ const mockAcceptanceBase = (
         organization = {
             _id: invitation.org
         },
-        membership = null
+        membership = null,
+        activeMembershipElsewhere = null
     } = {}
 ) => {
     t.mock.method(ProfessionalDocument, "find", () => createQuery(["resume", "certificate"].map((type) => ({ _id: new mongoose.Types.ObjectId(), type }))));
@@ -816,7 +817,12 @@ const mockAcceptanceBase = (
     t.mock.method(
         OrganizationMembership,
         "findOne",
-        () => createQuery(membership)
+        (filter) =>
+            createQuery(
+                filter.org?.$ne
+                    ? activeMembershipElsewhere
+                    : membership
+            )
     );
 
     return { invitation, user, organization, membership };
@@ -1138,6 +1144,41 @@ test("rejects invitation acceptance when membership is suspended", async (t) => 
         HTTP_STATUS.FORBIDDEN,
         "MEMBERSHIP_SUSPENDED"
     );
+});
+
+test("rejects a new invitation membership when the user is active in another organization", async (t) => {
+    const userId = new mongoose.Types.ObjectId();
+    const invitation = createAcceptableInvitation();
+
+    mockAcceptanceBase(t, {
+        invitation,
+        user: {
+            _id: userId,
+            email: invitation.email
+        },
+        activeMembershipElsewhere: {
+            _id: new mongoose.Types.ObjectId(),
+            org: new mongoose.Types.ObjectId()
+        }
+    });
+
+    const createMembership = t.mock.method(
+        OrganizationMembership,
+        "create",
+        async () => {
+            throw new Error("A membership must not be created.");
+        }
+    );
+
+    await assertInvitationError(
+        () => acceptOrganizationInvitation({
+            token: "valid-token",
+            userId
+        }),
+        HTTP_STATUS.CONFLICT,
+        "ACTIVE_MEMBERSHIP_EXISTS"
+    );
+    assert.equal(createMembership.mock.callCount(), 0);
 });
 
 test("converts duplicate-key errors during invitation acceptance into conflicts", async (t) => {

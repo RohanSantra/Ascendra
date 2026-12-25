@@ -86,7 +86,7 @@ const manager = (role) => {
  * @param {number} version - Curriculum revision or published version.
  * @returns {Promise<Object>} Result from the audit service.
  */
-const audit = (context, action, version) =>
+const audit = (context, action, version, session = null) =>
     recordAuditEvent({
         scope: "organization",
         organizationId: context.orgId,
@@ -104,7 +104,8 @@ const audit = (context, action, version) =>
         },
         status: "success",
         severity: "info",
-        metadata: { version }
+        metadata: { version },
+        session
     });
 
 /**
@@ -298,80 +299,93 @@ export async function saveCurriculum(context, { expectedRevision, content }) {
     // with the defaults and normalization defined by the validation contract.
     content = curriculumContentSchema.parse(content);
 
-    // Validate all referenced materials and assessments before persistence.
-    await validateCurriculumReferences(context, content);
-
-    /*
-     * Protect published lesson history.
-     *
-     * A published lesson ID represents a historical lesson identity. Reusing
-     * that ID with different material references would make the lesson's
-     * historical meaning ambiguous. Reordering remains possible because
-     * material IDs are compared as sorted collections.
-     */
-    const history = await CurriculumSnapshot.find({
-        org: context.orgId,
-        course: context.courseId
-    })
-        .select("sections")
-        .lean();
-
-    // Map each incoming lesson ID to its normalized material-reference set.
-    const incoming = new Map(
-        flattenLessons(content.sections).map((lesson) => [
-            lesson.id,
-            lesson.materials.map(String).sort().join(",")
-        ])
-    );
-
-    // Reject changes to the material references of previously published lessons.
-    for (const snapshot of history) {
-        for (const lesson of flattenLessons(snapshot.sections)) {
-            if (
-                incoming.has(lesson.id) &&
-                incoming.get(lesson.id) !==
-                    lesson.materials.map(String).sort().join(",")
-            ) {
-                throw new AppError(
-                    "Create a new lesson when changing published resources; retain existing lesson IDs for reordering.",
-                    409,
-                    "LESSON_HISTORY_PROTECTED"
-                );
-            }
-        }
-    }
-
+    const session = await mongoose.startSession();
     let result;
 
     try {
-        // Update only the draft matching the client's expected revision.
-        // Revision zero allows creation of the initial curriculum document.
-        result = await CourseCurriculum.findOneAndUpdate(
-            {
+        await session.withTransaction(async () => {
+            // Validate referenced resources in the same transaction as the draft.
+            await validateCurriculumReferences(context, content, { session });
+
+            /*
+             * Protect published lesson history.
+             *
+             * A published lesson ID represents a historical lesson identity.
+             * Reusing it with different material references would make the
+             * lesson's historical meaning ambiguous. Reordering remains possible.
+             */
+            const history = await CurriculumSnapshot.find({
                 org: context.orgId,
-                course: context.courseId,
-                revision: expectedRevision
-            },
-            {
-                $set: {
-                    ...content,
-                    updatedBy: context.userId
-                },
-                $inc: {
-                    revision: 1
-                },
-                $setOnInsert: {
+                course: context.courseId
+            })
+                .select("sections")
+                .session(session)
+                .lean();
+
+            const incoming = new Map(
+                flattenLessons(content.sections).map((lesson) => [
+                    lesson.id,
+                    lesson.materials.map(String).sort().join(",")
+                ])
+            );
+
+            for (const snapshot of history) {
+                for (const lesson of flattenLessons(snapshot.sections)) {
+                    if (
+                        incoming.has(lesson.id) &&
+                        incoming.get(lesson.id) !==
+                            lesson.materials.map(String).sort().join(",")
+                    ) {
+                        throw new AppError(
+                            "Create a new lesson when changing published resources; retain existing lesson IDs for reordering.",
+                            409,
+                            "LESSON_HISTORY_PROTECTED"
+                        );
+                    }
+                }
+            }
+
+            // Update only the draft matching the client's expected revision.
+            // Revision zero allows creation of the initial curriculum document.
+            result = await CourseCurriculum.findOneAndUpdate(
+                {
                     org: context.orgId,
                     course: context.courseId,
-                    publishedVersion: 0
+                    revision: expectedRevision
+                },
+                {
+                    $set: {
+                        ...content,
+                        updatedBy: context.userId
+                    },
+                    $inc: {
+                        revision: 1
+                    },
+                    $setOnInsert: {
+                        org: context.orgId,
+                        course: context.courseId,
+                        publishedVersion: 0
+                    }
+                },
+                {
+                    upsert: expectedRevision === 0,
+                    returnDocument: "after",
+                    runValidators: true,
+                    session
                 }
-            },
-            {
-                upsert: expectedRevision === 0,
-                returnDocument: "after",
-                runValidators: true
+            ).lean();
+
+            if (!result) {
+                throw conflict();
             }
-        ).lean();
+
+            await audit(
+                context,
+                "course.curriculum.saved",
+                result.revision,
+                session
+            );
+        });
     } catch (error) {
         // A concurrent initial-draft creation can violate the unique
         // organization-course index. Expose it as a revision conflict.
@@ -380,15 +394,9 @@ export async function saveCurriculum(context, { expectedRevision, content }) {
         }
 
         throw error;
+    } finally {
+        await session.endSession();
     }
-
-    // A missing result means the expected revision no longer matches.
-    if (!result) {
-        throw conflict();
-    }
-
-    // Record the successful draft update after persistence.
-    await audit(context, "course.curriculum.saved", result.revision);
 
     return result;
 }
@@ -515,14 +523,18 @@ export async function publishCurriculum(context, expectedRevision) {
                 },
                 { session }
             );
+
+            await audit(
+                context,
+                "course.curriculum.published",
+                result.version,
+                session
+            );
         });
     } finally {
         // Release the transaction session whether publication succeeds or fails.
         await session.endSession();
     }
-
-    // Record publication after the transaction has committed.
-    await audit(context, "course.curriculum.published", result.version);
 
     return result.toObject();
 }
