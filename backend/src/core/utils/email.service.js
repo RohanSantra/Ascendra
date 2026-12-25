@@ -247,9 +247,7 @@ const renderAscendraEmail = ({
     note,
     footerNote = "You are receiving this message from Ascendra because of activity linked to your account or organisation."
 }) => {
-    const resolvedCategory = CATEGORY_META[category]
-        ? category
-        : "learning";
+    const resolvedCategory = CATEGORY_META[category] ? category : "learning";
     const badge = CATEGORY_META[resolvedCategory];
     const safeTitle = escapeHtml(title);
     const safeBadgeLabel = escapeHtml(
@@ -273,8 +271,8 @@ const renderAscendraEmail = ({
             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:20px 0 22px;border-collapse:separate;border-spacing:0;background-color:${THEME.surface};border:1px solid ${THEME.border};border-radius:12px;overflow:hidden;">
                 <tbody>
                     ${details
-            .map(
-                (row, index) => `
+                        .map(
+                            (row, index) => `
                                 <tr>
                                     <td style="padding:11px 16px;font-size:12px;font-weight:600;letter-spacing:0.03em;text-transform:uppercase;color:${THEME.muted};width:36%;vertical-align:top;${index > 0 ? `border-top:1px solid ${THEME.border};` : ""}">
                                         ${escapeHtml(row.label)}
@@ -284,8 +282,8 @@ const renderAscendraEmail = ({
                                     </td>
                                 </tr>
                             `
-            )
-            .join("")}
+                        )
+                        .join("")}
                 </tbody>
             </table>
         `
@@ -389,10 +387,11 @@ const renderAscendraEmail = ({
                                 <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-0.02em;color:${THEME.text};">
                                     ${safeTitle}
                                 </h1>
-                                ${greeting
-            ? `<p style="margin:0 0 14px;font-size:15px;font-weight:500;line-height:1.5;color:${THEME.text};">${escapeHtml(greeting)}</p>`
-            : ""
-        }
+                                ${
+                                    greeting
+                                        ? `<p style="margin:0 0 14px;font-size:15px;font-weight:500;line-height:1.5;color:${THEME.text};">${escapeHtml(greeting)}</p>`
+                                        : ""
+                                }
                                 ${paragraphsHtml}
                                 ${highlightHtml}
                                 ${detailsHtml}

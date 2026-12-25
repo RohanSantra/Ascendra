@@ -69,10 +69,7 @@ const humanizeState = (state) =>
  */
 export const formatBusinessEventUserLabel = (user) => {
     if (!user) return "";
-    return [user.firstName, user.lastName]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
+    return [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
 };
 
 const clampMessage = (lines) => {
@@ -214,9 +211,7 @@ async function resolveEventDetails(domain, document, org, session) {
                 .lean()
         );
         details.assessmentTitle =
-            assessmentDoc?.title ??
-            document.assessmentSnapshot?.title ??
-            "";
+            assessmentDoc?.title ?? document.assessmentSnapshot?.title ?? "";
     }
 
     const targetUserId =
@@ -254,8 +249,7 @@ export function buildBusinessEventCopy({
     isAdminReviewCopy = false
 }) {
     const readableState = humanizeState(state);
-    const actualState =
-        valueAt(document, config.state ?? "status") ?? state;
+    const actualState = valueAt(document, config.state ?? "status") ?? state;
     const readableStatus = humanizeState(actualState);
     const lines = [];
     let title;
@@ -462,8 +456,8 @@ export function buildBusinessEventCopy({
                 : state === "updated"
                   ? `${courseName} details have been updated.`
                   : document.description
-                ? truncateText(document.description, 260)
-                : `${courseName} has been updated to ${readableStatus.toLowerCase()}.`
+                    ? truncateText(document.description, 260)
+                    : `${courseName} has been updated to ${readableStatus.toLowerCase()}.`
         );
         lines.push(`Course: ${courseName}`);
         const startDate = formatBusinessDate(document.startDate);
@@ -534,13 +528,16 @@ export function buildBusinessEventCopy({
             );
         } else if (state === "evaluated") {
             title = `Assessment results ready: ${assessmentName}`;
-            lines.push(`Your attempt for ${assessmentName} has been evaluated.`);
+            lines.push(
+                `Your attempt for ${assessmentName} has been evaluated.`
+            );
             if (document.score !== null && document.score !== undefined) {
-                lines.push(
-                    `Score: ${document.score} / ${document.totalMarks}`
-                );
+                lines.push(`Score: ${document.score} / ${document.totalMarks}`);
             }
-            if (document.percentage !== null && document.percentage !== undefined) {
+            if (
+                document.percentage !== null &&
+                document.percentage !== undefined
+            ) {
                 lines.push(`Result: ${document.percentage}%`);
             }
         } else if (state === "expired") {

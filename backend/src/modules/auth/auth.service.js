@@ -822,13 +822,10 @@ export const loginWithGoogle = async (
         const fullName = String(claims.name ?? "")
             .trim()
             .split(/\s+/);
-        const givenName = String(
-            claims.given_name ?? fullName[0] ?? ""
-        ).trim();
+        const givenName = String(claims.given_name ?? fullName[0] ?? "").trim();
         const familyName =
-            String(
-                claims.family_name ?? fullName.slice(1).join(" ")
-            ).trim() || "User";
+            String(claims.family_name ?? fullName.slice(1).join(" ")).trim() ||
+            "User";
         const verification = await beginRegistration(
             { email },
             {
@@ -1234,8 +1231,7 @@ export const confirmPasswordChangeCode = async (userId, code) => {
         user.passwordChangeCodeExpiresAt > now &&
         attempts < PASSWORD_CHANGE_MAX_ATTEMPTS;
     const valid =
-        challengeUsable &&
-        registrationCodeMatches(storedHash, candidateHash);
+        challengeUsable && registrationCodeMatches(storedHash, candidateHash);
 
     if (!valid) {
         if (challengeUsable) {
