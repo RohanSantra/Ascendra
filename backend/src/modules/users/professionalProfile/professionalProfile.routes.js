@@ -15,6 +15,7 @@ import { Router } from "express";
 
 import { authenticate } from "../../auth/auth.middleware.js";
 import validateRequest from "../../../middleware/validate.middleware.js";
+import AppError from "../../../core/errors/AppError.js";
 
 import {
     getProfile,
@@ -45,6 +46,19 @@ const router = Router();
  * All professional profile endpoints require an authenticated user.
  */
 router.use(authenticate);
+
+router.use((req, _res, next) => {
+    if (req.user.platformRole === "platform_admin") {
+        return next(
+            new AppError(
+                "Platform administrators do not maintain a professional profile.",
+                403,
+                "PROFESSIONAL_PROFILE_NOT_APPLICABLE"
+            )
+        );
+    }
+    return next();
+});
 
 /**
  * @route GET /

@@ -1,5 +1,5 @@
 import { getSafeAuthDestination } from "@/features/auth/utils/authRedirect.js";
-import { Link, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { DirectUploadField } from "@/components/shared/DirectUploadField.jsx";
 import { ProfilePictureSettings } from "@/components/shared/ProfilePicture.jsx";
 import { createDirectUploadTask } from "@/lib/api/directUpload.js";
@@ -26,6 +26,9 @@ const field =
   "border-input bg-background min-h-11 w-full rounded-xl border px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60";
 export function ProfessionalProfilePage() {
   const location = useLocation();
+  const isPlatformAdmin = useAuthStore(
+    (state) => state.user?.platformRole === "platform_admin"
+  );
   const returnTo = getSafeAuthDestination(location.state?.returnTo);
   const viewer = useAuthStore((state) => state.user?.id ?? state.user?._id);
   const [documentView, setDocumentView] = useCollectionViewMode(
@@ -41,6 +44,9 @@ export function ProfessionalProfilePage() {
     queryFn: listProfessionalDocuments,
     enabled: Boolean(viewer)
   });
+  if (isPlatformAdmin) {
+    return <Navigate replace to="/workspace/account-settings" />;
+  }
   return (
     <div className="mx-auto w-full max-w-screen-2xl min-w-0 space-y-8 pb-10">
       {returnTo && (

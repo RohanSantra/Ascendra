@@ -405,13 +405,15 @@ export function AccountSettingsPage() {
                 to="/workspace/profile"
                 actionLabel="View profile"
               />
-              <SettingsLink
-                icon={FileText}
-                title="Professional profile & documents"
-                description="Manage your resume, certificates, qualifications and work experience before applying to organizations."
-                to="/workspace/professional-profile"
-                actionLabel="Manage documents"
-              />
+              {!platform && (
+                <SettingsLink
+                  icon={FileText}
+                  title="Professional profile & documents"
+                  description="Manage your resume, certificates, qualifications and work experience before applying to organizations."
+                  to="/workspace/professional-profile"
+                  actionLabel="Manage documents"
+                />
+              )}
               <SettingsLink
                 icon={Users}
                 title="Memberships & applications"

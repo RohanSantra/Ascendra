@@ -80,6 +80,7 @@ export function UserProfilePage() {
 
   const accountStatus = formatLabel(user?.status);
   const platformRole = formatLabel(user?.platformRole);
+  const isPlatformAdmin = user?.platformRole === "platform_admin";
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl min-w-0 space-y-8 pb-10">
@@ -219,7 +220,7 @@ export function UserProfilePage() {
                 </dl>
               </Card>
 
-              {/* Professional profile */}
+              {!isPlatformAdmin && (
               <Card className="border-primary/20 bg-primary/[0.03] relative overflow-hidden">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
@@ -246,6 +247,7 @@ export function UserProfilePage() {
                   </Link>
                 </div>
               </Card>
+              )}
             </div>
 
             {/* Account settings sidebar */}
