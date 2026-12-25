@@ -12,6 +12,13 @@ import {
     saveAssessmentAnswers,
     submitAssessmentAttempt
 } from "../../../src/modules/assessments/assessmentAttempt/assessmentAttempt.service.js";
+import {
+    listQuestionBank,
+    createQuestionBankEntry,
+    editQuestionBankEntry,
+    archiveQuestionBankEntry,
+    getQuestionBankEntry
+} from "../../../src/modules/assessments/questionBank/questionBank.service.js";
 
 const ids = () => ({
     orgId: new mongoose.Types.ObjectId().toString(),
@@ -163,4 +170,43 @@ test("assessment creation rejects an invalid course ID before course lookup", as
             code: "VALIDATION_ERROR"
         }
     );
+});
+
+test("question-bank service rejects learner access before reading or changing reusable answer keys", async () => {
+    const context = {
+        orgId: new mongoose.Types.ObjectId().toString(),
+        userId: new mongoose.Types.ObjectId().toString(),
+        role: "trainee"
+    };
+    const courseId = new mongoose.Types.ObjectId().toString();
+    const questionId = new mongoose.Types.ObjectId().toString();
+    const operations = [
+        listQuestionBank({
+            context,
+            courseId,
+            page: 1,
+            limit: 20
+        }),
+        createQuestionBankEntry({
+            context,
+            courseId,
+            questionData: {}
+        }),
+        editQuestionBankEntry({
+            context,
+            courseId,
+            questionId,
+            expectedRevision: 0,
+            updates: {}
+        }),
+        archiveQuestionBankEntry({ context, courseId, questionId }),
+        getQuestionBankEntry({ context, courseId, questionId })
+    ];
+
+    for (const operation of operations) {
+        await assert.rejects(operation, {
+            statusCode: 403,
+            code: "RESOURCE_ACCESS_DENIED"
+        });
+    }
 });

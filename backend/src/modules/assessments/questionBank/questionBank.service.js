@@ -19,6 +19,26 @@ import { recordAuditEvent } from "../../auditLogs/auditLog.service.js";
 import AppError from "../../../core/errors/AppError.js";
 
 /**
+ * Ensures question-bank data is only available to course managers.
+ *
+ * The routes apply the same role restriction, but keeping it at the service
+ * boundary prevents other trusted callers from exposing reusable answer keys
+ * to learners.
+ *
+ * @param {Object} context - Authenticated organization context.
+ * @throws {AppError} When the role cannot manage course questions.
+ */
+const requireQuestionBankManager = ({ role }) => {
+    if (!["admin", "trainer"].includes(role)) {
+        throw new AppError(
+            "Only trainers and organisation administrators can manage the question bank.",
+            403,
+            "RESOURCE_ACCESS_DENIED"
+        );
+    }
+};
+
+/**
  * Question Bank Service
  *
  * Implements the business rules for reusable assessment questions.
@@ -119,6 +139,8 @@ export const listQuestionBank = async ({
     page,
     limit
 }) => {
+    requireQuestionBankManager(context);
+
     await ensureCourseAccess({
         ...context,
         courseId
@@ -179,6 +201,8 @@ export const createQuestionBankEntry = async ({
     courseId,
     questionData
 }) => {
+    requireQuestionBankManager(context);
+
     await ensureCourseAccess({
         ...context,
         courseId
@@ -225,6 +249,8 @@ export const editQuestionBankEntry = async ({
     expectedRevision,
     updates
 }) => {
+    requireQuestionBankManager(context);
+
     await ensureCourseAccess({
         ...context,
         courseId
@@ -278,6 +304,8 @@ export const archiveQuestionBankEntry = async ({
     courseId,
     questionId
 }) => {
+    requireQuestionBankManager(context);
+
     await ensureCourseAccess({
         ...context,
         courseId
@@ -322,6 +350,8 @@ export const getQuestionBankEntry = async ({
     courseId,
     questionId
 }) => {
+    requireQuestionBankManager(context);
+
     await ensureCourseAccess({
         ...context,
         courseId
