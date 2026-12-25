@@ -32,6 +32,7 @@ import {
     initiateOrganizationApplicationDocument,
     confirmOrganizationApplicationDocument,
     listOrganizationApplicationDocuments,
+    deleteOrganizationApplicationDocument,
     getOrganizationApplicationDocumentAccess
 } from "./applicationDocuments/organizationApplicationDocument.service.js";
 import {
@@ -347,6 +348,25 @@ export const getApplicationDocuments = asyncHandler(async (req, res) => {
     return ApiResponse.ok(
         res,
         "Organization application documents retrieved.",
+        result
+    );
+});
+
+/**
+ * Removes an applicant-owned document while its application is pending.
+ */
+export const deleteApplicationDocument = asyncHandler(async (req, res) => {
+    const result = await deleteOrganizationApplicationDocument({
+        organizationId: req.validated.params.id,
+        documentId: req.validated.params.documentId,
+        userId: req.user.userId
+    });
+
+    return ApiResponse.ok(
+        res,
+        result.cleanupPending
+            ? "Application document removed; file cleanup is pending."
+            : "Application document removed.",
         result
     );
 });

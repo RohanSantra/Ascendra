@@ -13,6 +13,10 @@ import {
   suspendOrganization
 } from "@/features/organizations/api/organizations.api.js";
 import {
+  deleteOrganizationApplicationDocument,
+  organizationApplicationDocumentKeys
+} from "@/features/organizations/api/organizationApplicationDocuments.api.js";
+import {
   organizationListingQuerySchema,
   pendingOrganizationListingQuerySchema
 } from "@/features/organizations/schemas/organization.schema.js";
@@ -93,6 +97,30 @@ export function useOrganizationApplication(
     queryKey: organizationKeys.application(applicationId),
     queryFn: () => getOrganizationApplication(applicationId),
     enabled: Boolean(applicationId) && enabled
+  });
+}
+
+export function useDeleteOrganizationApplicationDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ organizationId, documentId }) =>
+      deleteOrganizationApplicationDocument(organizationId, documentId),
+    onSuccess: async (_result, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: organizationApplicationDocumentKeys.list(
+            variables.organizationId
+          )
+        }),
+        queryClient.invalidateQueries({
+          queryKey: organizationKeys.application(variables.organizationId)
+        }),
+        queryClient.invalidateQueries({
+          queryKey: organizationKeys.applications()
+        })
+      ]);
+    }
   });
 }
 

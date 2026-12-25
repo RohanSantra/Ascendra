@@ -50,6 +50,12 @@ vi.mock(
 vi.mock(
   "@/features/organizations/api/organizationApplicationDocuments.api.js",
   () => ({
+    organizationApplicationDocumentKeys: {
+      list: (organizationId) => [
+        "organization-application-documents",
+        organizationId
+      ]
+    },
     listOrganizationApplicationDocuments: async () => []
   })
 );

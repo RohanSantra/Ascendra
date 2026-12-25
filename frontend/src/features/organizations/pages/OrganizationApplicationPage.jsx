@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/Card.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { SectionSkeleton } from "@/components/shared/ContentSkeleton.jsx";
 import { ApplicationDocuments } from "@/features/organizations/components/ApplicationDocuments.jsx";
+import { organizationApplicationDocumentKeys } from "@/features/organizations/api/organizationApplicationDocuments.api.js";
 import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 import { OrganizationLogoUpload } from "@/features/organizations/components/OrganizationLogoUpload.jsx";
 import {
@@ -270,9 +271,12 @@ export function OrganizationApplicationPage({
             )
           })
       });
-      update({ status: "done", progress: 100 });
+      uploadTasks.current.delete(attachment.id);
+      setAttachments((current) =>
+        current.filter((item) => item.id !== attachment.id)
+      );
       await client.invalidateQueries({
-        queryKey: ["organization-application-documents", organizationId]
+        queryKey: organizationApplicationDocumentKeys.list(organizationId)
       });
       return true;
     } catch (error) {

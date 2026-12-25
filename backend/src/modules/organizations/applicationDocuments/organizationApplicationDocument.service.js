@@ -29,6 +29,7 @@
  */
 
 import { createPrivateFileAccess } from "../../users/professionalDocuments/professionalDocument.service.js";
+import { deletePrivateCloudinaryResource } from "../../users/professionalDocuments/professionalDocument.storage.service.js";
 import { v2 as cloudinary } from "cloudinary";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -569,6 +570,132 @@ export async function listOrganizationApplicationDocuments({
             .sort({ uploadedAt: -1 })
             .lean()
     ).map(safeDocument);
+}
+
+/**
+ * Removes an applicant-owned document from a pending application.
+ *
+ * The application reference and document record are deleted atomically.
+ * Cloudinary cleanup runs only after the transaction commits.
+ *
+ * @param {Object} params
+ * @param {string} params.organizationId Organization application identifier.
+ * @param {string} params.userId Authenticated applicant identifier.
+ * @param {string} params.documentId Application document identifier.
+ * @returns {Promise<{id: string, cleanupPending: boolean}>} Deletion result.
+ * @throws {AppError} If the caller cannot remove the document.
+ */
+export async function deleteOrganizationApplicationDocument({
+    organizationId,
+    userId,
+    documentId
+}) {
+    if (
+        !mongoose.isValidObjectId(organizationId) ||
+        !mongoose.isValidObjectId(userId) ||
+        !mongoose.isValidObjectId(documentId)
+    ) {
+        throw new AppError(
+            "Invalid organization or document identifier.",
+            400,
+            "VALIDATION_ERROR"
+        );
+    }
+
+    const session = await mongoose.startSession();
+    let deletedDocument;
+
+    try {
+        await session.withTransaction(async () => {
+            const org = await Organization.findOne({
+                _id: organizationId,
+                createdBy: userId,
+                status: "pending",
+                supportingDocuments: documentId
+            })
+                .select("_id")
+                .session(session)
+                .lean();
+
+            if (!org) {
+                throw new AppError(
+                    "Document was not found in this pending application.",
+                    404,
+                    "NOT_FOUND"
+                );
+            }
+
+            deletedDocument = await OrganizationApplicationDocument.findById(
+                documentId
+            )
+                .session(session)
+                .lean();
+
+            if (!deletedDocument) {
+                throw new AppError(
+                    "Document was not found in this pending application.",
+                    404,
+                    "NOT_FOUND"
+                );
+            }
+
+            const detached = await Organization.updateOne(
+                {
+                    _id: organizationId,
+                    createdBy: userId,
+                    status: "pending",
+                    supportingDocuments: documentId
+                },
+                { $pull: { supportingDocuments: documentId } },
+                { session }
+            );
+
+            const removed = await OrganizationApplicationDocument.deleteOne(
+                { _id: documentId },
+                { session }
+            );
+
+            if (!detached.modifiedCount || removed.deletedCount !== 1) {
+                throw new AppError(
+                    "The application document changed before it could be removed.",
+                    409,
+                    "RESOURCE_CONFLICT"
+                );
+            }
+        });
+    } finally {
+        await session.endSession();
+    }
+
+    const separatorIndex = deletedDocument.storageKey.indexOf(":");
+    const storedResourceType = deletedDocument.storageKey.slice(
+        0,
+        separatorIndex
+    );
+    const publicId = deletedDocument.storageKey.slice(separatorIndex + 1);
+    let cleanupPending = false;
+
+    try {
+        if (
+            separatorIndex < 1 ||
+            !publicId ||
+            storedResourceType !== deletedDocument.resourceType
+        ) {
+            throw new Error("Invalid application document storage reference.");
+        }
+
+        await deletePrivateCloudinaryResource({
+            publicId,
+            resourceType: deletedDocument.resourceType
+        });
+    } catch {
+        cleanupPending = true;
+    }
+
+    return {
+        id: String(documentId),
+        cleanupPending
+    };
 }
 
 /**

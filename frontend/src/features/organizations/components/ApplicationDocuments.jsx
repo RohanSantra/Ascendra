@@ -1,12 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/Button.jsx";
 import { DirectUploadField } from "@/components/shared/DirectUploadField.jsx";
 import { createDirectUploadTask } from "@/lib/api/directUpload.js";
-import { listOrganizationApplicationDocuments } from "@/features/organizations/api/organizationApplicationDocuments.api.js";
+import {
+  listOrganizationApplicationDocuments,
+  organizationApplicationDocumentKeys
+} from "@/features/organizations/api/organizationApplicationDocuments.api.js";
+import { useDeleteOrganizationApplicationDocument } from "@/features/organizations/hooks/useOrganizationApplications.js";
+import { confirmAction } from "@/lib/ui/confirmationQueue.js";
 
 export function ApplicationDocuments({ organizationId, status = "pending" }) {
   const client = useQueryClient();
-  const key = ["organization-application-documents", organizationId];
+  const key = organizationApplicationDocumentKeys.list(organizationId);
+  const deleteDocument = useDeleteOrganizationApplicationDocument();
   const query = useQuery({
     queryKey: key,
     enabled: Boolean(organizationId),
@@ -36,6 +44,7 @@ export function ApplicationDocuments({ organizationId, status = "pending" }) {
             })
           }
           onComplete={() => client.invalidateQueries({ queryKey: key })}
+          clearCompletedOnSuccess
         />
       ) : null}
       {query.isError && (
@@ -50,12 +59,53 @@ export function ApplicationDocuments({ organizationId, status = "pending" }) {
             className="flex flex-wrap justify-between gap-2 text-sm"
           >
             <span className="min-w-0 break-words">{document.title}</span>
-            <Link
-              className="text-primary hover:underline"
-              to={`/workspace/documents/${document.id}?applicationId=${organizationId}`}
-            >
-              View document
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                className="text-primary hover:underline"
+                to={`/workspace/documents/${document.id}?applicationId=${organizationId}`}
+              >
+                View document
+              </Link>
+              {canUpload ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={deleteDocument.isPending}
+                  onClick={async () => {
+                    const confirmed = await confirmAction(
+                      `“${document.title}” will be removed from this pending application.`,
+                      {
+                        title: "Remove this application document?",
+                        confirmLabel: "Remove document",
+                        destructive: true
+                      }
+                    );
+
+                    if (!confirmed) return;
+
+                    try {
+                      const result = await deleteDocument.mutateAsync({
+                        organizationId,
+                        documentId: document.id
+                      });
+                      if (result?.cleanupPending) {
+                        toast.error(
+                          "The document was removed, but stored-file cleanup is pending."
+                        );
+                      } else {
+                        toast.success("Application document removed.");
+                      }
+                    } catch (error) {
+                      toast.error(
+                        error?.message || "Unable to remove the document."
+                      );
+                    }
+                  }}
+                >
+                  Remove
+                </Button>
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>

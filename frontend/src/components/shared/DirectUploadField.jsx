@@ -7,6 +7,7 @@ export function DirectUploadField({
   label,
   createTask,
   onComplete,
+  clearCompletedOnSuccess = false,
   accept = ".pdf,.doc,.docx,.jpg,.jpeg,.png",
   maxBytes = 20 * 1024 * 1024,
   multiple = true
@@ -47,6 +48,20 @@ export function DirectUploadField({
         update(entry, { status: "done", percent: 100 });
         onComplete?.(result);
         entry.task = null;
+        if (clearCompletedOnSuccess) {
+          entries.current = entries.current.filter(
+            (current) => current.id !== entry.id
+          );
+          setRows(
+            entries.current.map(({ id, name, status, percent, error }) => ({
+              id,
+              name,
+              status,
+              percent,
+              error
+            }))
+          );
+        }
       })
       .catch((error) =>
         update(entry, {

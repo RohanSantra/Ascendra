@@ -20,6 +20,7 @@ const { generateAccessToken } =
 const model = (name) => mongoose.model(name),
     oid = () => new mongoose.Types.ObjectId();
 const resources = new Map();
+const destroyedResources = [];
 let origin, server, restoreResource, restoreDestroy;
 before(async () => {
     await startTestDatabase();
@@ -32,7 +33,10 @@ before(async () => {
         if (!resources.has(id)) throw { http_code: 404 };
         return resources.get(id);
     };
-    cloudinary.uploader.destroy = async () => ({ result: "ok" });
+    cloudinary.uploader.destroy = async (publicId) => {
+        destroyedResources.push(publicId);
+        return { result: "ok" };
+    };
     await new Promise((resolve) => {
         server = app.listen(0, "127.0.0.1", resolve);
     });
@@ -40,6 +44,7 @@ before(async () => {
 });
 beforeEach(async () => {
     resources.clear();
+    destroyedResources.length = 0;
     await clearTestDatabase();
 });
 after(async () => {
@@ -770,6 +775,71 @@ test("organization documents are optional, intent bound, retry safe, and visible
         await api(f.tokens.platform, "GET", `${base}/${document.id}/access`),
         200
     );
+});
+
+test("only the applicant can delete a pending application document, with transactional unlinking and private file cleanup", async () => {
+    const f = await fixture(),
+        base = `/organizations/applications/${f.pendingOrg}/documents`,
+        uploaded = await upload(f.tokens.applicant, base),
+        document = expectStatus(uploaded.response, 201);
+
+    expectStatus(
+        await api(
+            f.tokens.trainer,
+            "DELETE",
+            `${base}/${document.id}`
+        ),
+        404
+    );
+    assert.equal(
+        await model("OrganizationApplicationDocument").countDocuments(),
+        1
+    );
+
+    await model("Organization").updateOne(
+        { _id: f.pendingOrg },
+        { $set: { status: "active" } }
+    );
+    expectStatus(
+        await api(f.tokens.applicant, "DELETE", `${base}/${document.id}`),
+        404
+    );
+    assert.equal(
+        await model("OrganizationApplicationDocument").countDocuments(),
+        1
+    );
+
+    await model("Organization").updateOne(
+        { _id: f.pendingOrg },
+        { $set: { status: "pending" } }
+    );
+    const deletion = expectStatus(
+        await api(f.tokens.applicant, "DELETE", `${base}/${document.id}`),
+        200
+    );
+    assert.deepEqual(deletion, {
+        id: document.id,
+        cleanupPending: false
+    });
+    assert.deepEqual(
+        expectStatus(await api(f.tokens.applicant, "GET", base), 200),
+        []
+    );
+    assert.equal(
+        await model("OrganizationApplicationDocument").countDocuments(),
+        0
+    );
+    const organization = await model("Organization").findById(f.pendingOrg);
+    assert.equal(organization.supportingDocuments.length, 0);
+    expectStatus(
+        await api(
+            f.tokens.applicant,
+            "GET",
+            `${base}/${document.id}/access`
+        ),
+        404
+    );
+    assert.deepEqual(destroyedResources, [uploaded.intent.publicId]);
 });
 
 test("platform administrators can inspect delivery status without settings permission, while mutations and tenant access remain protected", async () => {

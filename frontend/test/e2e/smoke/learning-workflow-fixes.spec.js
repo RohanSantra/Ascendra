@@ -247,6 +247,15 @@ test("organization applications accept documents before submit and retry confirm
   await page.route(base, (route) =>
     route.fulfill({ json: envelope(documents) })
   );
+  await page.route(`${base}/${materialId}`, (route) => {
+    if (route.request().method() === "DELETE") {
+      documents = [];
+      return route.fulfill({
+        json: envelope({ id: materialId, cleanupPending: false })
+      });
+    }
+    return route.continue();
+  });
   await page.route(`${base}/upload/initiate`, (route) =>
     route.fulfill({
       json: envelope({
@@ -310,7 +319,10 @@ test("organization applications accept documents before submit and retry confirm
     .getByRole("button", { name: "Submit organization application" })
     .click();
   await page.getByRole("button", { name: "Retry upload", exact: true }).click();
-  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  await expect(page.getByText("Uploaded", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("registration.pdf", { exact: true })
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "View document", exact: true })
   ).toHaveAttribute(
@@ -347,6 +359,36 @@ test("organization applications accept documents before submit and retry confirm
       })
     })
   );
+  await page.route(
+    `**/api/v1/organizations/applications/${courseId}`,
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          organization: {
+            id: courseId,
+            name: "Test Organization",
+            slug: "test-organization",
+            logo: {
+              url: "https://res.cloudinary.com/test-only/image/upload/logo.png",
+              originalName: "logo.png",
+              mimeType: "image/png",
+              size: 16,
+              uploadedAt: date
+            },
+            status: "pending",
+            createdAt: date,
+            reviewHistory: []
+          },
+          membership: {
+            id: attemptId,
+            role: "admin",
+            status: "pending",
+            rejectionReason: null,
+            requestedAt: date
+          }
+        })
+      })
+  );
   await page.goto("/workspace/memberships");
   await page
     .getByRole("link", { name: "View application and documents" })
@@ -356,6 +398,22 @@ test("organization applications accept documents before submit and retry confirm
     page.getByRole("link", { name: "View document", exact: true })
   ).toBeVisible();
   expect(applications).toBe(1);
+  await page.goto(
+    `/workspace/organization-application?applicationId=${courseId}`
+  );
+  await expect(
+    page.getByRole("link", { name: "View document", exact: true }).first()
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const removeDialog = page.getByRole("alertdialog", {
+    name: "Remove this application document?"
+  });
+  await removeDialog
+    .getByRole("button", { name: "Remove document", exact: true })
+    .click();
+  await expect(page.getByText("registration.pdf", { exact: true })).toHaveCount(
+    0
+  );
 });
 
 test("evaluated attempt details display server-authorized answer feedback", async ({

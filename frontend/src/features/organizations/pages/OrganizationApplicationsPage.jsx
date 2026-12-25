@@ -34,7 +34,10 @@ import {
 
 import { useAuthStore } from "@/stores/auth.store.js";
 
-import { listOrganizationApplicationDocuments } from "@/features/organizations/api/organizationApplicationDocuments.api.js";
+import {
+  listOrganizationApplicationDocuments,
+  organizationApplicationDocumentKeys
+} from "@/features/organizations/api/organizationApplicationDocuments.api.js";
 import { Badge } from "@/components/ui/Badge.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { Card } from "@/components/ui/Card.jsx";
@@ -198,7 +201,7 @@ function InlineMessage({ children, destructive = false }) {
  */
 function ApplicationDocuments({ applicationId }) {
   const documentsQuery = useQuery({
-    queryKey: ["organization-application-documents", applicationId],
+    queryKey: organizationApplicationDocumentKeys.list(applicationId),
     queryFn: () => listOrganizationApplicationDocuments(applicationId),
     enabled: Boolean(applicationId)
   });

@@ -35,6 +35,7 @@ import {
     initiateOrganizationApplicationDocumentSchema,
     confirmOrganizationApplicationDocumentSchema,
     organizationApplicationDocumentAccessParamsSchema,
+    deleteOrganizationApplicationDocumentSchema,
     initiateOrganizationLogoUploadSchema,
     confirmOrganizationLogoUploadSchema
 } from "./organization.validation.js";
@@ -53,6 +54,7 @@ import {
     initiateApplicationDocumentUpload,
     confirmApplicationDocumentUpload,
     getApplicationDocuments,
+    deleteApplicationDocument,
     getApplicationDocumentAccess,
     initiateOrganizationLogoUploadController,
     confirmOrganizationLogoUploadController
@@ -239,6 +241,21 @@ router.get(
         params: true
     }),
     getApplicationDocuments
+);
+
+/**
+ * @route DELETE /applications/:id/documents/:documentId
+ * @description Removes an applicant-owned document from a pending application.
+ * @access Authenticated Organization Applicant
+ */
+router.delete(
+    "/applications/:id/documents/:documentId",
+    authenticate,
+    requireTenantIdentity,
+    validateRequest(deleteOrganizationApplicationDocumentSchema, {
+        params: true
+    }),
+    deleteApplicationDocument
 );
 
 /**

@@ -422,3 +422,13 @@ export const organizationApplicationDocumentAccessParamsSchema = z.object({
         })
         .strict()
 });
+
+/** Validates the application and document identifiers for deletion. */
+export const deleteOrganizationApplicationDocumentSchema = z.object({
+    params: z
+        .object({
+            id: objectIdSchema,
+            documentId: objectIdSchema
+        })
+        .strict()
+});
