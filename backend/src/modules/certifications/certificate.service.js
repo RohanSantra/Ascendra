@@ -296,10 +296,9 @@ export async function issueCertificate(context, { courseId, traineeId }) {
                         ...(certificate.courseTitle
                             ? [`Course: ${certificate.courseTitle}`]
                             : []),
-                        ...(certificate.certificateNumber ||
-                        certificate.verificationCode
+                        ...(certificate.number || certificate.verificationRef
                             ? [
-                                  `Reference: ${certificate.certificateNumber || certificate.verificationCode}`
+                                  `Reference: ${certificate.number || certificate.verificationRef}`
                               ]
                             : []),
                         `Status: Issued`
@@ -603,10 +602,9 @@ export async function revokeCertificate(context, id, reason) {
                         ...(certificate.courseTitle
                             ? [`Course: ${certificate.courseTitle}`]
                             : []),
-                        ...(certificate.certificateNumber ||
-                        certificate.verificationCode
+                        ...(certificate.number || certificate.verificationRef
                             ? [
-                                  `Reference: ${certificate.certificateNumber || certificate.verificationCode}`
+                                  `Reference: ${certificate.number || certificate.verificationRef}`
                               ]
                             : []),
                         ...(reason ? [`Reason: ${reason}`] : []),

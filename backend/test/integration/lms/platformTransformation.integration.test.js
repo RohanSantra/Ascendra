@@ -31,7 +31,12 @@ import { getCurriculum, saveCurriculum, publishCurriculum } from "../../../src/m
 import { getCompletion } from "../../../src/modules/courses/completion/courseCompletion.service.js";
 import { calculatePlaybackProgress } from "../../../src/modules/learningProgress/playbackProgress.js";
 import { updateMaterialProgress } from "../../../src/modules/learningProgress/learningProgress.service.js";
-import { issueCertificate, revokeCertificate, verifyCertificate } from "../../../src/modules/certifications/certificate.service.js";
+import {
+    issueCertificate,
+    listCertificates,
+    revokeCertificate,
+    verifyCertificate
+} from "../../../src/modules/certifications/certificate.service.js";
 import { submitCase, caseDetail, replyToCase, updateCase, attachToCase, loadCase, escalateCase } from "../../../src/modules/support/supportCase.service.js";
 import { saveEvent, listEvents, cancelEvent, queueCalendarReminders } from "../../../src/modules/calendar/calendarEvent.service.js";
 import { queueBusinessNotification, processNotificationOutbox } from "../../../src/modules/notifications/delivery/notificationDelivery.service.js";
@@ -137,8 +142,18 @@ test("completion and certificates require real lesson progress, issuance is idem
     await saveCurriculum(f.manage, { expectedRevision: 0, content: f.content }); await publishCurriculum(f.manage, 1);
     assert.equal((await getCompletion(f.learn)).eligible, false);
     await assert.rejects(issueCertificate(f.learn, { courseId: String(f.course) }), { code: "CERTIFICATE_INELIGIBLE" });
+    await assert.rejects(
+        issueCertificate(f.manage, {
+            courseId: String(f.course),
+            traineeId: String(f.trainee)
+        }),
+        { statusCode: 403 }
+    );
     await LearningProgress.collection.insertOne({ org: f.org, course: f.course, trainee: f.trainee, material: f.material, status: "completed" });
     const certificate = await issueCertificate(f.learn, { courseId: String(f.course), traineeId: String(f.admin) });
+    assert.equal(String(certificate.org), String(f.org));
+    assert.equal(String(certificate.course), String(f.course));
+    assert.equal(String(certificate.trainee), String(f.trainee));
     const completionDelivery = await NotificationDelivery.findOne({ eventKey: `course:${f.course}:completed` }).lean();
     assert.equal(completionDelivery.path, "/workspace/my-learning");
     const again = await issueCertificate(f.learn, { courseId: String(f.course) });
@@ -146,13 +161,76 @@ test("completion and certificates require real lesson progress, issuance is idem
     assert.equal(await Certificate.countDocuments(), 1);
     const issuedDelivery = await NotificationDelivery.findOne({ eventKey: { $regex: "^certificate:" } }).lean();
     assert.equal(issuedDelivery.path, "/workspace/certificates");
+    assert.match(issuedDelivery.message, new RegExp(`Reference: ${certificate.number}`));
+    await Certificate.collection.insertOne({
+        org: f.org,
+        course: f.course,
+        trainee: f.admin,
+        number: "ASC-OTHER-OWNER",
+        verificationRef: "b".repeat(40),
+        recipientName: "Organization Admin",
+        recipientPublicName: "Organization A.",
+        courseTitle: "Structured training",
+        organizationName: "Training Organization",
+        issuedBy: f.admin,
+        curriculumVersion: 1,
+        status: "issued"
+    });
+    const ownCertificates = await listCertificates(f.learn);
+    assert.deepEqual(
+        ownCertificates.items.map((item) => String(item._id)),
+        [String(certificate._id)]
+    );
     const verified = await verifyCertificate(certificate.verificationRef);
     assert.equal(verified.status, "issued"); assert.equal(verified.email, undefined); assert.equal(verified.trainee, undefined);
     await revokeCertificate(f.organizationAdmin, String(certificate._id), "Issued record requires correction.");
     const revokedDelivery = await NotificationDelivery.findOne({ eventKey: `certificate:${certificate._id}:revoked` }).lean();
     assert.equal(revokedDelivery.path, "/workspace/certificates");
+    assert.match(revokedDelivery.message, new RegExp(`Reference: ${certificate.number}`));
     assert.equal((await verifyCertificate(certificate.verificationRef)).status, "revoked");
     assert.equal((await issueCertificate(f.learn, { courseId: String(f.course) })).status, "revoked");
+});
+
+test("certificate generation requires an enrolled recipient and an organization-owned course", async () => {
+    const f = await fixture();
+    const unenrolled = oid(), foreignCourse = oid();
+    await User.collection.insertOne({
+        _id: unenrolled,
+        firstName: "Unenrolled",
+        lastName: "Learner",
+        email: "unenrolled@example.test",
+        status: "active",
+        platformRole: "user"
+    });
+    await OrganizationMembership.collection.insertOne({
+        org: f.org,
+        user: unenrolled,
+        role: "trainee",
+        status: "approved"
+    });
+    await Course.collection.insertOne({
+        _id: foreignCourse,
+        org: f.otherOrg,
+        trainer: f.trainer,
+        title: "Foreign course",
+        status: "published"
+    });
+
+    await assert.rejects(
+        issueCertificate(f.organizationAdmin, {
+            courseId: String(f.course),
+            traineeId: String(unenrolled)
+        }),
+        { statusCode: 403 }
+    );
+    await assert.rejects(
+        issueCertificate(f.organizationAdmin, {
+            courseId: String(foreignCourse),
+            traineeId: String(f.trainee)
+        }),
+        { statusCode: 404 }
+    );
+    assert.equal(await Certificate.countDocuments(), 0);
 });
 test("assessment passing requirements use the historical attempt rules", async () => {
     const f = await fixture(), assessment = oid();
@@ -163,8 +241,16 @@ test("assessment passing requirements use the historical attempt rules", async (
     await LearningProgress.collection.insertOne({ org: f.org, course: f.course, trainee: f.trainee, material: f.material, status: "completed" });
     await AssessmentAttempt.collection.insertOne({ org: f.org, course: f.course, trainee: f.trainee, assessment, percentage: 45, status: "evaluated", assessmentSnapshot: { passingPercentage: 70 }, attemptNumber: 1 });
     assert.equal((await getCompletion(f.learn)).eligible, false);
+    await assert.rejects(issueCertificate(f.learn, { courseId: String(f.course) }), { code: "CERTIFICATE_INELIGIBLE" });
+    assert.equal(await Certificate.countDocuments(), 0);
     await AssessmentAttempt.collection.updateOne({ org: f.org, assessment }, { $set: { percentage: 75 } });
     assert.equal((await getCompletion(f.learn)).eligible, true);
+    const certificate = await issueCertificate(f.organizationAdmin, {
+        courseId: String(f.course),
+        traineeId: String(f.trainee)
+    });
+    assert.equal(String(certificate.trainee), String(f.trainee));
+    assert.equal(String(certificate.issuedBy), String(f.admin));
 });
 test("playback credits server-observed activity and rejects a seek-only completion claim", async () => {
     const initial = { positionSeconds: 0, watchedSeconds: 0, lastPlaybackAt: new Date(0) };
