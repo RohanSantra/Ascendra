@@ -267,7 +267,7 @@ function Support({
 
   const [page, setPage] = useState(1);
   const [view, setView] = useCollectionViewMode("support-reports");
-  const [queue, setQueue] = useState("mine");
+  const [queue, setQueue] = useState(isPlatformAdmin ? "inbox" : "mine");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
 
@@ -328,18 +328,24 @@ function Support({
           content:
             "Describe what you tried, what happened and what you expected. Include the course or page name, but never share passwords or access codes. Open the report again to follow replies."
         }}
-        description="Report problems, follow responses, and communicate with the appropriate support team."
+        description={
+          isPlatformAdmin
+            ? "Review and manage Platform Support cases."
+            : "Report problems, follow responses, and communicate with the appropriate support team."
+        }
         actions={
-          <Button
-            type="button"
-            className="w-full sm:w-auto"
-            onClick={() => {
-              setComposing((current) => !current);
-              navigate({});
-            }}
-          >
-            {composing ? "Close report form" : "Report a problem"}
-          </Button>
+          !isPlatformAdmin && (
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              onClick={() => {
+                setComposing((current) => !current);
+                navigate({});
+              }}
+            >
+              {composing ? "Close report form" : "Report a problem"}
+            </Button>
+          )
         }
       />
 
@@ -482,7 +488,7 @@ function Support({
       </Card>
 
       {/* New report form */}
-      {composing && (
+      {composing && !isPlatformAdmin && (
         <ResponsivePanel
           open
           onOpenChange={(value) => {

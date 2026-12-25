@@ -13,7 +13,7 @@
  *
  * Security boundaries:
  * - Organization submissions require an organization context.
- * - Platform administrators cannot submit through organization scope.
+ * - Platform administrators cannot submit support cases in any scope.
  * - Confidential cases must be submitted directly to Platform Support.
  * - Sensitive categories are automatically treated as confidential.
  * - Confidential cases are initially authorized only for eligible platform
@@ -83,10 +83,19 @@ function deny() {
  * @param {import("mongoose").ClientSession} [options.session]
  *        Optional externally managed MongoDB transaction session.
  * @returns {Promise<Object>} Newly created caller-safe support case.
- * @throws {AppError} If the category is disabled or the submission scope
- *         violates support-case security rules.
+ * @throws {AppError} If a platform administrator submits a case, the
+ *         category is disabled, or the submission scope violates security
+ *         rules.
  */
 export async function submitCase(context, data, options = {}) {
+    if (context.platformRole === "platform_admin") {
+        throw new AppError(
+            "Platform administrators cannot submit support cases.",
+            403,
+            "PLATFORM_SUPPORT_SUBMISSION_FORBIDDEN"
+        );
+    }
+
     // Read the current platform issue-category configuration before
     // accepting a submission.
     const settings = await PlatformSettings.findOne({

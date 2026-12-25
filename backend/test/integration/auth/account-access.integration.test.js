@@ -834,6 +834,45 @@ test("platform identities stay outside tenant APIs despite an old approved admin
     ])
         expectStatus(await api(f.tokens.admin, "GET", path, undefined, f.org), 403);
 });
+
+test("platform administrators cannot create support cases through either scope", async () => {
+    const f = await fixture();
+    const body = {
+        subject: "Platform support request",
+        description: "A sufficiently detailed support request for testing.",
+        category: "technical"
+    };
+
+    const platformResponse = await api(
+        f.tokens.governor,
+        "POST",
+        "/support/cases?scope=platform",
+        body
+    );
+    expectStatus(platformResponse, 403);
+    assert.equal(
+        platformResponse.body.error.code,
+        "PLATFORM_SUPPORT_SUBMISSION_FORBIDDEN"
+    );
+
+    expectStatus(
+        await api(
+            f.tokens.governor,
+            "POST",
+            "/support/cases?scope=organization",
+            body,
+            f.org
+        ),
+        403
+    );
+    assert.equal(
+        await model("SupportCase").countDocuments({
+            reporter: f.governor
+        }),
+        0
+    );
+});
+
 test("trainer ownership and learner answer/attempt self-scope are enforced by the API", async () => {
     const f = await fixture();
     const wrongCourse = await api(

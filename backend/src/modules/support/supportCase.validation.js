@@ -79,10 +79,8 @@ export const scopeSchema = z.enum(["organization", "platform"]);
 /**
  * Validates support-case inbox query parameters.
  *
- * Defaults:
- * - queue: mine
- * - page: 1
- * - limit: 20
+ * Page and limit default to 1 and 20. The queue default is selected by the
+ * query service according to the caller's support role.
  *
  * The maximum page size is 50 to bound database query work.
  *
@@ -92,7 +90,7 @@ export const caseQuery = z
     .object({
         scope: scopeSchema,
 
-        queue: z.enum(["mine", "inbox"]).default("mine"),
+        queue: z.enum(["mine", "inbox"]).optional(),
 
         status: z
             .enum([

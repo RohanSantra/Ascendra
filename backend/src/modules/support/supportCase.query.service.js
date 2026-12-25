@@ -47,6 +47,8 @@ import {
  *   confidential cases explicitly assigned to the caller's handler access.
  * - Organization `inbox`: returns cases reported by other users, for
  *   organization administrators only.
+ * - When omitted, platform administrators default to `inbox`; other users
+ *   default to `mine`.
  *
  * Search input is escaped before being used in a regular expression so
  * special regex characters are treated as literal search text.
@@ -65,6 +67,12 @@ import {
  */
 export async function listCases(context, filters) {
     const { page, limit, queue, search, status, priority } = filters;
+    const selectedQueue =
+        queue ??
+        (context.scope === "platform" &&
+        context.platformRole === "platform_admin"
+            ? "inbox"
+            : "mine");
 
     // Scope and organization filters are applied before role-specific
     // visibility rules so inbox queries cannot cross tenant boundaries.
@@ -77,7 +85,7 @@ export async function listCases(context, filters) {
         ...(priority && { priority })
     };
 
-    if (queue === "mine") {
+    if (selectedQueue === "mine") {
         filter.reporter = context.userId;
     } else if (
         context.scope === "platform" &&
