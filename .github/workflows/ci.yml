@@ -16,6 +16,12 @@ jobs:
       JWT_REFRESH_SECRET: ci-refresh-secret
       AUTH_OTP_SECRET: ci-otp-secret
       RECAPTCHA_SECRET_KEY: ""
+      SMTP_HOST: smtp.example.com
+      SMTP_PORT: "587"
+      SMTP_SECURE: "false"
+      SMTP_USER: ci-smtp-user
+      SMTP_PASSWORD: ci-smtp-password
+      EMAIL_FROM: "Ascendra <ci@example.com>"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
