@@ -21,6 +21,8 @@ import { Card } from "@/components/ui/Card.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { SectionSkeleton } from "@/components/shared/ContentSkeleton.jsx";
 import { ApplicationDocuments } from "@/features/organizations/components/ApplicationDocuments.jsx";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
+import { OrganizationLogoUpload } from "@/features/organizations/components/OrganizationLogoUpload.jsx";
 import { useSubmitOrganizationApplication } from "@/features/organizations/hooks/useOrganizationApplications.js";
 import { organizationApplicationSchema } from "@/features/organizations/schemas/organization.schema.js";
 import { useAuthStore } from "@/stores/auth.store.js";
@@ -188,6 +190,7 @@ export function OrganizationApplicationPage({
   });
   const client = useQueryClient();
   const [attachments, setAttachments] = useState([]);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const uploadTasks = useRef(new Map());
   const user = useAuthStore((state) => state.user);
   const submitApplication = useSubmitOrganizationApplication();
@@ -271,6 +274,8 @@ export function OrganizationApplicationPage({
   const {
     register,
     handleSubmit,
+    setValue,
+    clearErrors,
     subscribe,
     formState: { errors, isSubmitting }
   } = useForm({
@@ -342,7 +347,8 @@ export function OrganizationApplicationPage({
     }
   }
 
-  const isSubmittingApplication = isSubmitting || submitApplication.isPending;
+  const isSubmittingApplication =
+    isSubmitting || submitApplication.isPending || isUploadingLogo;
 
   const existingMembership = (memberships.data ?? []).find(
     (membership) =>
@@ -433,9 +439,11 @@ export function OrganizationApplicationPage({
                 </p>
 
                 <div className="mt-4 flex items-start gap-3">
-                  <span className="bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-lg">
-                    <Building2 size={20} aria-hidden="true" />
-                  </span>
+                  <OrganizationLogo
+                    logo={organization.logo}
+                    name={organization.name}
+                    sizeClassName="size-11 rounded-lg"
+                  />
 
                   <div className="min-w-0">
                     <h2 className="text-foreground text-lg font-semibold break-words">
@@ -686,6 +694,21 @@ export function OrganizationApplicationPage({
                 hint="Optional. Maximum 2,000 characters."
                 multiline
                 maxLength={2000}
+              />
+            </section>
+
+            <section className="border-border space-y-3 border-t pt-7">
+              <OrganizationLogoUpload
+                error={errors.logo?.message}
+                disabled={isSubmittingApplication}
+                onUploadStateChange={setIsUploadingLogo}
+                onLogoChange={(logo) => {
+                  setValue("logo", logo ?? undefined, {
+                    shouldDirty: true,
+                    shouldValidate: true
+                  });
+                  clearErrors("logo");
+                }}
               />
             </section>
 

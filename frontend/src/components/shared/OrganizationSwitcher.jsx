@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
 import { Building2, RefreshCw } from "@/components/ui/icons.jsx";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 
 import { useMyMemberships } from "@/features/memberships/hooks/useMyMemberships.js";
 import { useAuthStore } from "@/stores/auth.store.js";
@@ -155,11 +156,20 @@ export function OrganizationSwitcher({ compact = false }) {
   if (compact)
     return (
       <div className="relative flex min-w-0 items-center gap-2">
-        <Building2
-          size={16}
-          className="text-secondary pointer-events-none absolute left-2 shrink-0"
-          aria-hidden="true"
-        />
+        {selectedMembership ? (
+          <OrganizationLogo
+            logo={selectedMembership.organization.logo}
+            name={selectedMembership.organization.name}
+            sizeClassName="size-6 rounded-md"
+            className="pointer-events-none absolute left-1"
+          />
+        ) : (
+          <Building2
+            size={16}
+            className="text-secondary pointer-events-none absolute left-2 shrink-0"
+            aria-hidden="true"
+          />
+        )}
         {isError ? (
           <button
             type="button"
@@ -227,15 +237,20 @@ export function OrganizationSwitcher({ compact = false }) {
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="border-primary/10 bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-2xl border">
-            <Building2 size={19} strokeWidth={1.8} aria-hidden="true" />
-          </span>
+          <OrganizationLogo
+            logo={selectedMembership?.organization.logo}
+            name={selectedMembership?.organization.name ?? "Organization"}
+            sizeClassName="size-11 rounded-2xl border border-primary/10"
+          />
 
           <div className="min-w-0">
-            <p className="text-sm font-medium">Organization workspace</p>
+            <p className="text-sm font-medium">
+              {selectedMembership?.organization.name ??
+                "Organization workspace"}
+            </p>
 
             <p className="text-muted-foreground mt-1 text-xs">
-              Your organization access is based on approved memberships.
+              Organization workspace · access is based on approved memberships.
             </p>
           </div>
         </div>

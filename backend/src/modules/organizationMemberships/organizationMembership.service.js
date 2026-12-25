@@ -12,6 +12,7 @@ import mongoose from "mongoose";
 import OrganizationMembership from "./organizationMembership.model.js";
 import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
 import Organization from "../organizations/organization.model.js";
+import { serializeOrganizationLogo } from "../organizations/organizationLogo.utils.js";
 import { requireProfessionalDocuments } from "../users/professionalProfile/professionalRequirements.js";
 
 import { HTTP_STATUS } from "../../core/constants/index.js";
@@ -273,7 +274,7 @@ export const listMyMemberships = async (userId) => {
     })
         .populate({
             path: "org",
-            select: "name slug description status"
+            select: "name slug description logo status"
         })
         .sort({ createdAt: -1, _id: -1 })
         .lean();
@@ -294,6 +295,7 @@ export const listMyMemberships = async (userId) => {
                   name: membership.org.name,
                   slug: membership.org.slug,
                   description: membership.org.description ?? null,
+                  logo: serializeOrganizationLogo(membership.org.logo),
                   status: membership.org.status
               }
             : null

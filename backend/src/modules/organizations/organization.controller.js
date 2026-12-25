@@ -32,6 +32,11 @@ import {
     listOrganizationApplicationDocuments,
     getOrganizationApplicationDocumentAccess
 } from "./applicationDocuments/organizationApplicationDocument.service.js";
+import {
+    confirmOrganizationLogoUpload,
+    initiateOrganizationLogoUpload
+} from "./organizationLogoUpload.service.js";
+import { serializeOrganizationLogo } from "./organizationLogo.utils.js";
 
 import ApiResponse from "../../core/responses/ApiResponse.js";
 import { asyncHandler } from "../../core/utils/index.js";
@@ -119,6 +124,7 @@ export const submitOrganizationApplication = asyncHandler(async (req, res) => {
                 id: result.organization._id,
                 name: result.organization.name,
                 slug: result.organization.slug,
+                logo: serializeOrganizationLogo(result.organization.logo),
                 status: result.organization.status,
                 createdAt: result.organization.createdAt
             },
@@ -130,6 +136,43 @@ export const submitOrganizationApplication = asyncHandler(async (req, res) => {
         }
     );
 });
+
+/**
+ * Creates a signed upload authorization for an organization logo.
+ */
+export const initiateOrganizationLogoUploadController = asyncHandler(
+    async (req, res) => {
+        const result = await initiateOrganizationLogoUpload({
+            userId: req.user.userId,
+            ...req.validated.body
+        });
+
+        return ApiResponse.ok(
+            res,
+            "Organization logo upload initialized.",
+            result
+        );
+    }
+);
+
+/**
+ * Confirms a verified organization-logo upload for the authenticated
+ * applicant. Submission will recheck and consume this applicant-owned intent.
+ */
+export const confirmOrganizationLogoUploadController = asyncHandler(
+    async (req, res) => {
+        const result = await confirmOrganizationLogoUpload({
+            userId: req.user.userId,
+            ...req.validated.body
+        });
+
+        return ApiResponse.ok(
+            res,
+            "Organization logo uploaded successfully.",
+            result
+        );
+    }
+);
 
 /**
  * @name initiateApplicationDocumentUpload

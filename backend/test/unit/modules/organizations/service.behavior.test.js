@@ -7,9 +7,9 @@ import {
     listDiscoverableOrganizations,
     listPendingOrganizationApplications
 } from "../../../../src/modules/organizations/organization.service.js";
+import { prepareOrganizationLogoForSubmission } from "../../../../src/modules/organizations/organizationLogoUpload.service.js";
 
 const id = () => new mongoose.Types.ObjectId();
-
 
 const createQuery = (result) => ({
     select() {
@@ -56,7 +56,11 @@ test("pending application selection scopes both records and totals to the exact 
         filters.push(filter);
         return 0;
     });
-    const result = await listPendingOrganizationApplications({ page: 1, limit: 10, applicationId });
+    const result = await listPendingOrganizationApplications({
+        page: 1,
+        limit: 10,
+        applicationId
+    });
     assert.deepEqual(filters, [
         { status: "pending", _id: applicationId },
         { status: "pending", _id: applicationId }
@@ -66,12 +70,24 @@ test("pending application selection scopes both records and totals to the exact 
 
 test("pending application filters validate exact IDs and reject unsafe or unsupported selectors", () => {
     const applicationId = String(id());
-    assert.equal(pendingOrganizationApplicationsQuerySchema.parse({ query: { applicationId } }).query.applicationId, applicationId);
-    for (const query of [{ applicationId: "invalid" }, { applicationId: { $ne: null } }, { status: "active" }]) {
-        assert.equal(pendingOrganizationApplicationsQuerySchema.safeParse({ query }).success, false);
+    assert.equal(
+        pendingOrganizationApplicationsQuerySchema.parse({
+            query: { applicationId }
+        }).query.applicationId,
+        applicationId
+    );
+    for (const query of [
+        { applicationId: "invalid" },
+        { applicationId: { $ne: null } },
+        { status: "active" }
+    ]) {
+        assert.equal(
+            pendingOrganizationApplicationsQuerySchema.safeParse({ query })
+                .success,
+            false
+        );
     }
 });
-
 
 test("organization discovery scopes active results, escapes search, and paginates", async (t) => {
     const orgId = id();
@@ -109,7 +125,17 @@ test("organization discovery scopes active results, escapes search, and paginate
     assert.equal(capturedSkip, 3);
     assert.equal(capturedLimit, 3);
     assert.deepEqual(result, {
-        organizations,
+        organizations: [{ ...organizations[0], logo: null }],
         pagination: { page: 2, limit: 3, total: 7, totalPages: 3 }
     });
+});
+
+test("organization applications reject missing logo metadata in the service layer", async () => {
+    await assert.rejects(
+        prepareOrganizationLogoForSubmission({
+            userId: String(id()),
+            logo: undefined
+        }),
+        (error) => error.code === "ORGANIZATION_LOGO_REQUIRED"
+    );
 });

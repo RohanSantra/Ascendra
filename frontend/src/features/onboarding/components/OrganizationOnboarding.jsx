@@ -21,6 +21,8 @@ import { useAuthStore } from "@/stores/auth.store.js";
 
 import { useSubmitOrganizationApplication } from "@/features/organizations/hooks/useOrganizationApplications.js";
 import { organizationApplicationSchema } from "@/features/organizations/schemas/organization.schema.js";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
+import { OrganizationLogoUpload } from "@/features/organizations/components/OrganizationLogoUpload.jsx";
 
 /**
  * Default values for the organisation application form.
@@ -189,6 +191,7 @@ export function OrganizationOnboarding({
 
   const [submittedResult, setSubmittedResult] = useState(null);
   const [submitError, setSubmitError] = useState(null);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
   /**
    * Prevents automatic slug suggestions from overwriting a slug that
@@ -204,6 +207,7 @@ export function OrganizationOnboarding({
     control,
     subscribe,
     setValue,
+    clearErrors,
     formState: { errors, isSubmitting, isDirty }
   } = useForm({
     resolver: zodResolver(organizationApplicationSchema),
@@ -263,9 +267,10 @@ export function OrganizationOnboarding({
     try {
       setSubmitError(null);
 
-      const result = await submitApplication.mutateAsync(
-        getSafeOrganizationDraft(values)
-      );
+      const result = await submitApplication.mutateAsync({
+        ...getSafeOrganizationDraft(values),
+        logo: values.logo
+      });
 
       setSubmittedResult(result);
       onApplicationSubmitted?.(result);
@@ -318,9 +323,11 @@ export function OrganizationOnboarding({
         <Card className="space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg">
-                <Building2 size={20} aria-hidden="true" />
-              </span>
+              <OrganizationLogo
+                logo={organization.logo}
+                name={organization.name}
+                sizeClassName="size-10 rounded-lg"
+              />
 
               <div className="min-w-0">
                 <p className="text-foreground truncate text-sm font-semibold">
@@ -531,6 +538,23 @@ export function OrganizationOnboarding({
           />
         </Card>
 
+        <Card>
+          <OrganizationLogoUpload
+            error={errors.logo?.message}
+            disabled={
+              isSubmitting || submitApplication.isPending || isUploadingLogo
+            }
+            onUploadStateChange={setIsUploadingLogo}
+            onLogoChange={(logo) => {
+              setValue("logo", logo ?? undefined, {
+                shouldDirty: true,
+                shouldValidate: true
+              });
+              clearErrors("logo");
+            }}
+          />
+        </Card>
+
         <Card className="space-y-5">
           <div>
             <h3 className="text-foreground text-base font-semibold">
@@ -628,7 +652,10 @@ export function OrganizationOnboarding({
           <Button
             type="submit"
             disabled={
-              !isAuthenticated || isSubmitting || submitApplication.isPending
+              !isAuthenticated ||
+              isSubmitting ||
+              submitApplication.isPending ||
+              isUploadingLogo
             }
           >
             {isSubmitting || submitApplication.isPending ? (

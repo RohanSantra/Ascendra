@@ -48,6 +48,12 @@ const organizationLogoSchema = new Schema(
             trim: true
         },
 
+        url: {
+            type: String,
+            trim: true,
+            maxlength: 2048
+        },
+
         uploadedAt: {
             type: Date
         }

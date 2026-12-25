@@ -161,7 +161,8 @@ professionalDocumentSchema.index(
  * Cloudinary. After successful upload verification, the service consumes
  * the intent and creates the corresponding persistent document record.
  *
- * `kind` distinguishes ordinary professional documents from profile images.
+ * `kind` distinguishes professional documents, profile images, and
+ * organization logos.
  *
  * @type {mongoose.Schema}
  */
@@ -220,7 +221,7 @@ const professionalDocumentUploadIntentSchema = new Schema(
 
         kind: {
             type: String,
-            enum: ["document", "profile_image"],
+            enum: ["document", "profile_image", "organization_logo"],
             required: true
         },
 
@@ -228,6 +229,11 @@ const professionalDocumentUploadIntentSchema = new Schema(
             type: String,
             enum: ["pending", "consumed"],
             default: "pending"
+        },
+
+        verifiedAt: {
+            type: Date,
+            default: null
         },
 
         expiresAt: {

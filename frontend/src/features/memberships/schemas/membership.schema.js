@@ -60,6 +60,20 @@ const organizationStatusSchema = z.enum([
   "deactivated"
 ]);
 
+const organizationLogoSchema = z
+  .object({
+    url: z.string().url(),
+    originalName: z.string().min(1).max(255),
+    mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    size: z
+      .number()
+      .int()
+      .min(1)
+      .max(5 * 1024 * 1024),
+    uploadedAt: dateTimeSchema
+  })
+  .strict();
+
 /**
  * Validates the populated organization projection returned by
  * GET /memberships/me.
@@ -70,6 +84,7 @@ const membershipOrganizationSchema = z
     name: z.string(),
     slug: z.string(),
     description: z.string().nullable(),
+    logo: organizationLogoSchema.nullable().optional(),
     status: organizationStatusSchema
   })
   .strict();

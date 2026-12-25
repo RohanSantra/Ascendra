@@ -187,6 +187,8 @@ test("organization applications accept documents before submit and retry confirm
     uploads = 0,
     confirmations = 0,
     documents = [];
+  const logoIntentId = "444444444444444444444444";
+  const logoPublicId = "550e8400-e29b-41d4-a716-446655440000";
   await page.route("**/api/v1/organizations/applications", (route) => {
     applications++;
     return route.fulfill({
@@ -195,6 +197,13 @@ test("organization applications accept documents before submit and retry confirm
           id: courseId,
           name: "Test Organization",
           slug: "test-organization",
+          logo: {
+            url: "https://res.cloudinary.com/test-only/image/upload/logo.png",
+            originalName: "logo.png",
+            mimeType: "image/png",
+            size: 16,
+            uploadedAt: date
+          },
           status: "pending",
           createdAt: date
         },
@@ -202,6 +211,38 @@ test("organization applications accept documents before submit and retry confirm
       })
     });
   });
+  await page.route(
+    "**/api/v1/organizations/applications/logo/upload/initiate",
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          intentId: logoIntentId,
+          cloudName: "test-only",
+          apiKey: "test",
+          signature: "test",
+          timestamp: 1000,
+          publicId: logoPublicId,
+          resourceType: "image",
+          assetFolder: "test-only",
+          deliveryType: "upload",
+          maxFileSize: 5_000_000
+        })
+      })
+  );
+  await page.route(
+    "**/api/v1/organizations/applications/logo/upload/confirm",
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          intentId: logoIntentId,
+          publicId: logoPublicId,
+          resourceType: "image",
+          originalName: "logo.png",
+          mimeType: "image/png",
+          size: 16
+        })
+      })
+  );
   const base = `**/api/v1/organizations/applications/${courseId}/documents`;
   await page.route(base, (route) =>
     route.fulfill({ json: envelope(documents) })
@@ -223,6 +264,15 @@ test("organization applications accept documents before submit and retry confirm
   );
   await page.route("https://api.cloudinary.com/**", (route) => {
     uploads++;
+    if (route.request().url().includes("/image/upload")) {
+      return route.fulfill({
+        headers: { "Access-Control-Allow-Origin": "*" },
+        json: {
+          public_id: logoPublicId,
+          resource_type: "image"
+        }
+      });
+    }
     return route.fulfill({
       headers: { "Access-Control-Allow-Origin": "*" },
       json: { public_id: "organization.pdf", resource_type: "raw" }
@@ -241,13 +291,21 @@ test("organization applications accept documents before submit and retry confirm
   await page.goto("/workspace/organization-application");
   await page.getByLabel(/^Organization name/).fill("Test Organization");
   await page.getByLabel(/^Workspace address/).fill("test-organization");
+  await page.getByLabel(/^Organization logo/).setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test logo")
+  });
+  await expect(
+    page.getByText("Logo uploaded and ready", { exact: true })
+  ).toBeVisible();
   await page.getByLabel("Select organization documents").setInputFiles({
     name: "registration.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 test")
   });
   expect(applications).toBe(0);
-  expect(uploads).toBe(0);
+  expect(uploads).toBe(1);
   await page
     .getByRole("button", { name: "Submit organization application" })
     .click();
@@ -260,7 +318,7 @@ test("organization applications accept documents before submit and retry confirm
     `/workspace/documents/${materialId}?applicationId=${courseId}`
   );
   expect(applications).toBe(1);
-  expect(uploads).toBe(1);
+  expect(uploads).toBe(2);
   expect(confirmations).toBe(2);
   await page.route("**/api/v1/memberships/me", (route) =>
     route.fulfill({
@@ -281,6 +339,7 @@ test("organization applications accept documents before submit and retry confirm
               name: "Test Organization",
               slug: "test-organization",
               description: null,
+              logo: null,
               status: "pending"
             }
           }

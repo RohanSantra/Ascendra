@@ -82,6 +82,27 @@ const organizationContactPhoneSchema = z
  */
 const organizationAddressSchema = z.string().trim().max(1000).optional();
 
+const organizationLogoMimeTypeSchema = z.enum([
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+]);
+
+const organizationLogoMetadataSchema = z
+    .object({
+        intentId: objectIdSchema,
+        publicId: z.string().uuid(),
+        resourceType: z.literal("image"),
+        originalName: z.string().trim().min(1).max(255),
+        mimeType: organizationLogoMimeTypeSchema,
+        size: z
+            .number()
+            .int()
+            .min(1)
+            .max(5 * 1024 * 1024)
+    })
+    .strict();
+
 /**
  * @name organizationListingQuerySchema
  * @description
@@ -120,6 +141,32 @@ export const platformOrganizationListingQuerySchema = z.object({
                 .optional()
         })
         .strict()
+});
+
+/**
+ * Validates organization-logo upload initiation metadata.
+ */
+export const initiateOrganizationLogoUploadSchema = z.object({
+    body: z
+        .object({
+            originalName: z.string().trim().min(1).max(255),
+            mimeType: organizationLogoMimeTypeSchema,
+            size: z
+                .number()
+                .int()
+                .min(1)
+                .max(5 * 1024 * 1024)
+        })
+        .strict()
+});
+
+/**
+ * Validates an uploaded organization logo before it can be selected for
+ * application submission. The upload service independently verifies its
+ * intent ownership and actual Cloudinary resource metadata.
+ */
+export const confirmOrganizationLogoUploadSchema = z.object({
+    body: organizationLogoMetadataSchema
 });
 
 /**
@@ -164,6 +211,7 @@ export const createOrganizationApplicationSchema = z.object({
         .object({
             name: organizationNameSchema,
             slug: organizationSlugSchema,
+            logo: organizationLogoMetadataSchema,
             description: organizationDescriptionSchema,
             contactEmail: organizationContactEmailSchema,
             contactPhone: organizationContactPhoneSchema,

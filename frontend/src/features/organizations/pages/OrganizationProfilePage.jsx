@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -228,21 +229,6 @@ function formatLabel(value) {
 }
 
 /**
- * Creates a short organization monogram from its name.
- */
-function getOrganizationInitials(name) {
-  if (!name) return "OR";
-
-  return String(name)
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join("")
-    .toUpperCase();
-}
-
-/**
  * Shared section heading for the organization profile.
  */
 function SectionHeading({ eyebrow, title, description, action }) {
@@ -439,9 +425,11 @@ export function OrganizationProfilePage() {
 
               <div className="relative flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-                  <div className="bg-primary/10 text-primary border-primary/15 flex size-16 shrink-0 items-center justify-center rounded-2xl border text-xl font-bold tracking-tight sm:size-20 sm:text-2xl">
-                    {getOrganizationInitials(organization.name)}
-                  </div>
+                  <OrganizationLogo
+                    logo={organization.logo}
+                    name={organization.name}
+                    sizeClassName="size-16 rounded-2xl border border-primary/15 sm:size-20"
+                  />
 
                   <div className="min-w-0">
                     <div className="mb-2 flex flex-wrap items-center gap-2">

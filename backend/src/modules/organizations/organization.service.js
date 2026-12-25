@@ -10,6 +10,11 @@ import Organization from "./organization.model.js";
 import OrganizationMembership from "../organizationMemberships/organizationMembership.model.js";
 import AppError from "../../core/errors/AppError.js";
 import { requireTenantIdentityForWrite } from "../auth/identityAuthorization.service.js";
+import {
+    consumeOrganizationLogoUpload,
+    prepareOrganizationLogoForSubmission
+} from "./organizationLogoUpload.service.js";
+import { serializeOrganizationLogo } from "./organizationLogo.utils.js";
 
 /**
  * Escapes special regular-expression characters.
@@ -97,7 +102,7 @@ export const listDiscoverableOrganizations = async ({
 
     const [organizations, total] = await Promise.all([
         Organization.find(filter)
-            .select("_id name slug description createdAt")
+            .select("_id name slug description logo createdAt")
             .sort({ name: 1, _id: 1 })
             .skip(skip)
             .limit(limit)
@@ -107,7 +112,10 @@ export const listDiscoverableOrganizations = async ({
     ]);
 
     return {
-        organizations,
+        organizations: organizations.map((organization) => ({
+            ...organization,
+            logo: serializeOrganizationLogo(organization.logo)
+        })),
         pagination: {
             page,
             limit,
@@ -140,7 +148,7 @@ export const listPlatformOrganizations = async ({
     const [organizations, total] = await Promise.all([
         Organization.find(filter)
             .select(
-                "_id name slug description status statusChangedAt statusChangeReason createdAt"
+                "_id name slug description logo status statusChangedAt statusChangeReason createdAt"
             )
             .sort({ createdAt: -1, _id: 1 })
             .skip(skip)
@@ -150,7 +158,10 @@ export const listPlatformOrganizations = async ({
     ]);
 
     return {
-        organizations,
+        organizations: organizations.map((organization) => ({
+            ...organization,
+            logo: serializeOrganizationLogo(organization.logo)
+        })),
         pagination: {
             page,
             limit,
@@ -179,6 +190,12 @@ export const createOrganizationApplication = async ({
     applicantId,
     applicationData
 }) => {
+    const { intent: logoIntent, logo } =
+        await prepareOrganizationLogoForSubmission({
+            userId: applicantId,
+            logo: applicationData.logo
+        });
+
     try {
         return await executeTransaction(async (session) => {
             await requireTenantIdentityForWrite(applicantId, session);
@@ -198,11 +215,18 @@ export const createOrganizationApplication = async ({
                 [
                     {
                         ...applicationData,
+                        logo,
                         status: "pending",
                         createdBy: applicantId
                     }
                 ],
                 { session }
+            );
+
+            await consumeOrganizationLogoUpload(
+                logoIntent,
+                applicantId,
+                session
             );
 
             const [membership] = await OrganizationMembership.create(
@@ -270,7 +294,7 @@ export const listPendingOrganizationApplications = async ({
     const [organizations, total] = await Promise.all([
         Organization.find(filter)
             .select(
-                "_id name slug description contactEmail contactPhone address createdBy status supportingDocuments createdAt"
+                "_id name slug description logo contactEmail contactPhone address createdBy status supportingDocuments createdAt"
             )
             .populate({
                 path: "createdBy",
@@ -285,7 +309,10 @@ export const listPendingOrganizationApplications = async ({
     ]);
 
     return {
-        organizations,
+        organizations: organizations.map((organization) => ({
+            ...organization,
+            logo: serializeOrganizationLogo(organization.logo)
+        })),
         pagination: {
             page,
             limit,

@@ -4,12 +4,10 @@ import mongoose from "mongoose";
 import Organization from "../../../../src/modules/organizations/organization.model.js";
 import OrganizationMembership from "../../../../src/modules/organizationMemberships/organizationMembership.model.js";
 import User from "../../../../src/modules/auth/user.model.js";
-import {
-    getDiscoverableOrganizations
-} from "../../../../src/modules/organizations/organization.controller.js";
-import {
-    submitOrganizationApplication
-} from "../../../../src/modules/organizations/organization.controller.js";
+import { v2 as cloudinary } from "cloudinary";
+import { ProfessionalDocumentUploadIntent } from "../../../../src/modules/users/professionalDocuments/professionalDocument.model.js";
+import { getDiscoverableOrganizations } from "../../../../src/modules/organizations/organization.controller.js";
+import { submitOrganizationApplication } from "../../../../src/modules/organizations/organization.controller.js";
 import {
     getPendingOrganizationApplications,
     approveOrganization,
@@ -19,7 +17,6 @@ import {
 } from "../../../../src/modules/organizations/organization.controller.js";
 
 const id = () => new mongoose.Types.ObjectId();
-
 
 const query = (value) => ({
     select() {
@@ -48,12 +45,10 @@ const query = (value) => ({
     }
 });
 
-
 const session = () => ({
     withTransaction: async (callback) => callback(),
     endSession: async () => {}
 });
-
 
 const invoke = async (handler, req) => {
     let status;
@@ -77,13 +72,13 @@ const invoke = async (handler, req) => {
     return { status, body };
 };
 
-
 test("organization discovery controller returns listed organizations and pagination", async (t) => {
     const orgId = id();
     const organization = {
         _id: orgId,
         name: "North",
-        slug: "north"
+        slug: "north",
+        logo: null
     };
     t.mock.method(Organization, "find", () => query([organization]));
     t.mock.method(Organization, "countDocuments", () => Promise.resolve(1));
@@ -91,7 +86,6 @@ test("organization discovery controller returns listed organizations and paginat
     const response = await invoke(getDiscoverableOrganizations, {
         validated: { query: { page: 1, limit: 10 } }
     });
-
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.data, [organization]);
@@ -103,14 +97,38 @@ test("organization discovery controller returns listed organizations and paginat
     });
 });
 
-
 test("organization application controller returns the created application and pending membership", async (t) => {
     const applicantId = id();
+    const logoIntentId = id();
+    const logoPublicId = "550e8400-e29b-41d4-a716-446655440000";
+    const logoMetadata = {
+        intentId: logoIntentId.toString(),
+        publicId: logoPublicId,
+        resourceType: "image",
+        originalName: "north.png",
+        mimeType: "image/png",
+        size: 16
+    };
+    const logoIntent = {
+        _id: logoIntentId,
+        user: applicantId,
+        publicId: logoPublicId,
+        resourceType: "image",
+        type: "other",
+        title: "Organization logo",
+        originalName: "north.png",
+        mimeType: "image/png",
+        size: 16,
+        kind: "organization_logo",
+        status: "pending",
+        verifiedAt: new Date()
+    };
     const organization = {
         _id: id(),
         name: "North",
         slug: "north",
         status: "pending",
+        logo: null,
         createdAt: new Date()
     };
     const membership = {
@@ -119,25 +137,78 @@ test("organization application controller returns the created application and pe
         status: "pending"
     };
     t.mock.method(mongoose, "startSession", async () => session());
-    t.mock.method(User, "findOneAndUpdate", () => query({ _id: applicantId, platformRole: "user", status: "active" }));
+    t.mock.method(User, "findOneAndUpdate", () =>
+        query({ _id: applicantId, platformRole: "user", status: "active" })
+    );
     t.mock.method(Organization, "exists", () => query(null));
-    t.mock.method(Organization, "create", async () => [organization]);
+    t.mock.method(Organization, "create", async ([data]) => {
+        Object.assign(organization, data);
+        return [organization];
+    });
     t.mock.method(OrganizationMembership, "create", async () => [membership]);
-
-    const response = await invoke(submitOrganizationApplication, {
-        user: { userId: applicantId },
-        validated: {
-            body: { name: "North", slug: "north" }
+    let uploadIntentFilter;
+    t.mock.method(ProfessionalDocumentUploadIntent, "findOne", (filter) => {
+        uploadIntentFilter = filter;
+        return query(logoIntent);
+    });
+    t.mock.method(ProfessionalDocumentUploadIntent, "updateOne", async () => ({
+        matchedCount: 1,
+        modifiedCount: 1
+    }));
+    t.mock.method(cloudinary.api, "resource", async () => ({
+        public_id: logoPublicId,
+        resource_type: "image",
+        type: "upload",
+        asset_folder: `ascendra/users/${applicantId}/organization-logos`,
+        bytes: 16,
+        format: "png",
+        etag: "logo-checksum",
+        secure_url: "https://res.cloudinary.com/test/image/upload/north.png"
+    }));
+    const cloudinaryEnvironment = {
+        cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+        apiKey: process.env.CLOUDINARY_API_KEY,
+        apiSecret: process.env.CLOUDINARY_API_SECRET
+    };
+    process.env.CLOUDINARY_CLOUD_NAME = "test";
+    process.env.CLOUDINARY_API_KEY = "test";
+    process.env.CLOUDINARY_API_SECRET = "test";
+    t.after(() => {
+        if (cloudinaryEnvironment.cloudName === undefined) {
+            delete process.env.CLOUDINARY_CLOUD_NAME;
+        } else {
+            process.env.CLOUDINARY_CLOUD_NAME = cloudinaryEnvironment.cloudName;
+        }
+        if (cloudinaryEnvironment.apiKey === undefined) {
+            delete process.env.CLOUDINARY_API_KEY;
+        } else {
+            process.env.CLOUDINARY_API_KEY = cloudinaryEnvironment.apiKey;
+        }
+        if (cloudinaryEnvironment.apiSecret === undefined) {
+            delete process.env.CLOUDINARY_API_SECRET;
+        } else {
+            process.env.CLOUDINARY_API_SECRET = cloudinaryEnvironment.apiSecret;
         }
     });
 
-
+    const response = await invoke(submitOrganizationApplication, {
+        user: { userId: applicantId.toString() },
+        validated: {
+            body: { name: "North", slug: "north", logo: logoMetadata }
+        }
+    });
 
     assert.equal(response.status, 201);
     assert.equal(response.body.data.organization.id, organization._id);
+    assert.equal(
+        response.body.data.organization.logo.url,
+        "https://res.cloudinary.com/test/image/upload/north.png"
+    );
+    assert.equal(String(uploadIntentFilter.user), applicantId.toString());
+    assert.equal(String(uploadIntentFilter._id), logoIntentId.toString());
+    assert.equal(uploadIntentFilter.kind, "organization_logo");
     assert.equal(response.body.data.membership.id, membership._id);
 });
-
 
 test("organization review and lifecycle controllers persist decisions", async (t) => {
     const orgId = id();
@@ -149,6 +220,7 @@ test("organization review and lifecycle controllers persist decisions", async (t
         name: "North",
         slug: "north",
         status: "pending",
+        logo: null,
         save: async () => {}
     };
     const membership = {
@@ -160,7 +232,9 @@ test("organization review and lifecycle controllers persist decisions", async (t
         save: async () => {}
     };
     t.mock.method(mongoose, "startSession", async () => session());
-    t.mock.method(User, "findOneAndUpdate", () => query({ _id: applicantId, platformRole: "user", status: "active" }));
+    t.mock.method(User, "findOneAndUpdate", () =>
+        query({ _id: applicantId, platformRole: "user", status: "active" })
+    );
     t.mock.method(Organization, "find", () => query([organization]));
     t.mock.method(Organization, "countDocuments", () => Promise.resolve(1));
     t.mock.method(Organization, "findOne", () => query(organization));
@@ -184,16 +258,25 @@ test("organization review and lifecycle controllers persist decisions", async (t
     membership.status = "pending";
     const rejection = await invoke(rejectOrganization, {
         user: { userId: adminId },
-        validated: { params: { id: orgId.toString() }, body: { reason: "Incomplete application" } }
+        validated: {
+            params: { id: orgId.toString() },
+            body: { reason: "Incomplete application" }
+        }
     });
     assert.equal(rejection.status, 200);
     assert.equal(rejection.body.data.organization.status, "rejected");
-    assert.equal(rejection.body.data.membership.rejectionReason, "Incomplete application");
+    assert.equal(
+        rejection.body.data.membership.rejectionReason,
+        "Incomplete application"
+    );
 
     organization.status = "active";
     const suspension = await invoke(suspendOrganizationController, {
         user: { userId: adminId },
-        validated: { params: { id: orgId.toString() }, body: { reason: "Policy review" } }
+        validated: {
+            params: { id: orgId.toString() },
+            body: { reason: "Policy review" }
+        }
     });
     assert.equal(suspension.status, 200);
     assert.equal(suspension.body.data.status, "suspended");
@@ -201,7 +284,10 @@ test("organization review and lifecycle controllers persist decisions", async (t
     organization.status = "suspended";
     const reactivation = await invoke(reactivateOrganizationController, {
         user: { userId: adminId },
-        validated: { params: { id: orgId.toString() }, body: { reason: "Review complete" } }
+        validated: {
+            params: { id: orgId.toString() },
+            body: { reason: "Review complete" }
+        }
     });
     assert.equal(reactivation.status, 200);
     assert.equal(reactivation.body.data.status, "active");

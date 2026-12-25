@@ -33,7 +33,9 @@ import {
     reactivateOrganizationSchema,
     initiateOrganizationApplicationDocumentSchema,
     confirmOrganizationApplicationDocumentSchema,
-    organizationApplicationDocumentAccessParamsSchema
+    organizationApplicationDocumentAccessParamsSchema,
+    initiateOrganizationLogoUploadSchema,
+    confirmOrganizationLogoUploadSchema
 } from "./organization.validation.js";
 
 import {
@@ -48,7 +50,9 @@ import {
     initiateApplicationDocumentUpload,
     confirmApplicationDocumentUpload,
     getApplicationDocuments,
-    getApplicationDocumentAccess
+    getApplicationDocumentAccess,
+    initiateOrganizationLogoUploadController,
+    confirmOrganizationLogoUploadController
 } from "./organization.controller.js";
 
 const router = Router();
@@ -98,6 +102,34 @@ router.post(
         body: true
     }),
     submitOrganizationApplication
+);
+
+/**
+ * @route POST /applications/logo/upload/initiate
+ * @description Creates a signed upload authorization for a logo.
+ * @access Authenticated organization applicant
+ */
+router.post(
+    "/applications/logo/upload/initiate",
+    authenticate,
+    requireTenantIdentity,
+    requireOrganizationApplicationsOpen,
+    validateRequest(initiateOrganizationLogoUploadSchema, { body: true }),
+    initiateOrganizationLogoUploadController
+);
+
+/**
+ * @route POST /applications/logo/upload/confirm
+ * @description Verifies an uploaded organization logo.
+ * @access Authenticated organization applicant
+ */
+router.post(
+    "/applications/logo/upload/confirm",
+    authenticate,
+    requireTenantIdentity,
+    requireOrganizationApplicationsOpen,
+    validateRequest(confirmOrganizationLogoUploadSchema, { body: true }),
+    confirmOrganizationLogoUploadController
 );
 
 /**

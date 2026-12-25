@@ -17,6 +17,27 @@ const optionalText = (schema) =>
     schema.optional()
   );
 
+const organizationLogoMimeTypeSchema = z.enum([
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+]);
+
+const organizationLogoMetadataSchema = z
+  .object({
+    intentId: organizationObjectIdSchema,
+    publicId: z.string().uuid(),
+    resourceType: z.literal("image"),
+    originalName: z.string().trim().min(1).max(255),
+    mimeType: organizationLogoMimeTypeSchema,
+    size: z
+      .number()
+      .int()
+      .min(1)
+      .max(5 * 1024 * 1024)
+  })
+  .strict();
+
 /** Validates organization discovery and pending-application filters. */
 export const organizationListingQuerySchema = z
   .object({
@@ -58,6 +79,8 @@ export const organizationApplicationSchema = z
       .min(1)
       .max(160)
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+
+    logo: organizationLogoMetadataSchema,
 
     description: optionalText(z.string().trim().max(2000)),
 
@@ -188,6 +211,20 @@ export const organizationApplicationResponseSchema = z
         id: organizationObjectIdSchema,
         name: z.string().min(2).max(150),
         slug: z.string().min(1).max(160),
+        logo: z
+          .object({
+            url: z.string().url(),
+            originalName: z.string().min(1).max(255),
+            mimeType: organizationLogoMimeTypeSchema,
+            size: z
+              .number()
+              .int()
+              .min(1)
+              .max(5 * 1024 * 1024),
+            uploadedAt: dateTimeSchema
+          })
+          .strict()
+          .optional(),
         status: z.literal("pending"),
         createdAt: dateTimeSchema
       })

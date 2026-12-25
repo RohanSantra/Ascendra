@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/icons.jsx";
 
 import { ApplicationRequirementsDialog } from "@/features/users/components/ApplicationRequirementsDialog.jsx";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { DataToolbar } from "@/components/shared/DataToolbar.jsx";
 import { DataTable } from "@/components/shared/DataTable.jsx";
@@ -325,14 +326,11 @@ function MembershipAction({
 function OrganizationIdentity({ organization, compact = false }) {
   return (
     <div className="flex min-w-0 items-start gap-3">
-      <span
-        className={cn(
-          "bg-primary/10 text-primary grid shrink-0 place-items-center rounded-lg",
-          compact ? "size-10" : "size-11"
-        )}
-      >
-        <Building2 size={compact ? 18 : 20} aria-hidden="true" />
-      </span>
+      <OrganizationLogo
+        logo={organization.logo}
+        name={organization.name}
+        sizeClassName={compact ? "size-10 rounded-lg" : "size-11 rounded-lg"}
+      />
 
       <div className="min-w-0">
         <h2

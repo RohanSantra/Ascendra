@@ -5,7 +5,7 @@
  *
  * Responsibilities:
  * - Configure the Cloudinary SDK using server-side credentials.
- * - Generate authenticated direct-upload signatures.
+ * - Generate category-scoped direct-upload signatures.
  * - Verify uploaded resources against their authorized upload metadata.
  * - Generate short-lived private download URLs.
  *
@@ -16,6 +16,8 @@
  * - Client-provided metadata is compared against the upload intent and
  *   Cloudinary resource metadata.
  * - Private file access uses authenticated Cloudinary delivery.
+ * - Organization logos use public delivery because they appear in public
+ *   organization identity and discovery views.
  *
  * Important:
  * - This module does not create, consume, or authorize upload intents.
@@ -208,7 +210,7 @@ export const validateProfessionalFile = (
  * @param {object} input - Upload metadata.
  * @param {string} input.userId - Authenticated user identifier.
  * @param {string} input.mimeType - Declared MIME type.
- * @param {"document"|"profile_image"} input.kind - Upload category.
+ * @param {"document"|"profile_image"|"organization_logo"} input.kind - Upload category.
  * @returns {object} Cloudinary upload configuration.
  * @throws {AppError} When the upload metadata or storage configuration is invalid.
  */
@@ -222,8 +224,9 @@ export const createProfessionalUploadSignature = ({
     kind
 }) => {
     const profileImage = kind === "profile_image";
+    const organizationLogo = kind === "organization_logo";
 
-    if (kind !== "document" && !profileImage) {
+    if (kind !== "document" && !profileImage && !organizationLogo) {
         throw storageError("Invalid upload category.");
     }
 
@@ -232,15 +235,21 @@ export const createProfessionalUploadSignature = ({
     }
 
     const normalizedTitle = safeTitle(
-        title || (profileImage ? "Profile image" : "")
+        title ||
+            (organizationLogo
+                ? "Organization logo"
+                : profileImage
+                  ? "Profile image"
+                  : "")
     );
 
     if (!normalizedTitle || normalizedTitle.length > 120) {
         throw storageError("A readable document title is required.");
     }
 
-    const mimeMap = profileImage ? IMAGE_MIME : DOCUMENT_MIME;
-    const maxSize = profileImage ? IMAGE_MAX : DOC_MAX;
+    const imageUpload = profileImage || organizationLogo;
+    const mimeMap = imageUpload ? IMAGE_MIME : DOCUMENT_MIME;
+    const maxSize = imageUpload ? IMAGE_MAX : DOC_MAX;
 
     validateProfessionalFile(originalName, mimeType, size, maxSize, mimeMap);
 
@@ -262,16 +271,21 @@ export const createProfessionalUploadSignature = ({
             : randomUUID();
 
     const assetFolder = `ascendra/users/${userId}/${
-        profileImage ? "profile-images" : "professional-documents"
+        organizationLogo
+            ? "organization-logos"
+            : profileImage
+              ? "profile-images"
+              : "professional-documents"
     }`;
 
     const timestamp = Math.floor(Date.now() / 1000);
+    const deliveryType = organizationLogo ? "upload" : "authenticated";
 
     const signedParameters = {
         asset_folder: assetFolder,
         public_id: publicId,
         timestamp,
-        type: "authenticated",
+        type: deliveryType,
         overwrite: false,
         unique_filename: false
     };
@@ -289,7 +303,7 @@ export const createProfessionalUploadSignature = ({
         assetFolder,
         publicId,
         resourceType,
-        deliveryType: "authenticated",
+        deliveryType,
         maxFileSize: maxSize,
         normalizedTitle,
         normalizedOriginalName: path.basename(originalName)
@@ -322,12 +336,14 @@ export const verifyProfessionalCloudinaryResource = async ({
     }
 
     const profileImage = kind === "profile_image";
+    const organizationLogo = kind === "organization_logo";
 
-    if (kind !== "document" && !profileImage) {
+    if (kind !== "document" && !profileImage && !organizationLogo) {
         throw storageError("Invalid upload category.");
     }
 
-    const mimeMap = profileImage ? IMAGE_MIME : DOCUMENT_MIME;
+    const imageUpload = profileImage || organizationLogo;
+    const mimeMap = imageUpload ? IMAGE_MIME : DOCUMENT_MIME;
 
     if (!mimeMap[mimeType]) {
         throw storageError(
@@ -342,7 +358,7 @@ export const verifyProfessionalCloudinaryResource = async ({
     }
 
     if (
-        profileImage
+        imageUpload
             ? resourceType !== "image"
             : resourceType !== "image" && resourceType !== "raw"
     ) {
@@ -359,12 +375,13 @@ export const verifyProfessionalCloudinaryResource = async ({
         throw storageError("Invalid Cloudinary public identifier.");
     }
 
+    const deliveryType = organizationLogo ? "upload" : "authenticated";
     let resource;
 
     try {
         resource = await cloudinary.api.resource(publicId, {
             resource_type: resourceType,
-            type: "authenticated"
+            type: deliveryType
         });
     } catch (error) {
         if (error?.http_code === 404) {
@@ -383,13 +400,17 @@ export const verifyProfessionalCloudinaryResource = async ({
     }
 
     const expectedFolder = `ascendra/users/${userId}/${
-        profileImage ? "profile-images" : "professional-documents"
+        organizationLogo
+            ? "organization-logos"
+            : profileImage
+              ? "profile-images"
+              : "professional-documents"
     }`;
 
     if (
         resource.public_id !== publicId ||
         resource.resource_type !== resourceType ||
-        resource.type !== "authenticated" ||
+        resource.type !== deliveryType ||
         resource.asset_folder !== expectedFolder
     ) {
         throw storageError(

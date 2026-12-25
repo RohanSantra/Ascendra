@@ -39,6 +39,7 @@ import { Badge } from "@/components/ui/Badge.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { Card } from "@/components/ui/Card.jsx";
 import { useCollectionViewMode } from "@/hooks/useCollectionViewMode.js";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 
 /** Number of applications requested per page. */
 const PAGE_SIZE = 10;
@@ -336,9 +337,11 @@ function ApplicationCard({
       {/* Application identity and review status. */}
       <div className="border-border flex flex-col gap-4 border-b p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-          <div className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-xl">
-            <Building2 aria-hidden="true" className="size-5" />
-          </div>
+          <OrganizationLogo
+            logo={application.logo}
+            name={application.name || "Organization"}
+            sizeClassName="size-12 rounded-xl"
+          />
 
           <div className="min-w-0 flex-1">
             <h3 className="text-foreground text-base font-semibold tracking-tight break-words sm:text-lg">
@@ -1058,13 +1061,21 @@ export function OrganizationApplicationsPage() {
                     label: "Organization",
                     rowHeader: true,
                     render: (application) => (
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {application.name || "Unnamed organisation"}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-xs font-normal break-all">
-                          {application.slug || "Workspace address unavailable"}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <OrganizationLogo
+                          logo={application.logo}
+                          name={application.name || "Organization"}
+                          sizeClassName="size-9 rounded-lg"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {application.name || "Unnamed organisation"}
+                          </p>
+                          <p className="text-muted-foreground mt-1 text-xs font-normal break-all">
+                            {application.slug ||
+                              "Workspace address unavailable"}
+                          </p>
+                        </div>
                       </div>
                     )
                   },

@@ -8,6 +8,7 @@ export function createDirectUploadTask({
   initiatePath,
   confirmPath,
   includeResourceType = true,
+  includeIntentId = false,
   organizationId
 }) {
   let intent, asset;
@@ -44,6 +45,9 @@ export function createDirectUploadTask({
           confirmPath,
           {
             ...body,
+            ...(includeIntentId && intent.intentId
+              ? { intentId: intent.intentId }
+              : {}),
             publicId: asset.public_id,
             ...(includeResourceType
               ? { resourceType: asset.resource_type }
