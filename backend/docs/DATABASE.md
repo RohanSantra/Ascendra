@@ -39,7 +39,7 @@ The inventory below is exported from router imports with `npm run docs:inventory
 | `OrganizationApplicationDocument` | `organizationapplicationdocuments` | No explicit schema index |
 | `OrganizationApplicationUploadIntent` | `organizationapplicationuploadintents` | `{"organization":1}`; `{"user":1}`; `{"publicId":1}` unique; `{"expiresAt":1}` TTL |
 | `OrganizationInvitation` | `organizationinvitations` | `{"org":1,"email":1}` unique; `{"tokenHash":1}` unique; `{"org":1,"status":1,"createdAt":-1}` |
-| `OrganizationMembership` | `organizationmemberships` | `{"org":1,"user":1}` unique; `{"user":1}` unique; `{"org":1,"role":1,"status":1}`; `{"user":1,"status":1}` |
+| `OrganizationMembership` | `organizationmemberships` | `{"org":1,"user":1}` unique; `{"user":1}` unique where `status="approved"` (partial); `{"org":1,"role":1,"status":1}`; `{"user":1,"status":1}` |
 | `PasswordResetToken` | `passwordresettokens` | `{"user":1}` unique; `{"tokenHash":1}` unique; `{"expiresAt":1}` TTL |
 | `PlatformSettings` | `platformsettings` | `{"key":1}` unique |
 | `ProfessionalDocument` | `professionaldocuments` | `{"user":1}`; `{"user":1,"type":1,"createdAt":-1}`; `{"user":1,"storageKey":1}` unique |

@@ -380,6 +380,135 @@ test("membership approval rejects a legacy pending platform identity and rolls b
         "pending"
     );
 });
+test("applicant review and decisions reject direct access and cross-organization administrators", async () => {
+    const f = await fixture();
+    const membershipId = await pending(f);
+    const otherAdmin = oid();
+
+    await model("User").collection.insertOne({
+        _id: otherAdmin,
+        firstName: "Other",
+        lastName: "Admin",
+        email: "other-admin@example.test",
+        status: "active",
+        platformRole: "user",
+        platformPermissions: []
+    });
+    await model("OrganizationMembership").collection.insertOne({
+        org: f.orgB,
+        user: otherAdmin,
+        role: "admin",
+        status: "approved"
+    });
+
+    const otherAdminToken = await token(otherAdmin);
+
+    expectStatus(
+        await api(
+            f.tokens.subject,
+            "GET",
+            `/memberships/${membershipId}/review`,
+            undefined,
+            f.org
+        ),
+        403
+    );
+    expectStatus(
+        await api(
+            f.tokens.subject,
+            "PATCH",
+            `/memberships/${membershipId}/approve`,
+            {},
+            f.org
+        ),
+        403
+    );
+    expectStatus(
+        await api(
+            f.tokens.subject,
+            "PATCH",
+            `/memberships/${membershipId}/reject`,
+            { reason: "Not authorized" },
+            f.org
+        ),
+        403
+    );
+
+    expectStatus(
+        await api(
+            otherAdminToken,
+            "GET",
+            `/memberships/${membershipId}/review`,
+            undefined,
+            f.orgB
+        ),
+        404
+    );
+    expectStatus(
+        await api(
+            otherAdminToken,
+            "GET",
+            `/memberships/members/${f.subject}/documents`,
+            undefined,
+            f.orgB
+        ),
+        404
+    );
+    expectStatus(
+        await api(
+            otherAdminToken,
+            "PATCH",
+            `/memberships/${membershipId}/approve`,
+            {},
+            f.orgB
+        ),
+        404
+    );
+    expectStatus(
+        await api(
+            otherAdminToken,
+            "PATCH",
+            `/memberships/${membershipId}/reject`,
+            { reason: "Not in this organization" },
+            f.orgB
+        ),
+        404
+    );
+
+    assert.equal(
+        (await model("OrganizationMembership").findById(membershipId).lean())
+            .status,
+        "pending"
+    );
+});
+test("membership approval refuses a second active organization membership", async () => {
+    const f = await fixture();
+    const membershipId = await pending(f);
+
+    await model("OrganizationMembership").collection.insertOne({
+        org: f.orgB,
+        user: f.subject,
+        role: "trainee",
+        status: "approved",
+        joinedAt: new Date()
+    });
+
+    const response = await api(
+        f.tokens.admin,
+        "PATCH",
+        `/memberships/${membershipId}/approve`,
+        {},
+        f.org
+    );
+
+    expectStatus(response, 409);
+    assert.equal(response.body.error.code, "ACTIVE_MEMBERSHIP_EXISTS");
+    assert.equal(
+        (await model("OrganizationMembership").findById(membershipId).lean())
+            .status,
+        "pending"
+    );
+});
 test("organization approval rejects a promoted applicant; pending application and membership survive", async () => {
     const f = await fixture(),
         org = oid(),

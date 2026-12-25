@@ -92,7 +92,8 @@ test("applicant review returns only organization-scoped application data", async
         assert.deepEqual(filter, {
             org: String(orgId),
             user: String(userId),
-            endedAt: null
+            endedAt: null,
+            status: { $in: ["pending", "approved", "suspended"] }
         });
         return query(applicationScope);
     });

@@ -85,7 +85,8 @@ const safeDocument = (document) => ({
  * membership statuses, the document query is restricted to IDs explicitly
  * referenced by applicationDocuments.
  *
- * A membership must still be active; ended memberships are not eligible.
+ * Pending applications, approved members, and non-ended suspended members
+ * may expose documents. Rejected and ended memberships are not eligible.
  *
  * @param {string} orgId - Organization identifier.
  * @param {string} memberUserId - Target member's user identifier.
@@ -100,7 +101,8 @@ const resolveMemberDocumentScope = async (orgId, memberUserId) => {
     const membership = await OrganizationMembership.findOne({
         org: orgId,
         user: memberUserId,
-        endedAt: null
+        endedAt: null,
+        status: { $in: ["pending", "approved", "suspended"] }
     })
         .select("status applicationDocuments")
         .lean();

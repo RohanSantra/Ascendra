@@ -135,7 +135,7 @@ describe("ApplicantReviewPage", () => {
         membership: { ...baseReview.membership, role: "trainer" },
         trainerProfile: {
           professionalDetails: {
-            headline: "Trainer",
+            headline: "Trainer for early-career analysts",
             bio: "Trainer summary",
             specialization: "Mathematics",
             currentDesignation: "Lead trainer"
@@ -159,8 +159,38 @@ describe("ApplicantReviewPage", () => {
     expect(
       screen.getByRole("heading", { name: "Competencies", level: 2 })
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("Trainer for early-career analysts")
+    ).toBeInTheDocument();
     expect(screen.getByText("Facilitation")).toBeInTheDocument();
     expect(screen.getByText("5 years")).toBeInTheDocument();
+  });
+
+  it("does not load applicant data or show review actions to non-admins", () => {
+    useCurrentOrganizationMembership.mockReturnValue({
+      membership: { role: "trainee" },
+      organizationId: "cccccccccccccccccccccccc",
+      isPending: false,
+      isError: false,
+      refetch: vi.fn()
+    });
+
+    renderPage();
+
+    expect(
+      screen.getByText("Select an organization where you are an approved administrator to review applicants.")
+    ).toBeInTheDocument();
+    expect(usePendingMembershipReview).toHaveBeenCalledWith({
+      organizationId: "cccccccccccccccccccccccc",
+      membershipId: baseReview.membership.id,
+      enabled: false
+    });
+    expect(
+      screen.queryByRole("button", { name: "Approve membership" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Request corrections" })
+    ).not.toBeInTheDocument();
   });
 
   it("lets organization admins send correction feedback without a decision transition", async () => {
@@ -186,6 +216,49 @@ describe("ApplicantReviewPage", () => {
         organizationId: "cccccccccccccccccccccccc",
         membershipId: baseReview.membership.id,
         feedback: "Please add your education institution."
+      })
+    );
+  });
+
+  it("submits approval scoped to the selected organization and pending request", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    useApproveOrganizationMembership.mockReturnValue({
+      isPending: false,
+      mutateAsync
+    });
+
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Approve membership" })
+    );
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        organizationId: "cccccccccccccccccccccccc",
+        membershipId: baseReview.membership.id
+      })
+    );
+  });
+
+  it("submits rejection with a reason and the selected organization scope", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    useRejectOrganizationMembership.mockReturnValue({
+      isPending: false,
+      mutateAsync
+    });
+
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText("Reason for rejection"), {
+      target: { value: "The application does not meet the requirements." }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm rejection" }));
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({
+        organizationId: "cccccccccccccccccccccccc",
+        membershipId: baseReview.membership.id,
+        reason: "The application does not meet the requirements."
       })
     );
   });

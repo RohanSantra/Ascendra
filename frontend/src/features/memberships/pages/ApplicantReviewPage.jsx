@@ -505,6 +505,11 @@ function ApplicantReviewContent({ review, onAction, isBusy, isApproving }) {
           />
           {trainer && trainerProfile && (
             <div className="border-border border-t pt-4">
+              {trainerProfile.professionalDetails.headline && (
+                <p className="text-foreground mb-4 text-sm font-medium">
+                  {trainerProfile.professionalDetails.headline}
+                </p>
+              )}
               <dl className="grid gap-3 sm:grid-cols-2">
                 {trainerProfile.professionalDetails.specialization && (
                   <div>
