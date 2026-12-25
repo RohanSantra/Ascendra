@@ -19,6 +19,7 @@
     "seed:demo:core": "node scripts/seed-demo-data.js",
     "seed:demo:extended": "node scripts/seed-extended-demo-data.js",
     "test": "node --test --test-concurrency=4 \"test/**/*.test.js\"",
+    "test:prepare": "node scripts/prepare-test-mongodb.js",
     "test:watch": "node --test --watch \"test/**/*.test.js\"",
     "test:performance": "node test/performance/api-load.mjs",
     "test:coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test --test-concurrency=2 \"test/**/*.test.js\"",

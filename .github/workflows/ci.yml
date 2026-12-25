@@ -18,6 +18,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
         working-directory: backend
+      - run: npm run test:prepare
+        working-directory: backend
       - run: npm run check
         working-directory: backend
 
