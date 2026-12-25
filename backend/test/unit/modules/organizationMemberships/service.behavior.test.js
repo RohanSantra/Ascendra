@@ -8,11 +8,10 @@ import TrainerProfile from "../../../../src/modules/trainerProfiles/trainerProfi
 import User from "../../../../src/modules/auth/user.model.js";
 import ProfessionalDocument from "../../../../src/modules/users/professionalDocuments/professionalDocument.model.js";
 import {
-    createMembershipRequest
-} from "../../../../src/modules/organizationMemberships/organizationMembership.service.js";
-import {
+    createMembershipRequest,
     listMyMemberships,
-    listPendingMemberships
+    listPendingMemberships,
+    suspendMembership
 } from "../../../../src/modules/organizationMemberships/organizationMembership.service.js";
 
 const id = () => new mongoose.Types.ObjectId();
@@ -259,4 +258,48 @@ test("membership service lists pending requests with public user details and pag
         total: 4,
         totalPages: 4
     });
+});
+
+test("suspending a member serializes against tenant authorization changes", async (t) => {
+    const orgId = id();
+    const adminId = id();
+    const traineeId = id();
+    const targetMembership = {
+        _id: id(),
+        org: orgId,
+        user: traineeId,
+        role: "trainee",
+        status: "approved",
+        save: async () => {}
+    };
+    const identityLocks = [];
+
+    t.mock.method(mongoose, "startSession", async () => createSession());
+    t.mock.method(Organization, "findOneAndUpdate", () =>
+        createQuery({ _id: orgId })
+    );
+    t.mock.method(User, "findOneAndUpdate", (filter) => {
+        identityLocks.push(String(filter._id));
+        return createQuery({
+            _id: filter._id,
+            status: "active",
+            platformRole: "user"
+        });
+    });
+    t.mock.method(OrganizationMembership, "findOne", (filter) =>
+        createQuery(
+            filter.role === "admin"
+                ? { _id: id() }
+                : targetMembership
+        )
+    );
+
+    const result = await suspendMembership({
+        membershipId: targetMembership._id,
+        orgId,
+        adminId
+    });
+
+    assert.equal(result.status, "suspended");
+    assert.deepEqual(identityLocks, [String(adminId), String(traineeId)]);
 });

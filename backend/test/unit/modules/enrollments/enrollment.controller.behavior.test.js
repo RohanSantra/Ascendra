@@ -67,6 +67,7 @@ const enrollmentRecord = (overrides = {}) => ({
 test("creates a trainee's self-enrollment and returns HTTP 201", async (t) => {
     mockEnrollmentTransaction(t, { _id: courseId, status: "published" });
     t.mock.method(OrganizationMembership, "findOne", () => ({
+        session() { return this; },
         lean: async () => ({ status: "approved" })
     }));
     t.mock.method(Course, "findOne", () => query({

@@ -82,13 +82,24 @@ const getReferenceId = (value) => {
  * @returns {Promise<Object>} Approved organisation membership.
  * @throws {AppError} When the membership is not approved.
  */
-const ensureApprovedMembership = async ({ orgId, userId, role }) => {
-    const membership = await OrganizationMembership.findOne({
+const ensureApprovedMembership = async ({
+    orgId,
+    userId,
+    role,
+    session = null
+}) => {
+    let query = OrganizationMembership.findOne({
         org: orgId,
         user: userId,
         role,
         status: "approved"
-    }).lean();
+    });
+
+    if (session) {
+        query = query.session(session);
+    }
+
+    const membership = await query.lean();
 
     if (!membership) {
         throw createEnrollmentError(
@@ -111,11 +122,16 @@ const ensureApprovedMembership = async ({ orgId, userId, role }) => {
  * @returns {Promise<Object>} Approved trainee membership.
  * @throws {AppError} When the user is not an eligible trainee.
  */
-const getApprovedTraineeMembership = async ({ orgId, traineeId }) => {
+const getApprovedTraineeMembership = async ({
+    orgId,
+    traineeId,
+    session = null
+}) => {
     return ensureApprovedMembership({
         orgId,
         userId: traineeId,
-        role: "trainee"
+        role: "trainee",
+        session
     });
 };
 
@@ -291,7 +307,23 @@ export const createCourseEnrollment = async ({
     const session = await mongoose.startSession();
     try {
         return await session.withTransaction(async () => {
+            if (isAdminEnrollment) {
+                await requireTenantIdentityForWrite(requestedBy, session);
+                await ensureApprovedMembership({
+                    orgId,
+                    userId: requestedBy,
+                    role: "admin",
+                    session
+                });
+            }
+
             await requireTenantIdentityForWrite(traineeId, session);
+            await getApprovedTraineeMembership({
+                orgId,
+                traineeId,
+                session
+            });
+
             const current = await Course.findOneAndUpdate(
                 { _id: course._id, org: orgId },
                 { $inc: { enrollmentRevision: 1 } },

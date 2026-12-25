@@ -36,8 +36,9 @@ const query = (result) => ({
     lean() { return Promise.resolve(result); }
 });
 
-const approvedMembership = () => ({
-    lean: async () => ({ status: "approved" })
+const approvedMembership = (result = { status: "approved" }) => ({
+    session() { return this; },
+    lean: async () => result
 });
 
 const enrollment = (overrides = {}) => ({
@@ -115,7 +116,94 @@ test("allows admins to enroll an approved trainee and translates duplicate-key r
         }),
         (error) => error.statusCode === 409
     );
-    assert.equal(membership.mock.calls.length, 2);
+    assert.equal(membership.mock.calls.length, 4);
+});
+
+test("rejects self-enrollment when approved membership is revoked before commit", async (t) => {
+    const { courseWrite } = mockEnrollmentTransaction(t, publishedCourse());
+    let membershipReads = 0;
+    t.mock.method(OrganizationMembership, "findOne", () => {
+        membershipReads += 1;
+        return approvedMembership(
+            membershipReads === 1 ? { status: "approved" } : null
+        );
+    });
+    t.mock.method(Course, "findOne", () => query(publishedCourse()));
+    t.mock.method(Enrollment, "findOne", () => query(null));
+
+    await assert.rejects(
+        () => createCourseEnrollment({
+            orgId,
+            courseId,
+            traineeId,
+            requestedBy: traineeId,
+            role: "trainee"
+        }),
+        (error) => error.statusCode === 403
+    );
+
+    assert.equal(membershipReads, 2);
+    assert.equal(courseWrite.mock.calls.length, 0);
+});
+
+test("rejects admin enrollment when the trainee membership is revoked before commit", async (t) => {
+    const { courseWrite } = mockEnrollmentTransaction(t, publishedCourse());
+    const membershipReads = new Map();
+    t.mock.method(OrganizationMembership, "findOne", (filter) => {
+        const count = (membershipReads.get(filter.role) ?? 0) + 1;
+        membershipReads.set(filter.role, count);
+        return approvedMembership(
+            filter.role === "trainee" && count === 2 ? null : { status: "approved" }
+        );
+    });
+    t.mock.method(Course, "findOne", () => query(publishedCourse()));
+    t.mock.method(Enrollment, "findOne", () => query(null));
+
+    await assert.rejects(
+        () => createCourseEnrollment({
+            orgId,
+            courseId,
+            traineeId,
+            requestedBy: adminId,
+            role: "admin"
+        }),
+        (error) => error.statusCode === 403
+    );
+
+    assert.deepEqual(Object.fromEntries(membershipReads), {
+        admin: 2,
+        trainee: 2
+    });
+    assert.equal(courseWrite.mock.calls.length, 0);
+});
+
+test("rejects admin enrollment when the administrator membership is revoked before commit", async (t) => {
+    const { courseWrite } = mockEnrollmentTransaction(t, publishedCourse());
+    const membershipReads = new Map();
+    t.mock.method(OrganizationMembership, "findOne", (filter) => {
+        const count = (membershipReads.get(filter.role) ?? 0) + 1;
+        membershipReads.set(filter.role, count);
+        return approvedMembership(
+            filter.role === "admin" && count === 2 ? null : { status: "approved" }
+        );
+    });
+    t.mock.method(Course, "findOne", () => query(publishedCourse()));
+    t.mock.method(Enrollment, "findOne", () => query(null));
+
+    await assert.rejects(
+        () => createCourseEnrollment({
+            orgId,
+            courseId,
+            traineeId,
+            requestedBy: adminId,
+            role: "admin"
+        }),
+        (error) => error.statusCode === 403
+    );
+
+    assert.equal(membershipReads.get("admin"), 2);
+    assert.equal(membershipReads.get("trainee"), 1);
+    assert.equal(courseWrite.mock.calls.length, 0);
 });
 
 

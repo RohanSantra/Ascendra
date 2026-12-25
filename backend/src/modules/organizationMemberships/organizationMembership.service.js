@@ -18,7 +18,10 @@ import { requireProfessionalDocuments } from "../users/professionalProfile/profe
 
 import { HTTP_STATUS } from "../../core/constants/index.js";
 import AppError from "../../core/errors/AppError.js";
-import { requireTenantIdentityForWrite } from "../auth/identityAuthorization.service.js";
+import {
+    lockIdentityAuthorization,
+    requireTenantIdentityForWrite
+} from "../auth/identityAuthorization.service.js";
 import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
 
 /**
@@ -666,6 +669,8 @@ export const suspendMembership = async ({ membershipId, orgId, adminId }) => {
                 );
             }
 
+            await lockIdentityAuthorization(membership.user, mongoSession);
+
             const now = new Date();
 
             if (membership.role === "trainer") {
@@ -768,6 +773,8 @@ export const endMembership = async ({
                     "MEMBERSHIP_INVALID_STATUS"
                 );
             }
+
+            await lockIdentityAuthorization(membership.user, mongoSession);
 
             const now = new Date();
 
