@@ -820,6 +820,9 @@ test(
     async () => {
         const first = await createTestSession(user._id);
         const second = await createTestSession(user._id);
+        await User.findByIdAndUpdate(user._id, {
+            passwordChangeAuthorizedUntil: new Date(Date.now() + 10 * 60_000)
+        });
 
         const result = await changePassword(
             user._id,
@@ -894,6 +897,9 @@ test(
     "rejects password change when the current password is incorrect",
     async () => {
         const { session } = await createTestSession(user._id);
+        await User.findByIdAndUpdate(user._id, {
+            passwordChangeAuthorizedUntil: new Date(Date.now() + 10 * 60_000)
+        });
 
         await assertAuthError(
             changePassword(

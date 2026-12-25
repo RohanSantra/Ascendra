@@ -308,23 +308,11 @@ test("Google sign-in verifies claims, uses the stable subject, and refuses silen
         return exchange({ Cookie: cookie });
     };
     const first = await signIn();
-    assert.equal(first.status, 202);
-    assert.equal(first.headers.has("set-cookie"), false);
-    const verification = (await first.json()).data.verification;
-    assert.equal(await User.countDocuments(), 0);
-    assert.equal(await Session.countDocuments(), 0);
-    assert.equal((await exchange({ Cookie: cookie })).status, 401);
-    const code = messages[0].text.match(/\b(\d{6})\b/)[1];
-    const payload = { challengeId: verification.challengeId, email: verification.email, code };
-    assert.equal((await post("register/verify", payload)).status, 400);
-    assert.equal((await post("register/verify", {
-        ...payload,
-        password: "UnrelatedPassphrase12345"
-    }, { Cookie: cookie })).status, 400);
-    const completed = await post("register/verify", payload, { Cookie: cookie });
-    assert.equal(completed.status, 201);
-    const firstBody = await completed.json();
-    assert.equal((await post("register/verify", payload, { Cookie: cookie })).status, 400);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.has("set-cookie"), true);
+    const firstBody = await first.json();
+    assert.equal(await User.countDocuments(), 1);
+    assert.equal(await Session.countDocuments(), 1);
     const second = await signIn();
     const secondBody = await second.json();
 
@@ -335,14 +323,14 @@ test("Google sign-in verifies claims, uses the stable subject, and refuses silen
     assert.equal(await User.countDocuments({ email: googleClaims.email }), 1);
 
     assert.equal((await post("forgot-password", { email: googleClaims.email })).status, 200);
-    assert.equal(messages.length, 1);
+    assert.equal(messages.length, 0);
     assert.equal((await post("password/setup", {})).status, 401);
     const setup = await post("password/setup", {}, {
         Authorization: `Bearer ${secondBody.data.accessToken}`
     });
     assert.equal(setup.status, 200);
-    assert.match(messages[1].subject, /Set your Ascendra password/);
-    const token = messages[1].text.match(/token=([a-f0-9]{64})/)[1];
+    assert.match(messages[0].subject, /Set your Ascendra password/);
+    const token = messages[0].text.match(/token=([a-f0-9]{64})/)[1];
     const newPassword = "A-New-Ascendra-Passphrase";
     assert.equal((await post("reset-password", { token, newPassword })).status, 200);
     assert.equal(await Session.countDocuments({ isActive: true }), 0);
@@ -540,6 +528,36 @@ test("revokes all sessions and changes the password through protected routes", a
     assert.equal(await Session.countDocuments({ isActive: true }), 0);
 
     const currentSession = await login();
+    const codeRequestResponse = await fetch(
+        `${baseUrl}/api/v1/auth/change-password/code`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${currentSession.body.data.accessToken}`
+            },
+            body: "{}"
+        }
+    );
+    assert.equal(codeRequestResponse.status, 200);
+
+    const passwordChangeCode = registration.messages.at(-1)?.text
+        .match(/\b(\d{6})\b/)?.[1];
+    assert.ok(passwordChangeCode);
+
+    const codeVerificationResponse = await fetch(
+        `${baseUrl}/api/v1/auth/change-password/verify`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${currentSession.body.data.accessToken}`
+            },
+            body: JSON.stringify({ code: passwordChangeCode })
+        }
+    );
+    assert.equal(codeVerificationResponse.status, 200);
+
     const changePasswordResponse = await fetch(
         `${baseUrl}/api/v1/auth/change-password`,
         {

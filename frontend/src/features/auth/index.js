@@ -13,6 +13,8 @@ export {
   logoutAll,
   getCurrentUser,
   changePassword,
+  requestPasswordChangeCode,
+  verifyPasswordChangeCode,
   forgotPassword,
   resetPassword
 } from "./api/auth.api.js";

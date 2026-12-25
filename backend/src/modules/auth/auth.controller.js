@@ -17,6 +17,8 @@ import {
     listActiveSessions,
     revokeSession,
     changePassword,
+    requestPasswordChangeCode,
+    confirmPasswordChangeCode,
     getCurrentUser,
     requestPasswordReset,
     requestPasswordSetup,
@@ -254,6 +256,23 @@ export const getAuthenticatedUser = asyncHandler(async (req, res) => {
  * @name updateUserPassword
  * @description Changes the current user's password.
  */
+export const sendPasswordChangeCode = asyncHandler(async (req, res) => {
+    const result = await requestPasswordChangeCode(req.user.userId);
+    return ApiResponse.ok(
+        res,
+        "A verification code has been sent to your email.",
+        { expiresAt: result.expiresAt }
+    );
+});
+
+export const verifyPasswordChangeCode = asyncHandler(async (req, res) => {
+    await confirmPasswordChangeCode(req.user.userId, req.validated.body.code);
+    return ApiResponse.ok(
+        res,
+        "Email verified. You can now change your password."
+    );
+});
+
 export const updateUserPassword = asyncHandler(async (req, res) => {
     await changePassword(req.user.userId, req.validated.body);
 

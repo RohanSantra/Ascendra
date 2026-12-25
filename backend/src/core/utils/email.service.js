@@ -719,7 +719,12 @@ export const sendPasswordResetEmail = async ({
 };
 
 /** Sends a short-lived, single-use email ownership code for new registrations. */
-export const sendRegistrationCodeEmail = async ({ to, code, expiresAt }) => {
+export const sendRegistrationCodeEmail = async ({
+    to,
+    code,
+    expiresAt,
+    purpose = "registration"
+}) => {
     if (!to || !/^\d{6}$/.test(String(code)) || !expiresAt) {
         throw new Error(
             "Required registration verification information is missing."
@@ -732,15 +737,21 @@ export const sendRegistrationCodeEmail = async ({ to, code, expiresAt }) => {
         { label: "Valid Until", value: formattedExpiry },
         { label: "Usage", value: "Single-use verification code" }
     ];
-    const note =
-        "Never share this code with anyone. If you did not start registering on Ascendra, you can safely ignore this email.";
+    const changingPassword = purpose === "password-change";
+    const note = changingPassword
+        ? "Never share this code with anyone. If you did not try to change your Ascendra password, you can safely ignore this email."
+        : "Never share this code with anyone. If you did not start registering on Ascendra, you can safely ignore this email.";
 
     const transport = createEmailTransport({ bounded: true });
 
     const text = renderPlainTextEmail({
-        title: "Verify your email for Ascendra",
+        title: changingPassword
+            ? "Verify your email to change your Ascendra password"
+            : "Verify your email for Ascendra",
         paragraphs: [
-            "Enter the one-time 6-digit verification code below in Ascendra to finish creating your account:",
+            changingPassword
+                ? "Enter this one-time 6-digit code in Ascendra to confirm your email before choosing a new password:"
+                : "Enter the one-time 6-digit verification code below in Ascendra to finish creating your account:",
             String(code)
         ],
         details,
@@ -761,13 +772,19 @@ export const sendRegistrationCodeEmail = async ({ to, code, expiresAt }) => {
     const result = await transport.sendMail({
         from: env.email.from,
         to,
-        subject: "Verify your email for Ascendra",
+        subject: changingPassword
+            ? "Verify your email to change your Ascendra password"
+            : "Verify your email for Ascendra",
         text,
         html: renderAscendraEmail({
-            title: "Verify your email address",
+            title: changingPassword
+                ? "Confirm your password change"
+                : "Verify your email address",
             category: "verification",
             paragraphs: [
-                "Welcome to Ascendra. Enter the one-time 6-digit verification code below to confirm your email address and finish creating your account."
+                changingPassword
+                    ? "Enter the one-time 6-digit code below to confirm this email address before you choose a new password."
+                    : "Welcome to Ascendra. Enter the one-time 6-digit verification code below to confirm your email address and finish creating your account."
             ],
             highlightHtml,
             details,

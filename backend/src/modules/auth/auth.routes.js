@@ -18,6 +18,8 @@ import {
     googleLoginSchema,
     loginSchema,
     changePasswordSchema,
+    passwordChangeCodeRequestSchema,
+    passwordChangeCodeSchema,
     forgotPasswordSchema,
     resetPasswordSchema
 } from "./auth.validation.js";
@@ -36,6 +38,8 @@ import {
     revokeUserSession,
     getAuthenticatedUser,
     updateUserPassword,
+    sendPasswordChangeCode,
+    verifyPasswordChangeCode,
     requestUserPasswordReset,
     requestUserPasswordSetup,
     resetUserPassword
@@ -227,6 +231,22 @@ router.get("/me", authenticate, getAuthenticatedUser);
  * @description Changes the authenticated user's password.
  * @access Private
  */
+router.post(
+    "/change-password/code",
+    authenticate,
+    passwordChangeRateLimit,
+    validateRequest(passwordChangeCodeRequestSchema, { body: true }),
+    sendPasswordChangeCode
+);
+
+router.post(
+    "/change-password/verify",
+    authenticate,
+    passwordChangeRateLimit,
+    validateRequest(passwordChangeCodeSchema, { body: true }),
+    verifyPasswordChangeCode
+);
+
 router.patch(
     "/change-password",
     authenticate,

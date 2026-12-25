@@ -728,27 +728,39 @@ export const loginWithGoogle = async (
         "+passwordHash +googleSubject"
     );
     if (!user) {
+        const existingEmail = await User.findOne({ email }).select(
+            "+passwordHash +googleSubject"
+        );
+
+        if (existingEmail) {
+            throw createAuthError(
+                "This email is already registered. Sign in with your existing account or use a supported secure account-linking flow.",
+                HTTP_STATUS.CONFLICT,
+                ERROR_CODES.USER_EMAIL_ALREADY_EXISTS
+            );
+        }
+
         const fullName = String(claims.name ?? "")
             .trim()
             .split(/\s+/);
-        const firstName = String(claims.given_name ?? fullName[0] ?? "").trim();
-        const lastName =
-            String(claims.family_name ?? fullName.slice(1).join(" ")).trim() ||
-            "User";
-        return {
-            verification: await beginRegistration(
-                { email },
-                {
-                    subject: claims.sub,
-                    proofHash: googleProofHash(browserProof),
-                    firstName:
-                        firstName.length >= 2
-                            ? firstName.slice(0, 60)
-                            : "Google",
-                    lastName: lastName.slice(0, 60)
-                }
-            )
-        };
+        const givenName = String(
+            claims.given_name ?? fullName[0] ?? ""
+        ).trim();
+        const familyName =
+            String(
+                claims.family_name ?? fullName.slice(1).join(" ")
+            ).trim() || "User";
+        const created = await User.create({
+            firstName:
+                givenName.length >= 2 ? givenName.slice(0, 60) : "Google",
+            lastName: familyName.slice(0, 60),
+            email,
+            googleSubject: claims.sub,
+            emailVerifiedAt: new Date()
+        });
+        user = await User.findById(created._id).select(
+            "+passwordHash +googleSubject"
+        );
     }
 
     assertActiveUser(user);
@@ -1075,6 +1087,84 @@ export const revokeSession = async (userId, sessionId, currentSessionId) => {
  * @param {string} passwords.newPassword - New password.
  * @returns {Promise<void>}
  */
+const passwordChangeCodeHash = (userId, code) =>
+    createHmac("sha256", env.auth.otpSecret)
+        .update(`password-change:${userId}:${code}`)
+        .digest("hex");
+
+/** Emails a one-time code before an authenticated password change. */
+export const requestPasswordChangeCode = async (userId) => {
+    const user = await User.findById(userId).select(
+        "+passwordHash +passwordChangeCodeHash"
+    );
+    assertActiveUser(user);
+
+    if (!user.passwordHash) {
+        throw createAuthError(
+            "Password authentication is not configured for this account.",
+            HTTP_STATUS.BAD_REQUEST,
+            ERROR_CODES.INVALID_REQUEST
+        );
+    }
+
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const expiresAt = new Date(Date.now() + 10 * 60_000);
+    user.passwordChangeCodeHash = passwordChangeCodeHash(userId, code);
+    user.passwordChangeCodeExpiresAt = expiresAt;
+    user.passwordChangeAuthorizedUntil = null;
+    await user.save();
+
+    try {
+        await sendRegistrationCodeEmail({
+            to: user.email,
+            code,
+            expiresAt,
+            purpose: "password-change"
+        });
+    } catch (error) {
+        user.passwordChangeCodeHash = undefined;
+        user.passwordChangeCodeExpiresAt = undefined;
+        await user.save();
+        logger.error("Password-change verification email delivery failed.", {
+            errorName: error.name
+        });
+        throw createAuthError(
+            "We could not send a verification code right now. Please try again later.",
+            HTTP_STATUS.SERVICE_UNAVAILABLE,
+            ERROR_CODES.SERVICE_UNAVAILABLE
+        );
+    }
+
+    return { expiresAt };
+};
+
+/** Accepts the password-change code and opens a short window to set a new password. */
+export const confirmPasswordChangeCode = async (userId, code) => {
+    const user = await User.findById(userId).select(
+        "+passwordChangeCodeHash +passwordChangeCodeExpiresAt"
+    );
+    assertActiveUser(user);
+
+    const storedHash = user.passwordChangeCodeHash;
+    const candidateHash = passwordChangeCodeHash(userId, code);
+    const valid =
+        user.passwordChangeCodeExpiresAt > new Date() &&
+        registrationCodeMatches(storedHash, candidateHash);
+
+    if (!valid) {
+        throw createAuthError(
+            "This verification code is invalid or expired. Request a new code and try again.",
+            HTTP_STATUS.BAD_REQUEST,
+            ERROR_CODES.INVALID_REGISTRATION_CODE
+        );
+    }
+
+    user.passwordChangeCodeHash = undefined;
+    user.passwordChangeCodeExpiresAt = undefined;
+    user.passwordChangeAuthorizedUntil = new Date(Date.now() + 10 * 60_000);
+    await user.save();
+};
+
 export const changePassword = async (userId, passwords) => {
     if (passwords.currentPassword === passwords.newPassword) {
         throw createAuthError(
@@ -1089,7 +1179,7 @@ export const changePassword = async (userId, passwords) => {
     try {
         await mongoSession.withTransaction(async () => {
             const user = await User.findById(userId)
-                .select("+passwordHash")
+                .select("+passwordHash +passwordChangeAuthorizedUntil")
                 .session(mongoSession);
 
             if (!user) {
@@ -1110,6 +1200,17 @@ export const changePassword = async (userId, passwords) => {
                 );
             }
 
+            if (
+                !user.passwordChangeAuthorizedUntil ||
+                user.passwordChangeAuthorizedUntil <= new Date()
+            ) {
+                throw createAuthError(
+                    "Verify the code sent to your email before changing your password.",
+                    HTTP_STATUS.FORBIDDEN,
+                    ERROR_CODES.INVALID_REQUEST
+                );
+            }
+
             const passwordMatches = await comparePassword(
                 passwords.currentPassword,
                 user.passwordHash
@@ -1126,6 +1227,7 @@ export const changePassword = async (userId, passwords) => {
             user.passwordHash = await hashPassword(passwords.newPassword);
 
             user.passwordChangedAt = new Date();
+            user.passwordChangeAuthorizedUntil = null;
 
             await user.save({ session: mongoSession });
 

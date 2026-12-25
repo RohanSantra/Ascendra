@@ -20,7 +20,11 @@ import { AuthField } from "@/features/auth/components/AuthField.jsx";
 import { changePasswordSchema } from "@/features/auth/schemas/auth.schema.js";
 import { useAuthActions } from "@/features/auth/hooks/useAuthActions.js";
 import { useAuthStore } from "@/stores/auth.store.js";
-import { requestPasswordSetup } from "../api/auth.api.js";
+import {
+  requestPasswordChangeCode,
+  requestPasswordSetup,
+  verifyPasswordChangeCode
+} from "../api/auth.api.js";
 import { Card } from "@/components/ui/Card.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
@@ -86,6 +90,8 @@ export function ChangePasswordPage() {
 
   const [submissionError, setSubmissionError] = useState("");
   const [setupStatus, setSetupStatus] = useState("idle");
+  const [verificationStatus, setVerificationStatus] = useState("idle");
+  const [verificationCode, setVerificationCode] = useState("");
   const passwordless = currentUser?.hasPassword === false;
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -129,6 +135,33 @@ export function ChangePasswordPage() {
     } catch (error) {
       setSetupStatus("idle");
       setSubmissionError(error.message || "Unable to send a setup link.");
+    }
+  }
+
+  async function sendChangeCode() {
+    setSubmissionError("");
+    setVerificationStatus("sending");
+    try {
+      await requestPasswordChangeCode();
+      setVerificationStatus("sent");
+    } catch (error) {
+      setVerificationStatus("idle");
+      setSubmissionError(error.message || "Unable to send a verification code.");
+    }
+  }
+
+  async function verifyChangeCode(event) {
+    event.preventDefault();
+    setSubmissionError("");
+    setVerificationStatus("verifying");
+    try {
+      await verifyPasswordChangeCode(verificationCode);
+      setVerificationStatus("verified");
+    } catch (error) {
+      setVerificationStatus("sent");
+      setSubmissionError(
+        error.message || "Unable to verify the password-change code."
+      );
     }
   }
 
@@ -232,11 +265,67 @@ export function ChangePasswordPage() {
               ) : null}
             </div>
           ) : (
-            <form
-              className="space-y-6 p-5 sm:p-7"
-              onSubmit={handleSubmit(onSubmit)}
-              noValidate
-            >
+            <>
+              {verificationStatus !== "verified" ? (
+                <div className="border-b p-5 sm:p-7">
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="text-foreground text-sm font-semibold">
+                        Verify this password change
+                      </h3>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        A 6-digit code will be sent to your account email.
+                      </p>
+                    </div>
+                    {verificationStatus === "sent" ||
+                    verificationStatus === "verifying" ? (
+                      <form
+                        className="flex flex-col gap-3 sm:flex-row"
+                        onSubmit={verifyChangeCode}
+                      >
+                        <input
+                          value={verificationCode}
+                          onChange={(event) =>
+                            setVerificationCode(
+                              event.target.value.replace(/\D/g, "").slice(0, 6)
+                            )
+                          }
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          aria-label="Password change verification code"
+                          maxLength={6}
+                          placeholder="6-digit code"
+                          className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring min-h-12 rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
+                        />
+                        <Button
+                          type="submit"
+                          loading={verificationStatus === "verifying"}
+                          disabled={verificationCode.length !== 6}
+                        >
+                          Verify code
+                        </Button>
+                      </form>
+                    ) : (
+                      <Button
+                        onClick={sendChangeCode}
+                        loading={verificationStatus === "sending"}
+                      >
+                        Send verification code
+                        <ArrowRight aria-hidden="true" className="size-4" />
+                      </Button>
+                    )}
+                    {submissionError ? (
+                      <ErrorNotice variant="inline" message={submissionError} />
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              <form
+                className="space-y-6 p-5 sm:p-7"
+                onSubmit={handleSubmit(onSubmit)}
+                noValidate
+              >
               <AuthField
                 id="currentPassword"
                 label="Current password"
@@ -310,7 +399,9 @@ export function ChangePasswordPage() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={
+                    isSubmitting || verificationStatus !== "verified"
+                  }
                   className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
                 >
                   <LockKeyhole aria-hidden="true" className="size-4" />
@@ -320,7 +411,8 @@ export function ChangePasswordPage() {
                   )}
                 </button>
               </div>
-            </form>
+              </form>
+            </>
           )}
         </Card>
 

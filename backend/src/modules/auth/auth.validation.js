@@ -126,6 +126,18 @@ export const refreshTokenSchema = z.object({
  *
  * @name changePasswordSchema
  */
+export const passwordChangeCodeRequestSchema = z.object({
+    body: z.object({}).strict()
+});
+
+export const passwordChangeCodeSchema = z.object({
+    body: z
+        .object({
+            code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.")
+        })
+        .strict()
+});
+
 export const changePasswordSchema = z.object({
     body: z
         .object({

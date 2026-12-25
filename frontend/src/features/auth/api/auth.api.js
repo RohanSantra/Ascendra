@@ -229,6 +229,20 @@ export async function changePassword(payload) {
   return getResponseData(response);
 }
 
+/** Sends a short-lived email code before an authenticated password change. */
+export async function requestPasswordChangeCode() {
+  const response = await apiClient.post("/auth/change-password/code", {});
+  return getResponseData(response);
+}
+
+/** Opens the backend password-change reauthentication window. */
+export async function verifyPasswordChangeCode(code) {
+  const response = await apiClient.post("/auth/change-password/verify", {
+    code
+  });
+  return getResponseData(response);
+}
+
 /** Sends the current Google-only account a link to set its first password. */
 export async function requestPasswordSetup() {
   await apiClient.post("/auth/password/setup");

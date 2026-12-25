@@ -176,6 +176,23 @@ const userSchema = new Schema(
         passwordChangedAt: {
             type: Date,
             default: null
+        },
+
+        /** Single-use code hash for confirming an authenticated password change. */
+        passwordChangeCodeHash: {
+            type: String,
+            select: false
+        },
+
+        passwordChangeCodeExpiresAt: {
+            type: Date,
+            select: false
+        },
+
+        /** Short window opened only after the password-change email code is accepted. */
+        passwordChangeAuthorizedUntil: {
+            type: Date,
+            select: false
         }
     },
     {
