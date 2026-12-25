@@ -555,6 +555,7 @@ const calculateWeightedScore = (weights, breakdown) => {
     }
 
     let totalWeight = 0;
+    let configuredWeight = 0;
     let weightedScore = 0;
     for (const factor of MATCH_FACTORS) {
         const score = breakdown[factor];
@@ -564,6 +565,10 @@ const calculateWeightedScore = (weights, breakdown) => {
             throw new TypeError(
                 `Matching weight '${factor}' must be a non-negative finite number.`
             );
+        }
+
+        if (weight > 0) {
+            configuredWeight += weight;
         }
 
         if (score === null || score === undefined) continue;
@@ -579,6 +584,8 @@ const calculateWeightedScore = (weights, breakdown) => {
         weightedScore += score * weight;
     }
     if (totalWeight <= 0) {
+        if (configuredWeight > 0) return 0;
+
         throw new Error(
             "No applicable matching factors have positive weights."
         );

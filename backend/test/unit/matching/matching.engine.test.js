@@ -487,6 +487,30 @@ test("throws when no applicable positive-weight factors exist", () => {
     );
 });
 
+test("scores zero when valid configuration weights have no applicable factors", () => {
+    assert.equal(
+        calculateWeightedScore(
+            {
+                competency: 1,
+                skills: 0,
+                qualification: 0,
+                experience: 0,
+                teaching: 0,
+                certification: 0
+            },
+            {
+                competency: null,
+                skills: null,
+                qualification: null,
+                experience: null,
+                teaching: null,
+                certification: null
+            }
+        ),
+        0
+    );
+});
+
 /* -------------------------------------------------------------------------- */
 /* Complete trainer evaluation                                                */
 /* -------------------------------------------------------------------------- */

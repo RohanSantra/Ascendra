@@ -73,7 +73,7 @@ export async function getAssessmentStatistics(scope, activityRange) {
                                     {
                                         $ifNull: [
                                             "$assessmentSnapshot.passingPercentage",
-                                            100
+                                            101
                                         ]
                                     }
                                 ]
