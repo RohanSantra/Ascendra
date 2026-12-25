@@ -250,7 +250,7 @@ function ApplyExperience({ initialMemberships }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/workspace"
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors focus-visible:outline-none"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <ArrowLeft size={16} />
           My dashboard
@@ -258,7 +258,7 @@ function ApplyExperience({ initialMemberships }) {
 
         <Link
           to="/workspace/journey"
-          className="text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors focus-visible:outline-none"
+          className="text-primary hover:text-primary/80 focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           My journey
           <ArrowRight size={15} />
@@ -520,7 +520,7 @@ function IndividualApplicationExperience({
                   hash: ""
                 }
               }}
-              className="text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 mt-3 inline-flex min-h-9 items-center justify-center gap-2 rounded-sm text-xs font-semibold transition-colors focus-visible:outline-none"
+              className="text-primary hover:text-primary/80 focus-visible:ring-ring mt-3 inline-flex min-h-9 items-center justify-center gap-2 rounded-sm text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               Prepare professional profile
               <ArrowRight size={14} />

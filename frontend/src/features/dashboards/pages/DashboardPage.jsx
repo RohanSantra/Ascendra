@@ -1998,10 +1998,7 @@ export function DashboardPage() {
               />
 
               {reports.evidence?.isError ? (
-                <ReportError
-                  title="Evidence report"
-                  query={reports.evidence}
-                />
+                <ReportError title="Evidence report" query={reports.evidence} />
               ) : reports.evidence?.isPending ? (
                 <Card>
                   <LoadingState
@@ -2127,10 +2124,7 @@ export function DashboardPage() {
             </div>
 
             {reports.matching?.isError ? (
-              <ReportError
-                title="Matching report"
-                query={reports.matching}
-              />
+              <ReportError title="Matching report" query={reports.matching} />
             ) : reports.matching?.isPending ? (
               <Card>
                 <LoadingState
@@ -2699,10 +2693,7 @@ export function DashboardPage() {
               )}
 
               {reports.feedback?.isError ? (
-                <ReportError
-                  title="Feedback report"
-                  query={reports.feedback}
-                />
+                <ReportError title="Feedback report" query={reports.feedback} />
               ) : reports.feedback?.isPending ? (
                 <Card>
                   <LoadingState
@@ -2775,10 +2766,7 @@ export function DashboardPage() {
             />
 
             {reports.activity?.isError ? (
-              <ReportError
-                title="Activity report"
-                query={reports.activity}
-              />
+              <ReportError title="Activity report" query={reports.activity} />
             ) : reports.activity?.isPending ? (
               <Card>
                 <LoadingState

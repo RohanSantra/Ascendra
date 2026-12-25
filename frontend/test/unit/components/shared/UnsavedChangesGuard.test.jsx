@@ -37,7 +37,9 @@ describe("UnsavedChangesGuard", () => {
     fireEvent.click(screen.getByText("Other page"));
     await screen.findByRole("alertdialog");
     expect(router.state.location.pathname).toBe("/edit");
-    fireEvent.click(screen.getByRole("button", { name: "Stay here", exact: true }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Stay here", exact: true })
+    );
     expect(screen.getByLabelText("Draft title")).toHaveValue("Retained edits");
     fireEvent.click(screen.getByText("Other page"));
     fireEvent.click(

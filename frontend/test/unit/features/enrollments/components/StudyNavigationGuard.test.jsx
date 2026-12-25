@@ -54,9 +54,7 @@ it("retains the page on save failure and can retry the checkpoint", async () => 
   fireEvent.click(screen.getByText("Next destination"));
   await screen.findByRole("alertdialog");
   expect(screen.queryByText("Navigation completed")).not.toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Retry and leave" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Retry and leave" }));
   await screen.findByText("Navigation completed");
   expect(save).toHaveBeenCalledTimes(2);
 });
@@ -64,8 +62,6 @@ it("leaves after an explicit choice to use the previous saved checkpoint", async
   setup(vi.fn().mockRejectedValue(new Error("Offline")));
   fireEvent.click(screen.getByText("Next destination"));
   await screen.findByRole("alertdialog");
-  fireEvent.click(
-    screen.getByRole("button", { name: "Leave without saving" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
   await screen.findByText("Navigation completed");
 });

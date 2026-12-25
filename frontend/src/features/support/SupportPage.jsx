@@ -206,16 +206,23 @@ export function SupportPage() {
     );
   }
 
-  if (!isPlatformAdmin && !organizationId && params.get("scope") === "organization") {
+  if (
+    !isPlatformAdmin &&
+    !organizationId &&
+    params.get("scope") === "organization"
+  ) {
     return (
       <ErrorNotice
         title="Organisation support is unavailable"
         message="Open an organisation workspace to see its cases, or switch to platform support."
-        actions={(
-          <Button variant="outline" onClick={() => setParams({ scope: "platform" })}>
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => setParams({ scope: "platform" })}
+          >
             Open platform support
           </Button>
-        )}
+        }
       />
     );
   }

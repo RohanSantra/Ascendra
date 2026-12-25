@@ -24,9 +24,14 @@ async function register(page) {
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page
-    .getByRole("button", { name: "Verify email and create account", exact: true })
+    .getByRole("button", {
+      name: "Verify email and create account",
+      exact: true
+    })
     .click();
-  await page.getByLabel("Email verification code", { exact: true }).fill("123456");
+  await page
+    .getByLabel("Email verification code", { exact: true })
+    .fill("123456");
   await page
     .getByRole("button", { name: "Verify and create account", exact: true })
     .click();
@@ -333,9 +338,14 @@ test("temporary verification failure keeps the signup challenge recoverable", as
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page
-    .getByRole("button", { name: "Verify email and create account", exact: true })
+    .getByRole("button", {
+      name: "Verify email and create account",
+      exact: true
+    })
     .click();
-  await page.getByLabel("Email verification code", { exact: true }).fill("123456");
+  await page
+    .getByLabel("Email verification code", { exact: true })
+    .fill("123456");
   await page
     .getByRole("button", { name: "Verify and create account", exact: true })
     .click();

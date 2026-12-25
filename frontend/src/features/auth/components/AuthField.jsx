@@ -32,7 +32,10 @@ export function AuthField({ id, label, error, children, hint }) {
         : children}
 
       {hint && (
-        <p id={hintId} className="auth-field-hint text-muted-foreground text-xs">
+        <p
+          id={hintId}
+          className="auth-field-hint text-muted-foreground text-xs"
+        >
           {hint}
         </p>
       )}

@@ -74,7 +74,10 @@ test("real trainer authors and publishes; learner saves/resumes a quiz and submi
   });
   await assessmentActions.click();
   await page.getByRole("menuitem", { name: "Publish assessment" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Publish assessment", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Publish assessment", exact: true })
+    .click();
   await expect(
     page.getByRole("button", {
       name: "Actions for Live assessment quiz",
@@ -169,7 +172,10 @@ test("real trainer authors and publishes; learner saves/resumes a quiz and submi
     await learner
       .getByRole("button", { name: "Submit assessment", exact: true })
       .click();
-    await learner.getByRole("alertdialog").getByRole("button", { name: "Submit assessment", exact: true }).click();
+    await learner
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Submit assessment", exact: true })
+      .click();
     await expect(
       learner.getByRole("heading", { name: "Assessment result", exact: true })
     ).toBeVisible();

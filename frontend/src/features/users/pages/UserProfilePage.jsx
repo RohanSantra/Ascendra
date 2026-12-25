@@ -166,7 +166,7 @@ export function UserProfilePage() {
                 </p>
                 <Link
                   to="/workspace/change-password"
-                  className="text-primary inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+                  className="text-primary focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 >
                   <LockKeyhole className="size-4" />
                   Update password
@@ -221,32 +221,33 @@ export function UserProfilePage() {
               </Card>
 
               {!isPlatformAdmin && (
-              <Card className="border-primary/20 bg-primary/[0.03] relative overflow-hidden">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-xl">
-                      <BriefcaseBusiness className="size-5" />
+                <Card className="border-primary/20 bg-primary/[0.03] relative overflow-hidden">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-xl">
+                        <BriefcaseBusiness className="size-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-foreground font-semibold">
+                          Professional profile
+                        </h2>
+                        <p className="text-muted-foreground mt-1 max-w-lg text-sm leading-relaxed">
+                          Showcase your qualifications, work experience, and
+                          skills to build your professional identity on
+                          Ascendra.
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h2 className="text-foreground font-semibold">
-                        Professional profile
-                      </h2>
-                      <p className="text-muted-foreground mt-1 max-w-lg text-sm leading-relaxed">
-                        Showcase your qualifications, work experience, and
-                        skills to build your professional identity on Ascendra.
-                      </p>
-                    </div>
-                  </div>
 
-                  <Link
-                    to="/workspace/professional-profile"
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
-                  >
-                    Manage profile
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </div>
-              </Card>
+                    <Link
+                      to="/workspace/professional-profile"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
+                    >
+                      Manage profile
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </div>
+                </Card>
               )}
             </div>
 

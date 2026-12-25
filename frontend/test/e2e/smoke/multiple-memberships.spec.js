@@ -132,7 +132,9 @@ test("onboarding focuses on an explicit pending journey despite other approved m
   page
 }) => {
   await page.goto(`/workspace/journey?organizationId=${ids[1]}`);
-  await expect(page.getByRole("heading", { name: "My journey", exact: true, level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "My journey", exact: true, level: 1 })
+  ).toBeVisible();
   const membership = page.getByRole("region", {
     name: "Membership Pending",
     exact: true

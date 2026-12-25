@@ -264,7 +264,10 @@ test("trainee can start, answer and submit an assessment through the new route",
   await page
     .getByRole("button", { name: "Submit assessment", exact: true })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Submit assessment", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Submit assessment", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Assessment result" })
   ).toBeVisible();

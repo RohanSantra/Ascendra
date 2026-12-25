@@ -178,7 +178,9 @@ describe("ApplicantReviewPage", () => {
     renderPage();
 
     expect(
-      screen.getByText("Select an organization where you are an approved administrator to review applicants.")
+      screen.getByText(
+        "Select an organization where you are an approved administrator to review applicants."
+      )
     ).toBeInTheDocument();
     expect(usePendingMembershipReview).toHaveBeenCalledWith({
       organizationId: "cccccccccccccccccccccccc",
@@ -228,9 +230,7 @@ describe("ApplicantReviewPage", () => {
     });
 
     renderPage();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Approve membership" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Approve membership" }));
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({

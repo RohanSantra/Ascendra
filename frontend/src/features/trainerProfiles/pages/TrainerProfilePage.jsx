@@ -447,7 +447,11 @@ function EligibilitySection({ approval }) {
 /**
  * Allows trainers to edit and submit their professional details.
  */
-function ProfessionalInformationSection({ profile, organizationId, onDirtyChange }) {
+function ProfessionalInformationSection({
+  profile,
+  organizationId,
+  onDirtyChange
+}) {
   const updateProfessionalDetails = useUpdateMyProfessionalDetails();
 
   const [draft, setDraft] = useState(null);
@@ -1069,7 +1073,8 @@ export function TrainerProfilePage() {
 
 function TrainerProfileContent() {
   const { organizationId } = useCurrentOrganizationMembership();
-  const [professionalDetailsDirty, setProfessionalDetailsDirty] = useState(false);
+  const [professionalDetailsDirty, setProfessionalDetailsDirty] =
+    useState(false);
   const [availabilityDirty, setAvailabilityDirty] = useState(false);
 
   const {

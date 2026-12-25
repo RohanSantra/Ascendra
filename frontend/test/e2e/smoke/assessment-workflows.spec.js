@@ -209,7 +209,10 @@ test("quiz preview retains local edits; conflict reload uses the current draft r
     "My local draft title"
   );
   await dialog.getByRole("button", { name: "Reload assessment draft" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Reload draft", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Reload draft", exact: true })
+    .click();
   await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
     "Server changed draft"
   );
@@ -257,7 +260,10 @@ test("bank editing recovers a conflict and copies the saved question independent
     "Local bank wording"
   );
   await dialog.getByRole("button", { name: "Reload bank question" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Reload question", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Reload question", exact: true })
+    .click();
   await expect(dialog.getByLabel("Bank question text")).toHaveValue(
     "Choose the next action"
   );
@@ -400,7 +406,9 @@ test("answers autosave, flush before navigation, resume and submit from the orig
   await page.getByRole("button", { name: "Next question" }).click();
   await page.getByRole("radio", { name: "Verify first" }).check();
   await backToAssessments.click();
-  await leave.getByRole("button", { name: /^(Save and leave|Leave assessment)$/ }).click();
+  await leave
+    .getByRole("button", { name: /^(Save and leave|Leave assessment)$/ })
+    .click();
   await expect(page).toHaveURL(/workspace\/assessments$/);
   expect(state.attempt.answers.every((a) => a.selectedOptionId === "a")).toBe(
     true
@@ -438,7 +446,10 @@ test("a stored submission recovers after its response is lost", async ({
   await page
     .getByRole("button", { name: "Submit assessment", exact: true })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Submit assessment", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Submit assessment", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Assessment result", exact: true })
   ).toBeVisible({ timeout: 15_000 });
@@ -746,7 +757,10 @@ test("learner questionnaire draft survives reload, retains edits on failure and 
   await page
     .getByRole("button", { name: "Reload saved questionnaire response" })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Reload answers", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Reload answers", exact: true })
+    .click();
   await expect(page.getByRole("alert")).toContainText(
     "reload temporarily failed"
   );

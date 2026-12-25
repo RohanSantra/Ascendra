@@ -134,8 +134,12 @@ describe("RegisterPage account handoff", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Verify and create account" })
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent("Connection interrupted");
-    expect(screen.getByLabelText("Email verification code")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Connection interrupted"
+    );
+    expect(
+      screen.getByLabelText("Email verification code")
+    ).toBeInTheDocument();
     expect(registerAccount).toHaveBeenCalledTimes(1);
     expect(verifyRegistration).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().status).toBe("anonymous");
@@ -150,9 +154,7 @@ describe("RegisterPage account handoff", () => {
       "This email is already registered."
     );
     expect(verifyRegistration).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("link", { name: "Sign in", exact: true })
-    );
+    fireEvent.click(screen.getByRole("link", { name: "Sign in", exact: true }));
     expect(
       JSON.parse((await screen.findByTestId("destination")).textContent)
     ).toMatchObject({

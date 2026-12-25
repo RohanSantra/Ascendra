@@ -82,9 +82,7 @@ export function getRequestErrorMessage(error) {
   if (status === 401)
     return "Your session may have expired. Sign in again to continue.";
   if (status === 403) {
-    const message =
-      error?.response?.data?.message ??
-      error?.message;
+    const message = error?.response?.data?.message ?? error?.message;
     return typeof message === "string" &&
       message.trim() &&
       message.length <= 240

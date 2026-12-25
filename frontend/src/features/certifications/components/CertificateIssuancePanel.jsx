@@ -31,7 +31,10 @@ export function CertificateIssuancePanel({
   const hasLearner = Boolean(traineeId);
 
   return (
-    <section className="certificate-issuance-section" aria-labelledby="certificate-issuance-title">
+    <section
+      className="certificate-issuance-section"
+      aria-labelledby="certificate-issuance-title"
+    >
       <Card className="certificate-issuance-card overflow-hidden p-0">
         <header className="certificate-issuance-header">
           <div className="certificate-issuance-heading">
@@ -39,8 +42,12 @@ export function CertificateIssuancePanel({
               <Award size={21} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="certificate-issuance-eyebrow">Certificate issuance</p>
-              <h2 id="certificate-issuance-title">Issue a course certificate</h2>
+              <p className="certificate-issuance-eyebrow">
+                Certificate issuance
+              </p>
+              <h2 id="certificate-issuance-title">
+                Issue a course certificate
+              </h2>
               <p className="certificate-issuance-description">
                 Choose a course and learner. Ascendra checks completion and
                 assessment eligibility before issuing the credential.
@@ -62,7 +69,11 @@ export function CertificateIssuancePanel({
             >
               <div className="certificate-issuance-step-heading">
                 <span className="certificate-issuance-number">
-                  {hasCourse ? <CheckCircle2 size={17} aria-hidden="true" /> : "01"}
+                  {hasCourse ? (
+                    <CheckCircle2 size={17} aria-hidden="true" />
+                  ) : (
+                    "01"
+                  )}
                 </span>
                 <div className="min-w-0">
                   <p className="certificate-issuance-step-kicker">Step 1</p>
@@ -118,7 +129,11 @@ export function CertificateIssuancePanel({
             >
               <div className="certificate-issuance-step-heading">
                 <span className="certificate-issuance-number">
-                  {hasLearner ? <CheckCircle2 size={17} aria-hidden="true" /> : "02"}
+                  {hasLearner ? (
+                    <CheckCircle2 size={17} aria-hidden="true" />
+                  ) : (
+                    "02"
+                  )}
                 </span>
                 <div className="min-w-0">
                   <p className="certificate-issuance-step-kicker">Step 2</p>
@@ -130,7 +145,11 @@ export function CertificateIssuancePanel({
                   </label>
                 </div>
                 <span className="certificate-issuance-step-state">
-                  {hasLearner ? "Selected" : hasCourse ? "Next step" : "After course"}
+                  {hasLearner
+                    ? "Selected"
+                    : hasCourse
+                      ? "Next step"
+                      : "After course"}
                 </span>
               </div>
 
@@ -147,7 +166,9 @@ export function CertificateIssuancePanel({
                 disabled={!hasCourse}
               >
                 <option value="">
-                  {hasCourse ? "Choose an enrolled learner" : "Choose a course first"}
+                  {hasCourse
+                    ? "Choose an enrolled learner"
+                    : "Choose a course first"}
                 </option>
                 {learnerItems.map((enrollment) => (
                   <option key={id(enrollment)} value={id(enrollment.trainee)}>
@@ -180,7 +201,8 @@ export function CertificateIssuancePanel({
 
           {hasCourse && learners.isSuccess && learnerItems.length === 0 && (
             <p className="certificate-issuance-empty">
-              No enrolled learners on this page. Try another page or choose a different course.
+              No enrolled learners on this page. Try another page or choose a
+              different course.
             </p>
           )}
         </div>

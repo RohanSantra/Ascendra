@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { SignInPage } from "@/features/auth/pages/SignInPage.jsx";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage.jsx";
-import { loginWithGoogle, verifyRegistration } from "@/features/auth/api/auth.api.js";
+import {
+  loginWithGoogle,
+  verifyRegistration
+} from "@/features/auth/api/auth.api.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 
 vi.mock("@/features/auth/api/auth.api.js", () => ({
@@ -12,7 +15,10 @@ vi.mock("@/features/auth/api/auth.api.js", () => ({
 }));
 vi.mock("@/features/auth/components/GoogleSignInButton.jsx", () => ({
   GoogleSignInButton: ({ onCredential, disabled }) => (
-    <button disabled={disabled} onClick={() => onCredential("test-google-credential")}>
+    <button
+      disabled={disabled}
+      onClick={() => onCredential("test-google-credential")}
+    >
       Continue with Google
     </button>
   )
@@ -60,16 +66,26 @@ describe("First-time Google sign-in", () => {
         </Routes>
       </MemoryRouter>
     );
-    const googleButton = screen.getByRole("button", { name: "Continue with Google" });
+    const googleButton = screen.getByRole("button", {
+      name: "Continue with Google"
+    });
     expect(googleButton).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Complete verification" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Complete verification" })
+    );
     fireEvent.click(googleButton);
     const code = await screen.findByLabelText("Email verification code");
     expect(useAuthStore.getState().accessToken).toBeNull();
-    expect(screen.queryByLabelText("Confirm your password")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Confirm your password")
+    ).not.toBeInTheDocument();
     fireEvent.change(code, { target: { value: "123456" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verify and create account" }));
-    expect(await screen.findByRole("heading", { name: "Workspace" })).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Verify and create account" })
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Workspace" })
+    ).toBeVisible();
     expect(loginWithGoogle).toHaveBeenCalledWith({
       credential: "test-google-credential",
       captchaToken: "test-captcha-response"

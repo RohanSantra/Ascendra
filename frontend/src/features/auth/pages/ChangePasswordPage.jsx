@@ -146,7 +146,9 @@ export function ChangePasswordPage() {
       setVerificationStatus("sent");
     } catch (error) {
       setVerificationStatus("idle");
-      setSubmissionError(error.message || "Unable to send a verification code.");
+      setSubmissionError(
+        error.message || "Unable to send a verification code."
+      );
     }
   }
 
@@ -326,91 +328,91 @@ export function ChangePasswordPage() {
                 onSubmit={handleSubmit(onSubmit)}
                 noValidate
               >
-              <AuthField
-                id="currentPassword"
-                label="Current password"
-                error={errors.currentPassword?.message}
-              >
-                {(accessibilityProps) => (
-                  <div className="relative">
-                    <input
-                      {...register("currentPassword")}
-                      {...accessibilityProps}
-                      id="currentPassword"
-                      type={showCurrentPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      maxLength={128}
-                      placeholder="Enter your current password"
-                      className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 pr-12 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
-                    />
-
-                    <PasswordVisibilityButton
-                      visible={showCurrentPassword}
-                      onToggle={() =>
-                        setShowCurrentPassword((visible) => !visible)
-                      }
-                      label="current password"
-                    />
-                  </div>
-                )}
-              </AuthField>
-
-              <div className="border-border border-t" />
-
-              <AuthField
-                id="newPassword"
-                label="New password"
-                error={errors.newPassword?.message}
-                hint="Use at least 15 characters. Your new password must be different from your current password."
-              >
-                {(accessibilityProps) => (
-                  <div className="relative">
-                    <input
-                      {...register("newPassword")}
-                      {...accessibilityProps}
-                      id="newPassword"
-                      type={showNewPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      maxLength={72}
-                      placeholder="Enter your new password"
-                      className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 pr-12 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
-                    />
-
-                    <PasswordVisibilityButton
-                      visible={showNewPassword}
-                      onToggle={() => setShowNewPassword((visible) => !visible)}
-                      label="new password"
-                    />
-                  </div>
-                )}
-              </AuthField>
-
-              {submissionError && (
-                <ErrorNotice variant="inline" message={submissionError} />
-              )}
-
-              <div className="border-border flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-end">
-                <Link
-                  to="/workspace"
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                <AuthField
+                  id="currentPassword"
+                  label="Current password"
+                  error={errors.currentPassword?.message}
                 >
-                  Cancel
-                </Link>
+                  {(accessibilityProps) => (
+                    <div className="relative">
+                      <input
+                        {...register("currentPassword")}
+                        {...accessibilityProps}
+                        id="currentPassword"
+                        type={showCurrentPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        maxLength={128}
+                        placeholder="Enter your current password"
+                        className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 pr-12 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
+                      />
 
-                <button
-                  type="submit"
-                  disabled={
-                    isSubmitting || verificationStatus !== "verified"
-                  }
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <LockKeyhole aria-hidden="true" className="size-4" />
-                  {isSubmitting ? "Updating password..." : "Update password"}
-                  {!isSubmitting && (
-                    <ArrowRight aria-hidden="true" className="size-4" />
+                      <PasswordVisibilityButton
+                        visible={showCurrentPassword}
+                        onToggle={() =>
+                          setShowCurrentPassword((visible) => !visible)
+                        }
+                        label="current password"
+                      />
+                    </div>
                   )}
-                </button>
-              </div>
+                </AuthField>
+
+                <div className="border-border border-t" />
+
+                <AuthField
+                  id="newPassword"
+                  label="New password"
+                  error={errors.newPassword?.message}
+                  hint="Use at least 15 characters. Your new password must be different from your current password."
+                >
+                  {(accessibilityProps) => (
+                    <div className="relative">
+                      <input
+                        {...register("newPassword")}
+                        {...accessibilityProps}
+                        id="newPassword"
+                        type={showNewPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        maxLength={72}
+                        placeholder="Enter your new password"
+                        className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 pr-12 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
+                      />
+
+                      <PasswordVisibilityButton
+                        visible={showNewPassword}
+                        onToggle={() =>
+                          setShowNewPassword((visible) => !visible)
+                        }
+                        label="new password"
+                      />
+                    </div>
+                  )}
+                </AuthField>
+
+                {submissionError && (
+                  <ErrorNotice variant="inline" message={submissionError} />
+                )}
+
+                <div className="border-border flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-end">
+                  <Link
+                    to="/workspace"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                  >
+                    Cancel
+                  </Link>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || verificationStatus !== "verified"}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    <LockKeyhole aria-hidden="true" className="size-4" />
+                    {isSubmitting ? "Updating password..." : "Update password"}
+                    {!isSubmitting && (
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    )}
+                  </button>
+                </div>
               </form>
             </>
           )}

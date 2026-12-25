@@ -1175,7 +1175,10 @@ export function SectionSkeleton({
     return (
       <StatusRegion
         label={label}
-        className={cn("collection-grid grid sm:grid-cols-2 xl:grid-cols-3", className)}
+        className={cn(
+          "collection-grid grid sm:grid-cols-2 xl:grid-cols-3",
+          className
+        )}
       >
         {Array.from({ length: rows }, (_, index) => (
           <article
@@ -1253,7 +1256,10 @@ export function SectionSkeleton({
     return (
       <StatusRegion
         label={label}
-        className={cn("collection-grid grid sm:grid-cols-2 xl:grid-cols-3", className)}
+        className={cn(
+          "collection-grid grid sm:grid-cols-2 xl:grid-cols-3",
+          className
+        )}
       >
         {Array.from({ length: rows }, (_, index) => (
           <article

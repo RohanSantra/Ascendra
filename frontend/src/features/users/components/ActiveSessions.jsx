@@ -104,7 +104,11 @@ export function ActiveSessions() {
         </div>
 
         {query.isPending ? (
-          <div role="status" aria-live="polite" className="divide-border divide-y">
+          <div
+            role="status"
+            aria-live="polite"
+            className="divide-border divide-y"
+          >
             {Array.from({ length: 3 }, (_, index) => (
               <div
                 key={index}

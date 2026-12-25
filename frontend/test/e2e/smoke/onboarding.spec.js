@@ -25,9 +25,14 @@ for (const width of [1440, 390]) {
     }))
       await page.getByLabel(label, { exact: true }).fill(value);
     await page
-      .getByRole("button", { name: "Verify email and create account", exact: true })
+      .getByRole("button", {
+        name: "Verify email and create account",
+        exact: true
+      })
       .click();
-    await page.getByLabel("Email verification code", { exact: true }).fill("123456");
+    await page
+      .getByLabel("Email verification code", { exact: true })
+      .fill("123456");
     await page
       .getByRole("button", { name: "Verify and create account", exact: true })
       .click();
@@ -39,7 +44,9 @@ for (const width of [1440, 390]) {
       state.requests.filter((request) => request.path === "/auth/register")
     ).toHaveLength(1);
     expect(
-      state.requests.filter((request) => request.path === "/auth/register/verify")
+      state.requests.filter(
+        (request) => request.path === "/auth/register/verify"
+      )
     ).toHaveLength(1);
   });
 }

@@ -40,7 +40,9 @@ test("upload activity extends the deadline, then a stall retries and user cancel
     signal: controller.signal,
     onRetry
   });
-  const cancelled = expect(result).rejects.toMatchObject({ name: "AbortError" });
+  const cancelled = expect(result).rejects.toMatchObject({
+    name: "AbortError"
+  });
 
   await vi.advanceTimersByTimeAsync(100_000);
   requests[0].upload.dispatchEvent(new Event("progress"));

@@ -49,12 +49,15 @@ function draftReducer(state, action) {
   if (JSON.stringify(present) === JSON.stringify(state.present)) return state;
   // Consecutive keystrokes in one field undo together; structural actions stay separate.
   const grouped =
-    action.group && action.group === state.group &&
+    action.group &&
+    action.group === state.group &&
     action.time - state.changedAt < 800;
   return {
     ...state,
     present,
-    past: grouped ? state.past : [...state.past, state.present].slice(-HISTORY_LIMIT),
+    past: grouped
+      ? state.past
+      : [...state.past, state.present].slice(-HISTORY_LIMIT),
     future: [],
     group: action.group ?? null,
     changedAt: action.time
@@ -76,10 +79,21 @@ export function useCurriculumDraft(initial) {
     [state.present, state.saved]
   );
   const setSections = useCallback((value, group) => {
-    dispatch({ type: "edit", field: "sections", value, group, time: Date.now() });
+    dispatch({
+      type: "edit",
+      field: "sections",
+      value,
+      group,
+      time: Date.now()
+    });
   }, []);
   const setRequiredAssessments = useCallback((value) => {
-    dispatch({ type: "edit", field: "requiredAssessments", value, time: Date.now() });
+    dispatch({
+      type: "edit",
+      field: "requiredAssessments",
+      value,
+      time: Date.now()
+    });
   }, []);
   const undo = useCallback(() => dispatch({ type: "undo" }), []);
   const redo = useCallback(() => dispatch({ type: "redo" }), []);

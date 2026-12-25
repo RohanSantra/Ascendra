@@ -214,7 +214,10 @@ describe("Authentication API adapter", () => {
       phone: ""
     };
     await expect(verifyRegistration(payload)).resolves.toEqual(session);
-    expect(apiClient.post).toHaveBeenCalledWith("/auth/register/verify", payload);
+    expect(apiClient.post).toHaveBeenCalledWith(
+      "/auth/register/verify",
+      payload
+    );
   });
 
   it("resends a registration code using only the opaque challenge id", async () => {
