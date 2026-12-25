@@ -5,6 +5,8 @@ import mongoose from "mongoose";
 import { startTestDatabase, clearTestDatabase, stopTestDatabase } from "../../helpers/database.js";
 import Course from "../../../src/modules/courses/course.model.js";
 import CourseMaterial from "../../../src/modules/courseMaterials/courseMaterial.model.js";
+import Announcement from "../../../src/modules/announcements/announcement.model.js";
+import CompetencyEvidence from "../../../src/modules/competencyEvidence/submissions/competencyEvidence.model.js";
 import Enrollment from "../../../src/modules/enrollments/enrollment.model.js";
 import User from "../../../src/modules/auth/user.model.js";
 import Organization from "../../../src/modules/organizations/organization.model.js";
@@ -303,6 +305,48 @@ test("case transitions require a resolution and use optimistic concurrency", asy
     await updateCase(reporter, item._id, { expectedRevision: resolved.revision, status: "reopened", reason: "The problem still occurs." });
     assert.equal((await SupportCase.findById(item._id).lean()).status, "reopened");
 });
+test("support replies and status changes notify the right tenant users with actionable links", async () => {
+    const f = await fixture();
+    const reporter = { ...f.learn, scope: "organization" };
+    const handler = { ...f.organizationAdmin, scope: "organization" };
+    const item = await submitCase(reporter, {
+        subject: "Course material problem",
+        description: "A detailed description of a course material problem.",
+        category: "course",
+        confidential: false
+    });
+    const expectedPath = `/workspace/support?scope=organization&caseId=${item._id}`;
+    const initialReporterNotice = await NotificationDelivery.findOne({
+        eventKey: `case:${item._id}:submitted`,
+        recipient: f.trainee
+    }).lean();
+    assert.equal(String(initialReporterNotice.org), String(f.org));
+    assert.equal(initialReporterNotice.path, expectedPath);
+    assert.doesNotMatch(initialReporterNotice.message, /My Reports/);
+
+    const updated = await updateCase(handler, item._id, {
+        expectedRevision: item.revision,
+        status: "under_review",
+        reason: "Investigation started."
+    });
+    const statusNotice = await NotificationDelivery.findOne({
+        eventKey: `case:${item._id}:revision:${updated.revision}`,
+        recipient: f.trainee
+    }).lean();
+    assert.equal(String(statusNotice.org), String(f.org));
+    assert.equal(statusNotice.path, expectedPath);
+
+    const reply = await replyToCase(reporter, item._id, {
+        body: "I have added more details.",
+        visibility: "public"
+    });
+    const handlerNotice = await NotificationDelivery.findOne({
+        eventKey: `case:${item._id}:reply:${reply._id}`,
+        recipient: f.admin
+    }).lean();
+    assert.equal(String(handlerNotice.org), String(f.org));
+    assert.equal(handlerNotice.path, expectedPath);
+});
 test("case attachments enforce magic bytes and ownership", async () => {
     const f = await fixture(), reporter = { ...f.learn, scope: "organization" };
     const item = await submitCase(reporter, { subject: "Course material problem", description: "A detailed description of a course material problem.", category: "course", confidential: false });
@@ -544,6 +588,113 @@ test("publication fanout resumes bounded batches and creates one delivery per el
     assert.equal(await NotificationDelivery.countDocuments({ recipient: f.trainee }), 1);
     assert.equal(await NotificationDelivery.countDocuments({ recipient: f.admin }), 0);
     assert.equal(await NotificationFanout.countDocuments({ finished: false }), 0);
+});
+test("announcement publication fans out once to its audience without notifying its publisher", async () => {
+    const f = await fixture();
+    const announcement = await Announcement.create({
+        org: f.org,
+        title: "Training schedule",
+        message: "The updated training schedule is available.",
+        audience: "everyone",
+        status: "draft",
+        createdBy: f.admin
+    });
+
+    await requestContext.run(
+        {
+            actor: {
+                userId: String(f.admin),
+                orgId: String(f.org),
+                role: "admin"
+            }
+        },
+        async () => {
+            announcement.status = "published";
+            announcement.publishedAt = new Date();
+            await announcement.save();
+        }
+    );
+
+    const job = await NotificationFanout.findOne({
+        kind: "announcement"
+    }).lean();
+    assert.equal(String(job.excludeRecipient), String(f.admin));
+    assert.equal(
+        await NotificationDelivery.countDocuments({
+            eventKey: job.eventKey,
+            recipient: f.admin
+        }),
+        0
+    );
+
+    await processNotificationFanout({ limit: 1, batchSize: 10 });
+    const deliveries = await NotificationDelivery.find({
+        eventKey: job.eventKey
+    })
+        .select("recipient")
+        .lean();
+    assert.deepEqual(
+        deliveries.map(({ recipient }) => String(recipient)).sort(),
+        [String(f.trainee), String(f.trainer)].sort()
+    );
+});
+test("self-reported competency evidence notifies organization reviewers", async () => {
+    const f = await fixture();
+    const profileId = oid();
+    await mongoose.connection.collection("trainerprofiles").insertOne({
+        _id: profileId,
+        org: f.org,
+        user: f.trainer,
+        approval: { status: "pending" }
+    });
+
+    const evidence = await requestContext.run(
+        {
+            actor: {
+                userId: String(f.trainer),
+                orgId: String(f.org),
+                role: "trainer"
+            }
+        },
+        () =>
+            CompetencyEvidence.create({
+                org: f.org,
+                user: f.trainer,
+                trainerProfile: profileId,
+                type: "qualification",
+                title: "Advanced safety qualification",
+                verification: { status: "self_reported" }
+            })
+    );
+
+    const review = await NotificationFanout.findOne({
+        kind: "organization_admins",
+        path: "/workspace/evidence-verification"
+    }).lean();
+    assert.ok(review);
+    assert.match(
+        review.eventKey,
+        new RegExp(`^competency_evidence:${evidence._id}:created:`)
+    );
+    assert.equal(String(review.org), String(f.org));
+    assert.equal(String(review.excludeRecipient), String(f.trainer));
+    assert.match(review.title, /Evidence review required/);
+
+    await processNotificationFanout({ limit: 1, batchSize: 10 });
+    const reviewerDelivery = await NotificationDelivery.findOne({
+        eventKey: review.eventKey,
+        recipient: f.admin
+    }).lean();
+    assert.ok(reviewerDelivery);
+    assert.equal(String(reviewerDelivery.org), String(f.org));
+    assert.equal(reviewerDelivery.path, "/workspace/evidence-verification");
+    assert.equal(
+        await NotificationDelivery.countDocuments({
+            eventKey: review.eventKey,
+            recipient: f.trainer
+        }),
+        1
+    );
 });
 test("failed delivery retry is audited and platform operations cannot retry tenant deliveries", async () => {
     const f = await fixture();

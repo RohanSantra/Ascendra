@@ -738,6 +738,32 @@ export function installBusinessEventHooks(schema, config) {
             );
         }
 
+        if (
+            notificationEnabled &&
+            config.domain === "competency_evidence" &&
+            ["created", "self_reported"].includes(state) &&
+            document.verification?.status === "self_reported" &&
+            !document.isDeleted
+        ) {
+            const evidenceTitle = truncateText(
+                document.title || "Competency evidence",
+                160
+            );
+
+            await queueFanout(
+                {
+                    eventKey,
+                    kind: "organization_admins",
+                    org: document.org,
+                    excludeRecipient: document.user,
+                    title: `Evidence review required: ${evidenceTitle}`,
+                    message: `A trainer submitted "${evidenceTitle}" for verification. Open Evidence verification to review it.`,
+                    path: "/workspace/evidence-verification"
+                },
+                session
+            );
+        }
+
         let kind;
 
         // Published courses are discoverable by eligible trainees.
@@ -775,6 +801,10 @@ export function installBusinessEventHooks(schema, config) {
                             ? document._id
                             : document.course,
                     audience: document.audience,
+                    excludeRecipient:
+                        config.domain === "announcement"
+                            ? document.createdBy
+                            : null,
                     title: primaryCopy.title,
                     message: primaryCopy.message,
                     path:

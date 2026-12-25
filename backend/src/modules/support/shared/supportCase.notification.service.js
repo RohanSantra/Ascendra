@@ -109,7 +109,7 @@ export function notify(item, userId, key, session) {
             category: "support",
 
             title: "Support case updated",
-            message: `There is an update to case ${item.reference}. Open My Reports to view it.`,
+            message: `There is an update to case ${item.reference}. Open Support & reports to view it.`,
 
             path: `/workspace/support?scope=${item.scope}&caseId=${item._id}`,
 

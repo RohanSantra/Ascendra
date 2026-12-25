@@ -152,7 +152,9 @@ installBusinessEventHooks(announcementSchema, {
     category: "announcements",
     notificationCategory: "announcements",
     title: "Organization announcement",
-    path: "/workspace/announcements"
+    path: "/workspace/announcements",
+    notificationStates: ["published"],
+    recipientNotificationStates: []
 });
 const Announcement =
     models.Announcement || model("Announcement", announcementSchema);

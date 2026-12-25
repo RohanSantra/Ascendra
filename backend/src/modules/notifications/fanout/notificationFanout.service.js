@@ -96,7 +96,10 @@ function buildRecipientQuery(job) {
     const membershipFilter = {
         ...cursorFilter,
         org: job.org,
-        status: "approved"
+        status: "approved",
+        ...(job.excludeRecipient && {
+            user: { $ne: job.excludeRecipient }
+        })
     };
 
     if (job.kind === "organization_admins") {

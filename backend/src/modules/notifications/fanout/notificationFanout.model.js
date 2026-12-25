@@ -37,6 +37,11 @@ const notificationFanoutSchema = new mongoose.Schema(
             default: null
         },
 
+        excludeRecipient: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null
+        },
+
         kind: {
             type: String,
             required: true
