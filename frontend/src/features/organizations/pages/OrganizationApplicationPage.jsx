@@ -499,7 +499,10 @@ export function OrganizationApplicationPage({
                         ))}
                       </ul>
                     )}
-                    <ApplicationDocuments organizationId={organization.id} />
+                    <ApplicationDocuments
+                      organizationId={organization.id}
+                      status={organization.status}
+                    />
                   </div>
                 </div>
               ) : null}

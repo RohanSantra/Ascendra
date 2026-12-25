@@ -307,7 +307,10 @@ export function OrganizationOnboarding({
               administrator review.
             </p>
             {organization?.id && (
-              <ApplicationDocuments organizationId={organization.id} />
+              <ApplicationDocuments
+                organizationId={organization.id}
+                status={organization.status ?? "pending"}
+              />
             )}
           </div>
         </header>
