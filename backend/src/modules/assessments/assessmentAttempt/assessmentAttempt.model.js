@@ -316,7 +316,9 @@ installBusinessEventHooks(assessmentAttemptSchema, {
     category: "assessments",
     title: "Assessment attempt",
     path: "/workspace/assessment-attempts",
-    courseTrainer: true
+    notificationStates: ["submitted", "evaluated", "expired"],
+    recipientNotificationStates: ["evaluated", "expired"],
+    courseTrainer: ["submitted"]
 });
 const AssessmentAttempt =
     models.AssessmentAttempt ||

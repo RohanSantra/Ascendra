@@ -61,14 +61,18 @@ const humanizeState = (state) =>
         .trim()
         .replace(/\b\w/g, (char) => char.toUpperCase());
 
-const formatUserLabel = (user) => {
+/**
+ * Formats a public notification label without exposing the user's email.
+ *
+ * @param {Object|null|undefined} user User identity details.
+ * @returns {string} Display name, or an empty string when unavailable.
+ */
+export const formatBusinessEventUserLabel = (user) => {
     if (!user) return "";
-    const fullName = [user.firstName, user.lastName]
+    return [user.firstName, user.lastName]
         .filter(Boolean)
         .join(" ")
         .trim();
-    if (fullName && user.email) return `${fullName} (${user.email})`;
-    return fullName || user.email || "";
 };
 
 const clampMessage = (lines) => {
@@ -76,10 +80,71 @@ const clampMessage = (lines) => {
     return text.length > 980 ? `${text.slice(0, 977).trimEnd()}…` : text;
 };
 
+const formatBusinessDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Kolkata"
+    }).format(date);
+};
+
+/**
+ * Determines whether a lifecycle state should create notification deliveries.
+ *
+ * @param {Object} config Business-event integration configuration.
+ * @param {string} state Resolved lifecycle state.
+ * @returns {boolean} Whether the event is eligible for notification.
+ */
+export const shouldNotifyBusinessEvent = (config, state) =>
+    !config.notificationStates || config.notificationStates.includes(state);
+
+/**
+ * Determines whether the configured primary recipient should receive the event.
+ *
+ * @param {Object} config Business-event integration configuration.
+ * @param {string} state Resolved lifecycle state.
+ * @returns {boolean} Whether to notify the primary recipient.
+ */
+export const shouldNotifyPrimaryRecipient = (config, state) =>
+    !config.recipientNotificationStates ||
+    config.recipientNotificationStates.includes(state);
+
+/**
+ * Determines whether a lifecycle state also notifies the course trainer.
+ *
+ * @param {Object} config Business-event integration configuration.
+ * @param {string} state Resolved lifecycle state.
+ * @returns {boolean} Whether to include the course trainer.
+ */
+export const shouldNotifyCourseTrainer = (config, state) =>
+    config.courseTrainer === true ||
+    (Array.isArray(config.courseTrainer) &&
+        config.courseTrainer.includes(state));
+
+/**
+ * Resolves the application destination for the event recipient.
+ *
+ * @param {Object} config Business-event integration configuration.
+ * @param {boolean} [isCourseTrainerRecipient=false] Whether the recipient is the course trainer.
+ * @returns {string|undefined} Internal application path.
+ */
+export function resolveBusinessEventPath(
+    config,
+    isCourseTrainerRecipient = false
+) {
+    return isCourseTrainerRecipient
+        ? (config.courseTrainerPath ?? config.path)
+        : config.path;
+}
+
 async function resolveEventDetails(domain, document, org, session) {
     const details = {
         organizationName: "",
         courseTitle: "",
+        assessmentTitle: "",
         recipientLabel: "",
         actorLabel: "",
         itemTitle:
@@ -98,11 +163,12 @@ async function resolveEventDetails(domain, document, org, session) {
         }
     };
 
-    if (org) {
+    const detailOrganizationId = org ?? document.org ?? null;
+    if (detailOrganizationId) {
         const orgDoc = await safeLookup(() =>
             mongoose
                 .model("Organization")
-                .findById(org)
+                .findById(detailOrganizationId)
                 .select("name")
                 .session(session)
                 .lean()
@@ -115,10 +181,14 @@ async function resolveEventDetails(domain, document, org, session) {
     const courseId =
         domain === "course" ? document._id : document.course || null;
     if (courseId) {
+        const resourceOrganizationId = document.org ?? org ?? null;
         const courseDoc = await safeLookup(() =>
             mongoose
                 .model("Course")
-                .findById(courseId)
+                .findOne({
+                    _id: courseId,
+                    org: resourceOrganizationId
+                })
                 .select("title code")
                 .session(session)
                 .lean()
@@ -130,6 +200,25 @@ async function resolveEventDetails(domain, document, org, session) {
         }
     }
 
+    if (domain === "assessment_attempt" && document.assessment) {
+        const resourceOrganizationId = document.org ?? org ?? null;
+        const assessmentDoc = await safeLookup(() =>
+            mongoose
+                .model("Assessment")
+                .findOne({
+                    _id: document.assessment,
+                    org: resourceOrganizationId
+                })
+                .select("title")
+                .session(session)
+                .lean()
+        );
+        details.assessmentTitle =
+            assessmentDoc?.title ??
+            document.assessmentSnapshot?.title ??
+            "";
+    }
+
     const targetUserId =
         document.trainee || document.user || document.trainer || null;
     if (targetUserId) {
@@ -137,25 +226,37 @@ async function resolveEventDetails(domain, document, org, session) {
             mongoose
                 .model("User")
                 .findById(targetUserId)
-                .select("firstName lastName email")
+                .select("firstName lastName")
                 .session(session)
                 .lean()
         );
-        details.recipientLabel = formatUserLabel(userDoc);
+        details.recipientLabel = formatBusinessEventUserLabel(userDoc);
     }
 
     return details;
 }
 
-function buildEventCopy({
+/**
+ * Builds the shared title and message used by in-app and email delivery.
+ *
+ * @param {Object} options Business-event copy parameters.
+ * @param {boolean} [options.isCourseTrainerCopy] Whether the message targets a course trainer.
+ * @param {boolean} [options.isAdminReviewCopy] Whether the message targets organization reviewers.
+ * @returns {{title: string, message: string}} Notification copy.
+ */
+export function buildBusinessEventCopy({
     config,
     domain,
     document,
     state,
     details,
-    isCourseTrainerCopy = false
+    isCourseTrainerCopy = false,
+    isAdminReviewCopy = false
 }) {
     const readableState = humanizeState(state);
+    const actualState =
+        valueAt(document, config.state ?? "status") ?? state;
+    const readableStatus = humanizeState(actualState);
     const lines = [];
     let title;
 
@@ -190,31 +291,46 @@ function buildEventCopy({
         const courseName = details.courseTitle || "a course";
         if (isCourseTrainerCopy) {
             title =
-                state === "created" || state === "enrolled"
+                state === "created" && actualState === "enrolled"
                     ? `New enrolment in ${courseName}`
                     : `Enrolment updated: ${courseName}`;
             lines.push(
-                details.recipientLabel
-                    ? `${details.recipientLabel} has an updated enrolment status for ${courseName}.`
-                    : `A learner enrolment has been updated for ${courseName}.`
+                state === "created" && actualState === "enrolled"
+                    ? `${details.recipientLabel || "A learner"} has enrolled in ${courseName}.`
+                    : state === "updated"
+                      ? `${details.recipientLabel || "A learner"}'s enrolment details for ${courseName} have been updated.`
+                      : `${details.recipientLabel || "A learner"}'s enrolment for ${courseName} is now ${readableStatus.toLowerCase()}.`
             );
         } else {
             title =
-                state === "created" || state === "enrolled"
+                state === "created" && actualState === "enrolled"
                     ? `Enrolled in ${courseName}`
-                    : `Enrolment update: ${courseName}`;
+                    : state === "updated"
+                      ? `Enrolment details updated: ${courseName}`
+                      : `Enrolment update: ${courseName}`;
             lines.push(
-                `Your enrolment for ${courseName} is now ${readableState.toLowerCase()}.`
+                state === "created" && actualState === "enrolled"
+                    ? `You are now enrolled in ${courseName}.`
+                    : state === "updated"
+                      ? `Your enrolment details for ${courseName} have been updated.`
+                      : `Your enrolment for ${courseName} is now ${readableStatus.toLowerCase()}.`
             );
         }
-        if (details.recipientLabel) {
+        if (isCourseTrainerCopy && details.recipientLabel) {
             lines.push(`Learner: ${details.recipientLabel}`);
         }
         lines.push(`Course: ${courseName}`);
+        if (document.deadlineAt) {
+            lines.push(
+                `Deadline: ${formatBusinessDate(document.deadlineAt)} IST`
+            );
+        } else if (state === "updated") {
+            lines.push("Deadline: No deadline set");
+        }
         if (details.organizationName) {
             lines.push(`Organisation: ${details.organizationName}`);
         }
-        lines.push(`Status: ${readableState}`);
+        lines.push(`Status: ${readableStatus}`);
         return {
             title: truncateText(title, 190),
             message: clampMessage(lines)
@@ -230,10 +346,12 @@ function buildEventCopy({
         lines.push(
             state === "created"
                 ? `${orgName} has submitted an organisation application and is awaiting platform review.`
-                : `The organisation status for ${orgName} has been updated to ${readableState.toLowerCase()}.`
+                : state === "updated"
+                  ? `The organisation application details for ${orgName} have been updated. Its current status is ${readableStatus.toLowerCase()}.`
+                  : `The organisation status for ${orgName} has been updated to ${readableStatus.toLowerCase()}.`
         );
         lines.push(`Organisation: ${orgName}`);
-        lines.push(`Status: ${readableState}`);
+        lines.push(`Status: ${readableStatus}`);
         return {
             title: truncateText(title, 190),
             message: clampMessage(lines)
@@ -245,14 +363,48 @@ function buildEventCopy({
             domain === "trainer_eligibility"
                 ? "Trainer eligibility"
                 : "Organisation membership";
-        title = `${label} ${readableState.toLowerCase()}${details.organizationName ? ` — ${details.organizationName}` : ""}`;
+        if (isAdminReviewCopy) {
+            const memberName = details.recipientLabel || "A member";
+            title =
+                domain === "trainer_eligibility"
+                    ? `Trainer eligibility review: ${memberName}`
+                    : `Membership request: ${memberName}`;
+            lines.push(
+                domain === "trainer_eligibility"
+                    ? `${memberName}'s trainer eligibility is awaiting review.`
+                    : `${memberName} has requested membership${document.role ? ` as a ${document.role}` : ""} and is awaiting review.`
+            );
+            if (details.organizationName) {
+                lines.push(`Organisation: ${details.organizationName}`);
+            }
+            if (document.role) {
+                lines.push(`Role: ${humanizeState(document.role)}`);
+            }
+            lines.push(`Status: ${readableStatus}`);
+            return {
+                title: truncateText(title, 190),
+                message: clampMessage(lines)
+            };
+        }
+
+        title =
+            state === "created" && actualState === "pending"
+                ? `${label} request submitted`
+                : state === "updated"
+                  ? `${label} details updated`
+                  : `${label} ${readableStatus.toLowerCase()}`;
+        if (details.organizationName) {
+            title += ` — ${details.organizationName}`;
+        }
         lines.push(
-            details.recipientLabel
-                ? `${label} for ${details.recipientLabel} is now ${readableState.toLowerCase()}.`
-                : `${label} status has been updated to ${readableState.toLowerCase()}.`
+            state === "created" && actualState === "pending"
+                ? `${label} request submitted and is awaiting review.`
+                : state === "updated"
+                  ? `Your ${label.toLowerCase()} details have been updated. The current status is ${readableStatus.toLowerCase()}.`
+                  : `Your ${label.toLowerCase()} status is now ${readableStatus.toLowerCase()}.`
         );
         if (details.recipientLabel) {
-            lines.push(`Member: ${details.recipientLabel}`);
+            lines.push(`Name: ${details.recipientLabel}`);
         }
         if (document.role) {
             lines.push(`Role: ${humanizeState(document.role)}`);
@@ -260,7 +412,33 @@ function buildEventCopy({
         if (details.organizationName) {
             lines.push(`Organisation: ${details.organizationName}`);
         }
-        lines.push(`Status: ${readableState}`);
+        lines.push(`Status: ${readableStatus}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "feedback") {
+        const courseName = details.courseTitle || "your course";
+        if (isCourseTrainerCopy) {
+            title = `New feedback received: ${courseName}`;
+            lines.push(
+                `${details.recipientLabel || "A learner"} submitted feedback for ${courseName}.`
+            );
+            if (Number.isFinite(document.rating)) {
+                lines.push(`Rating: ${document.rating} / 5`);
+            }
+        } else {
+            title = `Feedback ${readableStatus.toLowerCase()}: ${courseName}`;
+            lines.push(
+                actualState === "hidden"
+                    ? `Your feedback for ${courseName} has been hidden.`
+                    : `Your feedback for ${courseName} has been received.`
+            );
+        }
+        lines.push(`Course: ${courseName}`);
+        lines.push(`Status: ${readableStatus}`);
         return {
             title: truncateText(title, 190),
             message: clampMessage(lines)
@@ -270,19 +448,32 @@ function buildEventCopy({
     if (domain === "course") {
         const courseName = details.courseTitle || details.itemTitle || "Course";
         title =
-            state === "published"
+            actualState === "published" &&
+            (state === "published" || state === "created")
                 ? `New course available: ${courseName}`
-                : `Course ${readableState.toLowerCase()}: ${courseName}`;
+                : state === "created"
+                  ? `Course draft created: ${courseName}`
+                  : state === "updated"
+                    ? `Course details updated: ${courseName}`
+                    : `Course ${readableStatus.toLowerCase()}: ${courseName}`;
         lines.push(
-            document.description
+            state === "created" && actualState === "published"
+                ? `${courseName} is now available.`
+                : state === "updated"
+                  ? `${courseName} details have been updated.`
+                  : document.description
                 ? truncateText(document.description, 260)
-                : `${courseName} has been updated to ${readableState.toLowerCase()}.`
+                : `${courseName} has been updated to ${readableStatus.toLowerCase()}.`
         );
         lines.push(`Course: ${courseName}`);
+        const startDate = formatBusinessDate(document.startDate);
+        const endDate = formatBusinessDate(document.endDate);
+        if (startDate) lines.push(`Starts: ${startDate} IST`);
+        if (endDate) lines.push(`Ends: ${endDate} IST`);
         if (details.organizationName) {
             lines.push(`Organisation: ${details.organizationName}`);
         }
-        lines.push(`Status: ${readableState}`);
+        lines.push(`Status: ${readableStatus}`);
         return {
             title: truncateText(title, 190),
             message: clampMessage(lines)
@@ -293,20 +484,79 @@ function buildEventCopy({
         const itemLabel =
             domain === "assessment" ? "Assessment" : "Course material";
         const itemName = details.itemTitle || itemLabel;
-        title = `${itemLabel} ${readableState.toLowerCase()}: ${itemName}`;
+        const isPublished = actualState === "published";
+        title =
+            isPublished && (state === "published" || state === "created")
+                ? `${itemLabel} available: ${itemName}`
+                : state === "created"
+                  ? `${itemLabel} created: ${itemName}`
+                  : state === "updated"
+                    ? `${itemLabel} updated: ${itemName}`
+                    : `${itemLabel} ${readableStatus.toLowerCase()}: ${itemName}`;
         lines.push(
-            details.courseTitle
-                ? `${itemName} in ${details.courseTitle} has been ${readableState.toLowerCase()}.`
-                : `${itemName} has been ${readableState.toLowerCase()}.`
+            state === "updated"
+                ? `${itemName} details have been updated.`
+                : isPublished
+                  ? `${itemName} is now available.`
+                  : state === "created"
+                    ? `${itemName} was created.`
+                    : `${itemName} status is now ${readableStatus.toLowerCase()}.`
         );
         lines.push(`${itemLabel}: ${itemName}`);
         if (details.courseTitle) {
             lines.push(`Course: ${details.courseTitle}`);
         }
+        const opensAt = formatBusinessDate(document.opensAt);
+        const closesAt = formatBusinessDate(document.closesAt);
+        if (opensAt) lines.push(`Opens: ${opensAt} IST`);
+        if (closesAt) lines.push(`Closes: ${closesAt} IST`);
         if (details.organizationName) {
             lines.push(`Organisation: ${details.organizationName}`);
         }
-        lines.push(`Status: ${readableState}`);
+        lines.push(`Status: ${readableStatus}`);
+        return {
+            title: truncateText(title, 190),
+            message: clampMessage(lines)
+        };
+    }
+
+    if (domain === "assessment_attempt") {
+        const assessmentName =
+            details.assessmentTitle ||
+            document.assessmentSnapshot?.title ||
+            "Assessment";
+        const attemptNumber = document.attemptNumber;
+
+        if (isCourseTrainerCopy) {
+            title = `Assessment submitted: ${assessmentName}`;
+            lines.push(
+                `${details.recipientLabel || "A learner"} submitted an attempt for ${assessmentName}.`
+            );
+        } else if (state === "evaluated") {
+            title = `Assessment results ready: ${assessmentName}`;
+            lines.push(`Your attempt for ${assessmentName} has been evaluated.`);
+            if (document.score !== null && document.score !== undefined) {
+                lines.push(
+                    `Score: ${document.score} / ${document.totalMarks}`
+                );
+            }
+            if (document.percentage !== null && document.percentage !== undefined) {
+                lines.push(`Result: ${document.percentage}%`);
+            }
+        } else if (state === "expired") {
+            title = `Assessment expired: ${assessmentName}`;
+            lines.push(
+                `Your attempt for ${assessmentName} expired before it was submitted.`
+            );
+        } else {
+            title = `Assessment submitted: ${assessmentName}`;
+            lines.push(`Your attempt for ${assessmentName} was submitted.`);
+        }
+
+        lines.push(`Assessment: ${assessmentName}`);
+        if (details.courseTitle) lines.push(`Course: ${details.courseTitle}`);
+        if (attemptNumber) lines.push(`Attempt: ${attemptNumber}`);
+        lines.push(`Status: ${readableStatus}`);
         return {
             title: truncateText(title, 190),
             message: clampMessage(lines)
@@ -315,13 +565,22 @@ function buildEventCopy({
 
     // Fallback with full context details instead of vague placeholder text.
     const subjectName = details.itemTitle || details.courseTitle || "";
-    title = subjectName
-        ? `${config.title}: ${subjectName}`
-        : `${config.title} — ${readableState}`;
+    title =
+        state === "created"
+            ? `${config.title} created${subjectName ? `: ${subjectName}` : ""}`
+            : state === "updated"
+              ? `${config.title} details updated${subjectName ? `: ${subjectName}` : ""}`
+              : subjectName
+                ? `${config.title}: ${subjectName}`
+                : `${config.title} — ${readableStatus}`;
     lines.push(
-        subjectName
-            ? `${config.title} "${subjectName}" has moved to ${readableState.toLowerCase()}.`
-            : `${config.title} status has changed to ${readableState.toLowerCase()}.`
+        state === "created"
+            ? `${config.title}${subjectName ? ` "${subjectName}"` : ""} was created.`
+            : state === "updated"
+              ? `${config.title}${subjectName ? ` "${subjectName}"` : ""} details have been updated.`
+              : subjectName
+                ? `${config.title} "${subjectName}" has moved to ${readableStatus.toLowerCase()}.`
+                : `${config.title} status has changed to ${readableStatus.toLowerCase()}.`
     );
     if (details.organizationName) {
         lines.push(`Organisation: ${details.organizationName}`);
@@ -332,7 +591,7 @@ function buildEventCopy({
     if (details.recipientLabel) {
         lines.push(`Participant: ${details.recipientLabel}`);
     }
-    lines.push(`Status: ${readableState}`);
+    lines.push(`Status: ${readableStatus}`);
 
     return { title: truncateText(title, 190), message: clampMessage(lines) };
 }
@@ -358,7 +617,10 @@ function buildEventCopy({
  * @param {string} [config.notificationCategory="learning"] - Notification category.
  * @param {boolean} [config.account] - Whether the event is account-scoped.
  * @param {boolean} [config.auditOrganization] - Whether audit scope uses document.org.
- * @param {boolean} [config.courseTrainer] - Whether the course trainer is an additional recipient.
+ * @param {boolean|string[]} [config.courseTrainer] - Whether, or for which states, to notify the course trainer.
+ * @param {string[]} [config.notificationStates] - Lifecycle states that emit notifications.
+ * @param {string[]} [config.recipientNotificationStates] - Lifecycle states that notify the primary recipient.
+ * @param {string} [config.courseTrainerPath] - Course trainer destination when it differs from config.path.
  * @param {boolean} [config.critical] - Whether the event is security-sensitive.
  * @param {Function} [config.beforeSave] - Optional pre-save integration callback.
  * @param {Function} [config.afterSave] - Optional post-save integration callback.
@@ -404,7 +666,13 @@ export function installBusinessEventHooks(schema, config) {
 
         const primary = valueAt(document, config.recipient);
 
-        const recipients = primary ? [primary._id ?? primary] : [];
+        const notificationEnabled = shouldNotifyBusinessEvent(config, state);
+        const recipients =
+            notificationEnabled &&
+            shouldNotifyPrimaryRecipient(config, state) &&
+            primary
+                ? [primary._id ?? primary]
+                : [];
 
         const details = await resolveEventDetails(
             config.domain,
@@ -412,7 +680,7 @@ export function installBusinessEventHooks(schema, config) {
             org,
             session
         );
-        const primaryCopy = buildEventCopy({
+        const primaryCopy = buildBusinessEventCopy({
             config,
             domain: config.domain,
             document,
@@ -421,7 +689,11 @@ export function installBusinessEventHooks(schema, config) {
         });
 
         // Organization applications are routed to platform administrators.
-        if (config.domain === "organization" && state === "created") {
+        if (
+            notificationEnabled &&
+            config.domain === "organization" &&
+            state === "created"
+        ) {
             await queueFanout(
                 {
                     eventKey,
@@ -438,16 +710,25 @@ export function installBusinessEventHooks(schema, config) {
         // Membership and trainer eligibility requests require organization
         // administrator review.
         if (
+            notificationEnabled &&
             ["membership", "trainer_eligibility"].includes(config.domain) &&
             ["created", "pending"].includes(state)
         ) {
+            const reviewCopy = buildBusinessEventCopy({
+                config,
+                domain: config.domain,
+                document,
+                state,
+                details,
+                isAdminReviewCopy: true
+            });
             await queueFanout(
                 {
                     eventKey,
                     kind: "organization_admins",
                     org: document.org,
-                    title: primaryCopy.title,
-                    message: primaryCopy.message,
+                    title: reviewCopy.title,
+                    message: reviewCopy.message,
                     path:
                         config.domain === "trainer_eligibility"
                             ? "/workspace/trainer-approvals"
@@ -483,7 +764,7 @@ export function installBusinessEventHooks(schema, config) {
 
         // Fanout records describe the changed resource; recipient expansion
         // is delegated to the notification fanout workflow.
-        if (kind) {
+        if (notificationEnabled && kind) {
             await queueFanout(
                 {
                     eventKey,
@@ -510,7 +791,11 @@ export function installBusinessEventHooks(schema, config) {
 
         // Certain resource events also notify the course trainer. The course
         // lookup is tenant-scoped to avoid resolving a cross-organization course.
-        if (config.courseTrainer && document.course) {
+        if (
+            notificationEnabled &&
+            shouldNotifyCourseTrainer(config, state) &&
+            document.course
+        ) {
             const course = await mongoose
                 .model("Course")
                 .findOne({
@@ -563,10 +848,10 @@ export function installBusinessEventHooks(schema, config) {
         // idempotent when the same lifecycle event is encountered again.
         for (const recipient of recipients) {
             const isCourseTrainerRecipient =
-                config.domain === "enrollment" &&
-                String(recipient) !== String(primary);
+                String(recipient) !== String(primary) &&
+                shouldNotifyCourseTrainer(config, state);
             const deliveryCopy = isCourseTrainerRecipient
-                ? buildEventCopy({
+                ? buildBusinessEventCopy({
                       config,
                       domain: config.domain,
                       document,
@@ -591,9 +876,10 @@ export function installBusinessEventHooks(schema, config) {
                             : (config.notificationCategory ?? "learning"),
                         title: deliveryCopy.title,
                         message: deliveryCopy.message,
-                        path: isCourseTrainerRecipient
-                            ? "/workspace/enrollments"
-                            : config.path,
+                        path: resolveBusinessEventPath(
+                            config,
+                            isCourseTrainerRecipient
+                        ),
                         sendEmail: true,
                         critical: Boolean(config.critical)
                     }

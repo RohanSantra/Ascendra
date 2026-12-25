@@ -235,7 +235,7 @@ export async function processNotificationOutbox({ limit = 25 } = {}) {
                 }).lean(),
 
                 User.findById(delivery.recipient)
-                    .select("email status platformRole")
+                    .select("email firstName status platformRole")
                     .lean()
             ]);
 

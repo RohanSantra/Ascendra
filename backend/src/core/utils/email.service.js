@@ -247,8 +247,10 @@ const renderAscendraEmail = ({
     note,
     footerNote = "You are receiving this message from Ascendra because of activity linked to your account or organisation."
 }) => {
-    const resolvedCategory = critical ? "security" : category;
-    const badge = CATEGORY_META[resolvedCategory] ?? CATEGORY_META.learning;
+    const resolvedCategory = CATEGORY_META[category]
+        ? category
+        : "learning";
+    const badge = CATEGORY_META[resolvedCategory];
     const safeTitle = escapeHtml(title);
     const safeBadgeLabel = escapeHtml(
         critical && resolvedCategory !== "security"
@@ -495,6 +497,9 @@ export const sendTransactionalEmail = async ({
     const parsed = parseStructuredMessage(message);
     const mergedDetails = [...parsed.details, ...details];
     const greeting = recipientName ? `Hello ${recipientName},` : undefined;
+    const preferenceNote = critical
+        ? "This important notification is delivered regardless of your notification preferences. You can manage non-critical email and in-app updates from Account settings in Ascendra."
+        : "Manage your email and in-app notification preferences anytime from Account settings in Ascendra.";
 
     const transport = createEmailTransport({ bounded: true });
 
@@ -509,7 +514,7 @@ export const sendTransactionalEmail = async ({
             paragraphs: parsed.paragraphs,
             details: mergedDetails,
             url,
-            note: "Manage your email and in-app notification preferences anytime from Account settings in Ascendra."
+            note: preferenceNote
         }),
         html: renderAscendraEmail({
             title,
@@ -519,7 +524,7 @@ export const sendTransactionalEmail = async ({
             paragraphs: parsed.paragraphs,
             details: mergedDetails,
             cta: { label: ctaLabel, url },
-            note: "Manage your email and in-app notification preferences anytime from Account settings in Ascendra."
+            note: preferenceNote
         }),
         attachments: createEmailAttachments()
     });

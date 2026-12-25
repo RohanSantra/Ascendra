@@ -195,7 +195,9 @@ installBusinessEventHooks(feedbackSchema, {
     category: "feedback",
     title: "Course feedback",
     path: "/workspace/feedback",
-    courseTrainer: true
+    notificationStates: ["created", "submitted", "hidden"],
+    recipientNotificationStates: ["hidden"],
+    courseTrainer: ["created", "submitted"]
 });
 const Feedback = models.Feedback || model("Feedback", feedbackSchema);
 

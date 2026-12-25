@@ -90,6 +90,34 @@ test("outbox email uses bounded provider timeouts, escaped content and an intern
     await assert.rejects(sendTransactionalEmail({ to: "learner@example.test", title: "Update", message: "Message", path: "//example.com", messageId: "unsafe" }), /URL is invalid/);
 });
 
+test("critical transactional emails retain their category and match preference behavior", async (t) => {
+    let sent;
+    mockTransport(t, async (mail) => {
+        sent = mail;
+        return { accepted: [mail.to] };
+    });
+
+    await sendTransactionalEmail({
+        to: "handler@example.test",
+        title: "Confidential case assigned",
+        message: "A restricted support case is ready.",
+        path: "/workspace/support?scope=platform",
+        messageId: "critical-support@ascendra",
+        category: "support",
+        critical: true,
+        recipientName: "Alex"
+    });
+
+    assert.match(sent.html, /Support Case · Important/);
+    assert.doesNotMatch(sent.html, /Security Notice/);
+    assert.match(sent.html, /Hello Alex,/);
+    assert.match(
+        sent.text,
+        /delivered regardless of your notification preferences/
+    );
+    assert.match(sent.html, /manage non-critical email and in-app updates/i);
+});
+
 
 test("sends an organisation invitation email", async (t) => {
     let capturedMail;

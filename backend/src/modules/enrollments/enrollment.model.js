@@ -135,6 +135,7 @@ installBusinessEventHooks(enrollmentSchema, {
     title: "Course enrollment",
     path: "/workspace/my-learning",
     courseTrainer: true,
+    courseTrainerPath: "/workspace/enrollments",
     watch: ["deadlineAt"]
 });
 
