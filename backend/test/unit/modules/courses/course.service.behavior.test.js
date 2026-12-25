@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
 process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:27017/ascendra_test";
 process.env.JWT_ACCESS_SECRET ||= "test-access-secret-for-course-service";
@@ -9,11 +8,17 @@ process.env.JWT_REFRESH_SECRET ||= "test-refresh-secret-for-course-service";
 const { default: Course } = await import(
     "../../../../src/modules/courses/course.model.js"
 );
+const { default: User } = await import(
+    "../../../../src/modules/auth/user.model.js"
+);
 const { default: TrainerAssignment } = await import(
     "../../../../src/modules/trainerAssignments/trainerAssignment.model.js"
 );
 const { default: OrganizationMembership } = await import(
     "../../../../src/modules/organizationMemberships/organizationMembership.model.js"
+);
+const { default: TrainerProfile } = await import(
+    "../../../../src/modules/trainerProfiles/trainerProfile.model.js"
 );
 const { default: Enrollment } = await import(
     "../../../../src/modules/enrollments/enrollment.model.js"
@@ -32,15 +37,27 @@ const courseId = "507f1f77bcf86cd799439013";
 const assignmentId = "507f1f77bcf86cd799439014";
 
 const query = (result) => ({
+    select() { return this; },
     session() { return this; },
     populate() { return this; },
     lean() { return Promise.resolve(result); }
 });
 
+const mockApprovedTrainerContext = (t, { approvedProfile = true } = {}) => {
+    t.mock.method(User, "findOne", () => query({ _id: userId }));
+    t.mock.method(OrganizationMembership, "findOne", () =>
+        query({ _id: "membership-1" })
+    );
+    t.mock.method(TrainerProfile, "findOne", () =>
+        query(approvedProfile ? { _id: "profile-1" } : null)
+    );
+};
+
 const courseRecord = (overrides = {}) => ({
     _id: courseId,
     org: orgId,
     trainer: userId,
+    trainerProfile: "profile-1",
     status: "draft",
     startDate: new Date("2026-06-01"),
     endDate: new Date("2026-06-02"),
@@ -59,6 +76,7 @@ test("creates a draft course from the requester's active trainer assignment", as
     const created = { _id: courseId, status: "draft" };
     t.mock.method(TrainerAssignment, "findOne", () => query(assignment));
     t.mock.method(Course, "findOne", () => query(null));
+    mockApprovedTrainerContext(t);
     t.mock.method(Course.prototype, "save", async function () {
         this._id = courseId;
         return created;
@@ -74,6 +92,39 @@ test("creates a draft course from the requester's active trainer assignment", as
     });
 
     assert.equal(result, created);
+});
+
+test("revalidates the trainer profile before course creation", async (t) => {
+    t.mock.method(TrainerAssignment, "findOne", () =>
+        query({
+            _id: assignmentId,
+            trainer: userId,
+            trainerProfile: "profile-1",
+            status: "assigned"
+        })
+    );
+    mockApprovedTrainerContext(t, { approvedProfile: false });
+    let checkedForDuplicate = false;
+    t.mock.method(Course, "findOne", () => {
+        checkedForDuplicate = true;
+        return query(null);
+    });
+
+    await assert.rejects(
+        () =>
+            createCourse({
+                orgId,
+                trainerAssignmentId: assignmentId,
+                title: "Workplace Safety",
+                startDate: "2026-06-01",
+                endDate: "2026-06-03",
+                createdBy: userId
+            }),
+        (error) =>
+            error.statusCode === 403 &&
+            error.code === "RESOURCE_ACCESS_DENIED"
+    );
+    assert.equal(checkedForDuplicate, false);
 });
 
 

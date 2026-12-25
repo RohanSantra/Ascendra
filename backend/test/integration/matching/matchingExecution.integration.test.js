@@ -27,6 +27,7 @@ import MatchRun from "../../../src/modules/matchRun/matchRun.model.js";
 import {
     executeTrainerMatching
 } from "../../../src/modules/matching/matching.service.js";
+import { createTrainerAssignment } from "../../../src/modules/trainerAssignments/trainerAssignment.service.js";
 
 let organization;
 let admin;
@@ -272,6 +273,32 @@ test(
             updatedRequirement.latestMatchRun.toString(),
             result._id.toString()
         );
+    }
+);
+
+test(
+    "revalidates a current match and reserves trainer capacity atomically",
+    async () => {
+        const matchRun = await executeTrainerMatching(matchingParams());
+        const assignment = await createTrainerAssignment({
+            orgId: organization._id,
+            requirementId: requirement._id,
+            matchRunId: matchRun._id,
+            trainerProfileId: trainerProfile._id,
+            assignedBy: admin._id,
+            startDate: new Date("2026-12-01"),
+            endDate: new Date("2026-12-02")
+        });
+
+        const [savedProfile, savedRequirement] = await Promise.all([
+            TrainerProfile.findById(trainerProfile._id).lean(),
+            TrainingRequirement.findById(requirement._id).lean()
+        ]);
+
+        assert.equal(assignment.status, "assigned");
+        assert.equal(assignment.trainer.toString(), trainer._id.toString());
+        assert.equal(savedProfile.availability.activeTrainings, 1);
+        assert.equal(savedRequirement.status, "assigned");
     }
 );
 

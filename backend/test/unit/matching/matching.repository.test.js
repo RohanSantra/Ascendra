@@ -163,10 +163,14 @@ test("retrieves eligible trainer profiles for approved memberships", async (t) =
 
     const membershipQuery = createQuery(memberships);
     const profileQuery = createQuery(profiles);
-    t.mock.method(User, "find", () => createQuery(memberships.map((item) => ({ _id: item.user }))).query);
-
     let membershipFilter;
+    let userFilter;
     let profileFilter;
+
+    t.mock.method(User, "find", (filter) => {
+        userFilter = filter;
+        return createQuery(memberships.map((item) => ({ _id: item.user }))).query;
+    });
 
     t.mock.method(OrganizationMembership, "find", (filter) => {
         membershipFilter = filter;
@@ -187,16 +191,20 @@ test("retrieves eligible trainer profiles for approved memberships", async (t) =
     assert.deepEqual(membershipFilter, {
         org: "org-1",
         role: "trainer",
-        status: "approved"
+        status: "approved",
+        endedAt: null
+    });
+    assert.deepEqual(userFilter, {
+        _id: { $in: ["user-1", "user-2"] },
+        status: "active",
+        platformRole: "user"
     });
 
     assert.deepEqual(profileFilter, {
         org: "org-1",
         user: { $in: ["user-1", "user-2"] },
         "approval.status": "approved",
-        "availability.status": {
-            $nin: ["unavailable", "on_leave"]
-        }
+        "availability.status": { $in: ["available", "limited"] }
     });
 
     assert.deepEqual(profileQuery.calls.sort, { _id: 1 });

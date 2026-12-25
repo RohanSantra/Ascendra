@@ -105,8 +105,28 @@ test("assignment repository scopes lookups and applies capacity/lifecycle update
         { _id: requirementId, org: orgId, status: { $in: ["matched", "assigned"] } },
         { _id: matchRunId, org: orgId },
         { _id: profileId, org: orgId, "approval.status": "approved" },
-        { org: orgId, user: userId, role: "trainer", status: "approved" }
+        { org: orgId, user: userId, role: "trainer", status: "approved", endedAt: null }
     ]);
+    assert.deepEqual(updates[0].filter, {
+        _id: profileId,
+        org: orgId,
+        "approval.status": "approved",
+        "availability.status": { $in: ["available", "limited"] },
+        $expr: {
+            $and: [
+                { $isNumber: "$availability.activeTrainings" },
+                { $isNumber: "$availability.maxConcurrentTrainings" },
+                { $gte: ["$availability.activeTrainings", 0] },
+                { $gte: ["$availability.maxConcurrentTrainings", 1] },
+                {
+                    $lt: [
+                        "$availability.activeTrainings",
+                        "$availability.maxConcurrentTrainings"
+                    ]
+                }
+            ]
+        }
+    });
     assert.deepEqual(updates[0].update, { $inc: { "availability.activeTrainings": 1 } });
     assert.equal(updates[1].update.$set.completedAt, null);
     assert.equal(updates[2].update.$set.cancellationReason, "rescheduled");

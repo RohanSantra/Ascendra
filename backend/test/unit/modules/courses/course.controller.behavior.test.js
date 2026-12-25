@@ -54,8 +54,10 @@ const requestBase = {
 test("creates a course and returns the created representation", async (t) => {
     const { default: User } = await import("../../../../src/modules/auth/user.model.js");
     const { default: OrganizationMembership } = await import("../../../../src/modules/organizationMemberships/organizationMembership.model.js");
+    const { default: TrainerProfile } = await import("../../../../src/modules/trainerProfiles/trainerProfile.model.js");
     t.mock.method(User, "findOne", () => ({ select() { return this; }, lean: async () => ({ _id: userId }) }));
     t.mock.method(OrganizationMembership, "exists", async () => ({ _id: userId }));
+    t.mock.method(TrainerProfile, "findOne", () => ({ select() { return this; }, lean: async () => ({ _id: "profile-1" }) }));
     const assignment = {
         _id: assignmentId,
         trainer: userId,

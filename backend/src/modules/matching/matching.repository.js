@@ -90,10 +90,10 @@ export const getActiveMatchingConfig = async ({ orgId, session }) => {
  * @name getEligibleTrainerProfiles
  * @description Retrieves approved trainers belonging to an organization.
  *
- * Only trainers with approved organization memberships and approved
- * trainer profiles are considered. Unavailable and on-leave trainers
- * are excluded. Trainers at capacity remain eligible so they can be
- * displayed with an at-capacity indicator.
+ * Only active users with approved organization memberships and approved
+ * trainer profiles are considered. Trainers without an explicitly
+ * available or limited state are excluded. Trainers at capacity remain
+ * eligible so they can be displayed with an at-capacity indicator.
  *
  * @param {Object} params - Retrieval parameters.
  * @param {string} params.orgId - Organization ID.
@@ -104,7 +104,8 @@ export const getEligibleTrainerProfiles = async ({ orgId, session }) => {
     const approvedMemberships = await OrganizationMembership.find({
         org: orgId,
         role: "trainer",
-        status: "approved"
+        status: "approved",
+        endedAt: null
     })
         .select("_id user")
         .session(session || null)
@@ -117,7 +118,7 @@ export const getEligibleTrainerProfiles = async ({ orgId, session }) => {
     const activeUsers = await User.find({
         _id: { $in: approvedMemberships.map((membership) => membership.user) },
         status: "active",
-        platformRole: { $ne: "platform_admin" }
+        platformRole: "user"
     })
         .select("_id")
         .session(session || null)
@@ -129,9 +130,7 @@ export const getEligibleTrainerProfiles = async ({ orgId, session }) => {
         org: orgId,
         user: { $in: trainerUserIds },
         "approval.status": "approved",
-        "availability.status": {
-            $nin: ["unavailable", "on_leave"]
-        }
+        "availability.status": { $in: ["available", "limited"] }
     })
         .select(
             "_id org user professionalDetails approval availability completion competencySummary skills evidenceStats experience competencyRecomputedAt"

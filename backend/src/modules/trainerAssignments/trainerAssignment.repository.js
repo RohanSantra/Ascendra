@@ -104,7 +104,8 @@ export const getApprovedTrainerMembership = async ({
         org: orgId,
         user: userId,
         role: "trainer",
-        status: "approved"
+        status: "approved",
+        endedAt: null
     }).session(session || null);
 };
 
@@ -128,11 +129,19 @@ export const reserveTrainerCapacity = async ({
             _id: trainerProfileId,
             org: orgId,
             "approval.status": "approved",
-            "availability.status": { $nin: ["unavailable", "on_leave"] },
+            "availability.status": { $in: ["available", "limited"] },
             $expr: {
-                $lt: [
-                    "$availability.activeTrainings",
-                    "$availability.maxConcurrentTrainings"
+                $and: [
+                    { $isNumber: "$availability.activeTrainings" },
+                    { $isNumber: "$availability.maxConcurrentTrainings" },
+                    { $gte: ["$availability.activeTrainings", 0] },
+                    { $gte: ["$availability.maxConcurrentTrainings", 1] },
+                    {
+                        $lt: [
+                            "$availability.activeTrainings",
+                            "$availability.maxConcurrentTrainings"
+                        ]
+                    }
                 ]
             }
         },

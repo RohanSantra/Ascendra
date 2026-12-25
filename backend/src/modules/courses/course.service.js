@@ -20,6 +20,7 @@ import { getTrainerAssignmentById } from "../trainerAssignments/trainerAssignmen
 import Enrollment from "../enrollments/enrollment.model.js";
 
 import OrganizationMembership from "../organizationMemberships/organizationMembership.model.js";
+import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
 
 import { HTTP_STATUS, ERROR_CODES } from "../../core/constants/index.js";
 
@@ -263,6 +264,79 @@ const ensureCourseOwnership = ({ course, userId, role }) => {
 };
 
 /**
+ * Revalidates a trainer before creating a course from an assignment.
+ *
+ * @param {Object} params
+ * @param {string} params.orgId
+ * @param {string} params.userId
+ * @param {string} params.trainerProfileId
+ * @returns {Promise<void>}
+ */
+const ensureApprovedTrainerContext = async ({
+    orgId,
+    userId,
+    trainerProfileId
+}) => {
+    const [user, membership, trainerProfile] = await Promise.all([
+        User.findOne({
+            _id: userId,
+            status: "active",
+            platformRole: "user"
+        })
+            .select("_id")
+            .lean(),
+        OrganizationMembership.findOne({
+            org: orgId,
+            user: userId,
+            role: "trainer",
+            status: "approved",
+            endedAt: null
+        })
+            .select("_id")
+            .lean(),
+        TrainerProfile.findOne({
+            _id: trainerProfileId,
+            org: orgId,
+            user: userId,
+            "approval.status": "approved"
+        })
+            .select("_id")
+            .lean()
+    ]);
+
+    if (!user || !membership || !trainerProfile) {
+        throw createCourseError(
+            "An active trainer with an approved organization membership and trainer profile is required.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
+};
+
+const ensureApprovedTrainerProfile = async ({
+    orgId,
+    userId,
+    trainerProfileId
+}) => {
+    const trainerProfile = await TrainerProfile.findOne({
+        _id: trainerProfileId,
+        org: orgId,
+        user: userId,
+        "approval.status": "approved"
+    })
+        .select("_id")
+        .lean();
+
+    if (!trainerProfile) {
+        throw createCourseError(
+            "An approved trainer profile is required to manage this course.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
+};
+
+/**
  * Verifies that a trainee has an approved membership
  * in the requested organisation.
  *
@@ -454,8 +528,9 @@ export const createCourse = async ({
         );
     }
 
+    const trainerId = getReferenceId(assignment.trainer);
+    const trainerProfileId = getReferenceId(assignment.trainerProfile);
     if (role === "admin") {
-        const trainerId = getReferenceId(assignment.trainer);
         const [trainer, membership] = await Promise.all([
             User.findOne({
                 _id: trainerId,
@@ -468,15 +543,30 @@ export const createCourse = async ({
                 org: orgId,
                 user: trainerId,
                 role: "trainer",
-                status: "approved"
+                status: "approved",
+                endedAt: null
             })
         ]);
-        if (!trainer || !membership)
+
+        if (!trainer || !membership) {
             throw createCourseError(
                 "The assignment must have an active approved trainer in this organization.",
                 409,
                 "ASSIGNED_TRAINER_UNAVAILABLE"
             );
+        }
+
+        await ensureApprovedTrainerProfile({
+            orgId,
+            userId: trainerId,
+            trainerProfileId
+        });
+    } else {
+        await ensureApprovedTrainerContext({
+            orgId,
+            userId: trainerId,
+            trainerProfileId
+        });
     }
 
     const existingCourse = await getCourseByTrainerAssignment({
@@ -587,7 +677,6 @@ export const getCourse = async ({ orgId, courseId, userId, role }) => {
         userId,
         role
     });
-
     return course;
 };
 
@@ -721,7 +810,6 @@ export const editCourse = async ({
         userId,
         role
     });
-
     if (course.status !== "draft") {
         throw createCourseError(
             "Only draft courses can be edited.",
@@ -848,7 +936,6 @@ export const transitionCourseStatus = async ({
         userId,
         role
     });
-
     const allowedTransitions = COURSE_TRANSITIONS[course.status] || [];
 
     if (

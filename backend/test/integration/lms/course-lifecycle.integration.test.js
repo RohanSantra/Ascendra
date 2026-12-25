@@ -32,7 +32,7 @@ async function fixture() {
     await model("User").collection.insertMany(actors.map((key) => ({ _id: f[key], firstName: key, lastName: "Test", email: `${key}@example.test`, status: "active", platformRole: key === "platform" ? "platform_admin" : "user", platformPermissions: [] })));
     await model("Organization").collection.insertMany([f.org, f.orgB].map((org) => ({ _id: org, name: String(org), slug: String(org), status: "active", createdBy: f.admin })));
     await model("OrganizationMembership").collection.insertMany(actors.filter((key) => key !== "platform").map((key) => ({ org: f.org, user: f[key], role: key === "admin" ? "admin" : key.includes("Trainer") || key === "trainer" ? "trainer" : "trainee", status: "approved" })));
-    await model("TrainerProfile").collection.insertOne({ _id: f.profile, org: f.org, user: f.trainer, approvalStatus: "approved" });
+    await model("TrainerProfile").collection.insertOne({ _id: f.profile, org: f.org, user: f.trainer, approval: { status: "approved" } });
     await model("TrainingRequirement").collection.insertOne({ _id: f.requirement, org: f.org, title: "Approved training", status: "assigned" });
     await model("TrainerAssignment").collection.insertOne({ _id: f.assignment, org: f.org, trainer: f.trainer, trainerProfile: f.profile, requirement: f.requirement, status: "assigned" });
     await model("Course").collection.insertOne({ _id: f.course, org: f.org, trainer: f.trainer, trainerAssignment: oid(), title: "Legacy unlimited course", status: "published", curriculumEnabled: false });

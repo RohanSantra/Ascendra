@@ -70,7 +70,10 @@ const configureAssignmentCreation = (t, state) => {
     t.mock.method(TrainerProfile, "findOne", () => createQuery(state.profile));
     t.mock.method(OrganizationMembership, "findOne", () => createQuery(state.membership));
     t.mock.method(TrainerAssignment, "findOne", () => createQuery(state.existing));
-    t.mock.method(TrainerProfile, "findOneAndUpdate", () => Promise.resolve(state.reserved));
+    t.mock.method(TrainerProfile, "findOneAndUpdate", () => {
+        state.reserveCalls = (state.reserveCalls ?? 0) + 1;
+        return Promise.resolve(state.reserved);
+    });
     t.mock.method(TrainerAssignment, "create", async ([data]) => {
         if (state.createError) {
             throw state.createError;
@@ -165,6 +168,78 @@ test("assignment service validates the matching workflow and handles duplicate r
     assert.equal(result, state.assignment);
     assert.equal(state.createdData.trainer, trainerId);
     assert.equal(state.createdData.status, "assigned");
+});
+
+test("revalidates mandatory evidence before reserving trainer capacity", async (t) => {
+    const orgId = id();
+    const requirementId = id();
+    const matchRunId = id();
+    const trainerProfileId = id();
+    const trainerId = id();
+    const competencyId = id();
+    const state = {
+        requirement: {
+            _id: requirementId,
+            latestMatchRun: matchRunId,
+            competencies: [{
+                competency: competencyId,
+                minLevel: 3,
+                mustHave: true
+            }]
+        },
+        matchRun: {
+            requirement: requirementId,
+            results: [{
+                trainerProfile: trainerProfileId,
+                tier: "strong",
+                failedMustHave: []
+            }],
+            configSnapshot: new MatchingConfig({
+                weights: {
+                    competency: 1,
+                    skills: 0,
+                    qualification: 0,
+                    experience: 0,
+                    teaching: 0,
+                    certification: 0
+                },
+                thresholds: { strong: 0.8, partial: 0.5 }
+            }).toObject()
+        },
+        profile: {
+            _id: trainerProfileId,
+            user: trainerId,
+            competencySummary: [{
+                competency: competencyId,
+                levelNum: 3
+            }]
+        },
+        membership: { _id: id() },
+        existing: null,
+        reserved: { _id: trainerProfileId },
+        assignment: { _id: id(), status: "assigned" },
+        updatedRequirement: { _id: requirementId }
+    };
+    configureAssignmentCreation(t, state);
+
+    await assert.rejects(
+        () =>
+            createTrainerAssignment({
+                orgId,
+                requirementId,
+                matchRunId,
+                trainerProfileId,
+                assignedBy: id(),
+                startDate: new Date("2026-02-01"),
+                endDate: new Date("2026-02-02")
+            }),
+        (error) =>
+            error.statusCode === 409 &&
+            error.code === "MATCH_NOT_SUITABLE"
+    );
+
+    assert.equal(state.reserveCalls ?? 0, 0);
+    assert.equal(state.createdData, undefined);
 });
 
 test("assignment lifecycle services report missing and invalid transitions", async (t) => {

@@ -1294,6 +1294,33 @@ test("flags a trainer whose maximum concurrent training capacity is zero", () =>
     assert.equal(result.atCapacity, true);
 });
 
+test("treats missing or invalid capacity as unavailable for assignment", () => {
+    const result = evaluateTrainerMatch({
+        requirement: createRequirement({ minimumExperienceYears: 1 }),
+        config: createConfig({
+            weights: {
+                competency: 0,
+                skills: 0,
+                qualification: 0,
+                experience: 1,
+                teaching: 0,
+                certification: 0
+            }
+        }),
+        trainerProfile: createTrainerProfile({
+            availability: {
+                status: "available",
+                activeTrainings: 0,
+                maxConcurrentTrainings: undefined
+            }
+        }),
+        referenceDate
+    });
+
+    assert.equal(result.tier, "strong");
+    assert.equal(result.atCapacity, true);
+});
+
 test("rejects certification evidence with an invalid expiry date", () => {
     assert.equal(
         isEvidenceEligible(

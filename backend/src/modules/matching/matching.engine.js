@@ -760,7 +760,13 @@ const evaluateTrainerMatch = (params = {}) => {
     const availability = trainerProfile.availability ?? {};
     // Capacity is advisory during matching. The assignment operation must
     // enforce this limit atomically when a trainer is actually assigned.
+    const capacityIsValid =
+        Number.isSafeInteger(availability.activeTrainings) &&
+        availability.activeTrainings >= 0 &&
+        Number.isSafeInteger(availability.maxConcurrentTrainings) &&
+        availability.maxConcurrentTrainings >= 1;
     const atCapacity =
+        !capacityIsValid ||
         availability.activeTrainings >= availability.maxConcurrentTrainings;
     const explanation = [];
     explanation.push(`Matching score: ${(score * 100).toFixed(2)}%.`);
