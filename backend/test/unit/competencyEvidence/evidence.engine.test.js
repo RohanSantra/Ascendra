@@ -205,6 +205,17 @@ test("rejected evidence should receive zero trust weight", () => {
     assert.equal(getEvidenceTrustWeight(evidence), 0);
 });
 
+test("invalid verification statuses should not be eligible or trusted", () => {
+    const evidence = createEvidence({
+        verification: {
+            status: "invalid"
+        }
+    });
+
+    assert.equal(isEvidenceEligible(evidence), false);
+    assert.equal(getEvidenceTrustWeight(evidence), 0);
+});
+
 test("custom trust weights should be respected", () => {
     const evidence = createEvidence();
 

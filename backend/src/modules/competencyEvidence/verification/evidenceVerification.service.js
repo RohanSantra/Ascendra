@@ -9,6 +9,7 @@ import mongoose from "mongoose";
 import { recomputeTrainerEvidenceSummary } from "../domain/evidenceRecomputation.service.js";
 
 import CompetencyEvidence from "../submissions/competencyEvidence.model.js";
+import OrganizationMembership from "../../organizationMemberships/organizationMembership.model.js";
 
 import { HTTP_STATUS, ERROR_CODES } from "../../../core/constants/index.js";
 
@@ -75,6 +76,36 @@ const getReferenceId = (value) => {
     }
 
     return value._id ? value._id.toString() : value.toString();
+};
+
+/**
+ * Ensures that the reviewer has an active administrator membership in
+ * the organization that owns the evidence.
+ *
+ * @param {Object} params - Reviewer authorization parameters.
+ * @param {string} params.orgId - Organization ID.
+ * @param {string} params.adminId - Authenticated reviewer ID.
+ * @param {Object} params.session - MongoDB session.
+ * @returns {Promise<void>}
+ */
+const assertAuthorizedReviewer = async ({ orgId, adminId, session }) => {
+    const membership = await OrganizationMembership.findOne({
+        org: orgId,
+        user: adminId,
+        role: "admin",
+        status: "approved",
+        endedAt: null
+    })
+        .session(session)
+        .lean();
+
+    if (!membership) {
+        throw createVerificationError(
+            "An approved administrator membership in this organization is required.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
 };
 
 /**
@@ -238,6 +269,24 @@ const assertPendingEvidenceExists = async ({ evidenceId, orgId, session }) => {
 };
 
 /**
+ * Prevents a reviewer from verifying or rejecting their own submission.
+ *
+ * @param {Object} params - Evidence and reviewer parameters.
+ * @param {Object} params.evidence - Pending evidence document.
+ * @param {string} params.adminId - Authenticated reviewer ID.
+ * @returns {void}
+ */
+const assertReviewerIsNotSubmitter = ({ evidence, adminId }) => {
+    if (getReferenceId(evidence.user) === getReferenceId(adminId)) {
+        throw createVerificationError(
+            "Reviewers cannot review their own evidence.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
+};
+
+/**
  * @name listPendingEvidence
  * @description Retrieves pending evidence belonging to the
  * administrator's organization.
@@ -350,17 +399,21 @@ export const getPendingEvidenceById = async ({ evidenceId, orgId }) => {
  */
 export const approveEvidence = async ({ evidenceId, orgId, adminId }) => {
     return executeVerificationTransaction(async (session) => {
-        await assertPendingEvidenceExists({
+        await assertAuthorizedReviewer({ orgId, adminId, session });
+
+        const pendingEvidence = await assertPendingEvidenceExists({
             evidenceId,
             orgId,
             session
         });
+        assertReviewerIsNotSubmitter({ evidence: pendingEvidence, adminId });
 
         const evidence = await populateEvidenceForReview(
             CompetencyEvidence.findOneAndUpdate(
                 {
                     _id: evidenceId,
                     org: orgId,
+                    user: { $ne: adminId },
                     isDeleted: false,
                     supersededBy: null,
                     "verification.status": "self_reported"
@@ -370,6 +423,8 @@ export const approveEvidence = async ({ evidenceId, orgId, adminId }) => {
                         "verification.status": "verified",
                         "verification.verifiedBy": adminId,
                         "verification.verifiedAt": new Date(),
+                        "verification.rejectedBy": null,
+                        "verification.rejectedAt": null,
                         "verification.rejectionReason": null
                     }
                 },
@@ -419,17 +474,21 @@ export const rejectEvidence = async ({
     reason
 }) => {
     return executeVerificationTransaction(async (session) => {
-        await assertPendingEvidenceExists({
+        await assertAuthorizedReviewer({ orgId, adminId, session });
+
+        const pendingEvidence = await assertPendingEvidenceExists({
             evidenceId,
             orgId,
             session
         });
+        assertReviewerIsNotSubmitter({ evidence: pendingEvidence, adminId });
 
         const evidence = await populateEvidenceForReview(
             CompetencyEvidence.findOneAndUpdate(
                 {
                     _id: evidenceId,
                     org: orgId,
+                    user: { $ne: adminId },
                     isDeleted: false,
                     supersededBy: null,
                     "verification.status": "self_reported"

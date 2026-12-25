@@ -720,3 +720,116 @@ test("Phase 6: deletion invalidates a suitable provisional result without rewrit
     );
     assert.equal(await model("TrainerAssignment").countDocuments(), 0);
 });
+
+test("Phase 7: evidence review is tenant-authorized, not self-reviewable, and retains audit history", async () => {
+    const f = await fixture(),
+        c = await catalog(f),
+        pending = await submit(f, c);
+
+    expect(
+        await api(f, `/evidence/verification/${pending.id}/approve`, {
+            actor: "trainer",
+            method: "PATCH"
+        }),
+        403
+    );
+    expect(
+        await api(f, `/evidence/verification/${pending.id}/approve`, {
+            actor: "admin",
+            org: f.orgB,
+            method: "PATCH"
+        }),
+        403
+    );
+
+    const selfOwnedEvidence = await model("CompetencyEvidence").create({
+        org: f.org,
+        user: f.admin,
+        trainerProfile: f.profile,
+        type: "qualification",
+        competencies: [c.competency],
+        skills: [c.skill],
+        title: "Admin-owned legacy evidence",
+        verification: { status: "self_reported" }
+    });
+    expect(
+        await api(
+            f,
+            `/evidence/verification/${selfOwnedEvidence._id}/approve`,
+            { actor: "admin", method: "PATCH" }
+        ),
+        403
+    );
+    assert.equal(
+        (
+            await model("CompetencyEvidence")
+                .findById(selfOwnedEvidence._id)
+                .lean()
+        ).verification.status,
+        "self_reported"
+    );
+
+    const approvedEvidence = await submit(f, c),
+        rejectedEvidence = await submit(f, c);
+    expect(
+        await api(
+            f,
+            `/evidence/verification/${approvedEvidence.id}/approve`,
+            { actor: "admin", method: "PATCH" }
+        )
+    );
+    expect(
+        await api(
+            f,
+            `/evidence/verification/${rejectedEvidence.id}/reject`,
+            {
+                actor: "admin",
+                method: "PATCH",
+                body: { reason: "Issuer could not validate the credential." }
+            }
+        )
+    );
+
+    const history = await model("AuditLog")
+        .find({
+            action: {
+                $in: [
+                    "competency_evidence.verified",
+                    "competency_evidence.rejected"
+                ]
+            }
+        })
+        .lean();
+    assert.equal(history.length, 2);
+    assert.deepEqual(
+        history
+            .map((entry) => entry.action)
+            .sort(),
+        ["competency_evidence.rejected", "competency_evidence.verified"]
+    );
+    for (const event of history) {
+        assert.equal(String(event.organizationId), String(f.org));
+        assert.equal(String(event.actorId), String(f.admin));
+        assert.equal(event.status, "success");
+    }
+
+    expect(
+        await api(f, `/evidence/verification/${approvedEvidence.id}/reject`, {
+            actor: "admin",
+            method: "PATCH",
+            body: { reason: "A second review must not overwrite history." }
+        }),
+        409
+    );
+    assert.equal(
+        await model("AuditLog").countDocuments({
+            action: {
+                $in: [
+                    "competency_evidence.verified",
+                    "competency_evidence.rejected"
+                ]
+            }
+        }),
+        2
+    );
+});

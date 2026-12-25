@@ -126,11 +126,21 @@ const submitQualificationEvidence = async ({
  * Creates an administrator for verification tests.
  */
 const createTestAdmin = async (email = "admin@example.com") => {
-    return User.create({
+    const admin = await User.create({
         firstName: "Test",
         lastName: "Admin",
         email
     });
+
+    await OrganizationMembership.create({
+        org: organization._id,
+        user: admin._id,
+        role: "admin",
+        status: "approved",
+        joinedAt: new Date()
+    });
+
+    return admin;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -564,6 +574,64 @@ test(
 /* -------------------------------------------------------------------------- */
 /* Evidence rejection                                                         */
 /* -------------------------------------------------------------------------- */
+
+test("requires an approved organization admin and prevents self-review", async () => {
+    const evidence = await submitQualificationEvidence();
+
+    await assert.rejects(
+        approveEvidence({
+            evidenceId: evidence.id,
+            orgId: organization._id,
+            adminId: trainer._id
+        }),
+        (error) => {
+            assert.equal(error.statusCode, 403);
+            assert.equal(error.code, "RESOURCE_ACCESS_DENIED");
+            return true;
+        }
+    );
+
+    const admin = await createTestAdmin("evidence-self-review@example.com");
+    const selfOwnedEvidence = await CompetencyEvidence.create({
+        org: organization._id,
+        user: admin._id,
+        trainerProfile: trainerProfile._id,
+        type: "qualification",
+        competencies: [competency._id],
+        skills: [skill._id],
+        title: "Admin-owned evidence",
+        verification: { status: "self_reported" }
+    });
+
+    for (const review of [
+        () =>
+            approveEvidence({
+                evidenceId: selfOwnedEvidence._id,
+                orgId: organization._id,
+                adminId: admin._id
+            }),
+        () =>
+            rejectEvidence({
+                evidenceId: selfOwnedEvidence._id,
+                orgId: organization._id,
+                adminId: admin._id,
+                reason: "Self-review must not be allowed."
+            })
+    ]) {
+        await assert.rejects(review, (error) => {
+            assert.equal(error.statusCode, 403);
+            assert.equal(error.code, "RESOURCE_ACCESS_DENIED");
+            return true;
+        });
+    }
+
+    const unchangedEvidence = await CompetencyEvidence.findById(
+        selfOwnedEvidence._id
+    ).lean();
+    assert.equal(unchangedEvidence.verification.status, "self_reported");
+    assert.equal(unchangedEvidence.verification.verifiedBy, null);
+    assert.equal(unchangedEvidence.verification.rejectedBy, null);
+});
 
 test(
     "rejects pending evidence and excludes it from competency calculations",
