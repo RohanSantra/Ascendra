@@ -98,6 +98,24 @@ describe("RoleGuard", () => {
     expect(screen.getByText("Platform page")).toBeInTheDocument();
   });
 
+  it("allows platform administrators on explicitly shared organization routes", () => {
+    access.current = {
+      membership: null,
+      memberships: [],
+      isPlatformAdmin: true,
+      isPending: true,
+      isError: false
+    };
+
+    renderGuard(
+      <RoleGuard allowedRoles={["admin"]} allowPlatformAdmin>
+        <p>Shared operations page</p>
+      </RoleGuard>
+    );
+
+    expect(screen.getByText("Shared operations page")).toBeInTheDocument();
+  });
+
   it("does not grant organization access when no active membership is selected", () => {
     access.current = {
       membership: null,

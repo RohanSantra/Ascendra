@@ -13,12 +13,14 @@ import { SessionLoading } from "./SessionLoading.jsx";
  * @param {{
  *   allowedRoles?: Array<"admin" | "trainer" | "trainee">,
  *   platformAdminOnly?: boolean,
+ *   allowPlatformAdmin?: boolean,
  *   children?: import("react").ReactNode
  * }} props
  */
 export function RoleGuard({
   allowedRoles = [],
   platformAdminOnly = false,
+  allowPlatformAdmin = false,
   children
 }) {
   const authStatus = useAuthStore((state) => state.status);
@@ -42,8 +44,13 @@ export function RoleGuard({
     );
   }
 
-  if (isPlatformAdmin)
-    return <Navigate to="/workspace/platform-dashboard" replace />;
+  if (isPlatformAdmin) {
+    return allowPlatformAdmin ? (
+      (children ?? <Outlet />)
+    ) : (
+      <Navigate to="/workspace/platform-dashboard" replace />
+    );
+  }
 
   if (isPending) {
     return <SessionLoading />;

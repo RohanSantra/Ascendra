@@ -522,10 +522,6 @@ const router = createBrowserRouter(
           <Route path="videos/:videoId" element={<VideoViewerPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route
-            path="notification-operations"
-            element={<NotificationOperationsPage />}
-          />
-          <Route
             path="professional-profile"
             element={<ProfessionalProfilePage />}
           />
@@ -558,11 +554,6 @@ const router = createBrowserRouter(
 
           <Route path="account-settings" element={<AccountSettingsPage />} />
 
-          <Route
-            path="organization-profile"
-            element={<OrganizationProfilePage />}
-          />
-
           {/* Platform administrator */}
           <Route element={<RoleGuard platformAdminOnly />}>
             <Route path="platform-users" element={<PlatformUsersPage />} />
@@ -591,7 +582,13 @@ const router = createBrowserRouter(
           </Route>
 
           {/* Organization administrator */}
-          <Route element={<RoleGuard allowedRoles={ADMIN_ONLY} />}>
+          <Route
+            element={<RoleGuard allowedRoles={ADMIN_ONLY} allowPlatformAdmin />}
+          >
+            <Route
+              path="notification-operations"
+              element={<NotificationOperationsPage />}
+            />
             <Route path="organization-settings" element={<SettingsPage />} />
             <Route
               path="membership-requests"
@@ -696,6 +693,10 @@ const router = createBrowserRouter(
 
           {/* Features accessible to all approved organization members */}
           <Route element={<RoleGuard allowedRoles={ALL_ORGANIZATION_ROLES} />}>
+            <Route
+              path="organization-profile"
+              element={<OrganizationProfilePage />}
+            />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="certificates" element={<CertificatesPage />} />
             <Route path="course-materials" element={<CourseMaterialsPage />} />
