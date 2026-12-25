@@ -22,6 +22,7 @@ import CalendarEvent from "../../../src/modules/calendar/calendarEvent.model.js"
 import app from "../../../src/app.js";
 import Session from "../../../src/modules/sessions/session.model.js";
 import AuditLog from "../../../src/modules/auditLogs/auditLog.model.js";
+import PlatformSettings from "../../../src/modules/settings/platformSettings.model.js";
 import { generateAccessToken } from "../../../src/modules/auth/auth.utils.js";
 import { administerUser, listPlatformUsers } from "../../../src/modules/users/administration/userAdministration.service.js";
 import { createAssessment, getAssessment } from "../../../src/modules/assessments/assessment/assessment.service.js";
@@ -78,7 +79,7 @@ function request(_app) {
             }
         }; return chain;
     };
-    return { get: (path) => endpoint("GET", path), post: (path) => endpoint("POST", path), patch: (path) => endpoint("PATCH", path) };
+    return { get: (path) => endpoint("GET", path), post: (path) => endpoint("POST", path), patch: (path) => endpoint("PATCH", path), put: (path) => endpoint("PUT", path) };
 }
 const oid = () => new mongoose.Types.ObjectId();
 async function token(userId) {
@@ -472,11 +473,89 @@ test("user administration protects platform permissions, last governance adminis
     await assert.rejects(administerUser(actor, String(f.platform), { status: "suspended", reason: "Testing self lockout rule." }), { code: "SELF_LOCKOUT_DENIED" });
     await assert.rejects(administerUser(actor, String(f.platform), { platformPermissions: [], reason: "Removing governance rights." }), { code: "SELF_LOCKOUT_DENIED" });
     await assert.rejects(administerUser(actor, String(f.trainee), { platformRole: "platform_admin", reason: "Attempting incompatible roles." }), { code: "TENANT_IDENTITY_CONFLICT" });
-    await token(f.trainee);
+    const traineeToken = await token(f.trainee);
     await administerUser(actor, String(f.trainee), { status: "suspended", reason: "Account access temporarily suspended." });
     assert.equal(await Session.countDocuments({ user: f.trainee, isActive: true }), 0);
+    await request(app)
+        .get("/api/v1/memberships/me")
+        .set("Authorization", `Bearer ${traineeToken}`)
+        .expect(401);
     const directory = await listPlatformUsers({ search: "Learning", page: 1, limit: 10 });
     assert.equal(directory.items.length, 1); assert.equal(directory.items[0].passwordHash, undefined);
+});
+test("platform settings require explicit permission, audit changes, and close organization applications", async () => {
+    const f = await fixture();
+    await PlatformSettings.collection.insertOne({
+        key: "platform",
+        revision: 0,
+        supportEmail: "",
+        issueCategories: ["security", "privacy", "data_exposure", "misconduct"],
+        allowOrganizationApplications: true
+    });
+
+    const ordinaryPlatformAdminToken = await token(f.platformOther);
+    const organizationAdminToken = await token(f.admin);
+    const applicantToken = await token(f.trainee);
+    const settingsBody = {
+        expectedRevision: 0,
+        supportEmail: "support@example.test",
+        issueCategories: ["security", "privacy", "data_exposure", "misconduct"],
+        allowOrganizationApplications: false
+    };
+
+    const visibleSettings = await request(app)
+        .get("/api/v1/settings/platform")
+        .set("Authorization", `Bearer ${ordinaryPlatformAdminToken}`)
+        .expect(200);
+    assert.equal(typeof visibleSettings.body.data.mediaConfigured, "boolean");
+    assert.equal(visibleSettings.body.data.CLOUDINARY_API_SECRET, undefined);
+
+    await request(app)
+        .put("/api/v1/settings/platform")
+        .set("Authorization", `Bearer ${ordinaryPlatformAdminToken}`)
+        .send(settingsBody)
+        .expect(403);
+    await request(app)
+        .get("/api/v1/settings/platform")
+        .set("Authorization", `Bearer ${organizationAdminToken}`)
+        .expect(403);
+
+    await User.collection.updateOne(
+        { _id: f.platform },
+        { $set: { platformPermissions: ["manage_settings"] } }
+    );
+    const settingsAdminToken = await token(f.platform);
+    await request(app)
+        .put("/api/v1/settings/platform")
+        .set("Authorization", `Bearer ${settingsAdminToken}`)
+        .send(settingsBody)
+        .expect(200);
+
+    const stored = await PlatformSettings.findOne({ key: "platform" }).lean();
+    assert.equal(stored.revision, 1);
+    assert.equal(stored.allowOrganizationApplications, false);
+    assert.equal(
+        await AuditLog.countDocuments({
+            scope: "platform",
+            action: "settings.platform.updated"
+        }),
+        1
+    );
+    await request(app)
+        .get("/api/v1/audit-logs/platform?action=settings.platform.updated")
+        .set("Authorization", `Bearer ${ordinaryPlatformAdminToken}`)
+        .expect(200);
+    await request(app)
+        .get("/api/v1/audit-logs/platform")
+        .set("Authorization", `Bearer ${organizationAdminToken}`)
+        .expect(403);
+
+    const closedApplication = await request(app)
+        .post("/api/v1/organizations/applications")
+        .set("Authorization", `Bearer ${applicantToken}`)
+        .send({})
+        .expect(403);
+    assert.equal(closedApplication.body.error.code, "APPLICATIONS_CLOSED");
 });
 test("published curriculum and audit records reject ordinary mutation", async () => {
     const f = await fixture();
@@ -638,6 +717,154 @@ test("announcement publication fans out once to its audience without notifying i
         [String(f.trainee), String(f.trainer)].sort()
     );
 });
+test("organization announcements enforce publisher roles, audience, expiry, and tenant scope", async () => {
+    const f = await fixture();
+    const otherTrainee = oid();
+    await User.collection.insertOne({
+        _id: otherTrainee,
+        firstName: "Other",
+        lastName: "Learner",
+        email: "other-learner@example.test",
+        status: "active",
+        platformRole: "user"
+    });
+    await OrganizationMembership.collection.insertOne({
+        org: f.otherOrg,
+        user: otherTrainee,
+        role: "trainee",
+        status: "approved"
+    });
+
+    const audienceAnnouncements = await Announcement.create([
+        {
+            org: f.org,
+            title: "Everyone",
+            message: "Visible to all organization members.",
+            audience: "everyone",
+            status: "published",
+            publishedAt: new Date(),
+            createdBy: f.admin
+        },
+        {
+            org: f.org,
+            title: "Trainers",
+            message: "Visible to trainers only.",
+            audience: "trainers",
+            status: "published",
+            publishedAt: new Date(),
+            createdBy: f.admin
+        },
+        {
+            org: f.org,
+            title: "Trainees",
+            message: "Visible to trainees only.",
+            audience: "trainees",
+            status: "published",
+            publishedAt: new Date(),
+            createdBy: f.admin
+        },
+        {
+            org: f.org,
+            title: "Expired",
+            message: "This notice has expired.",
+            audience: "trainees",
+            status: "published",
+            publishedAt: new Date(),
+            expiresAt: new Date(Date.now() - 1000),
+            createdBy: f.admin
+        }
+    ]);
+    const otherAnnouncement = await Announcement.create({
+        org: f.otherOrg,
+        title: "Other tenant",
+        message: "This notice belongs to another organization.",
+        audience: "everyone",
+        status: "published",
+        publishedAt: new Date(),
+        createdBy: f.admin
+    });
+
+    const traineeToken = await token(f.trainee);
+    const trainerToken = await token(f.trainer);
+    const adminToken = await token(f.admin);
+    const otherTraineeToken = await token(otherTrainee);
+    const organizationHeader = String(f.org);
+    const announcementPayload = {
+        title: "New training details",
+        message: "Please review the updated training details."
+    };
+
+    for (const bearer of [traineeToken, trainerToken]) {
+        await request(app)
+            .post("/api/v1/announcements")
+            .set("Authorization", `Bearer ${bearer}`)
+            .set("X-Organization-Id", organizationHeader)
+            .send(announcementPayload)
+            .expect(403);
+    }
+
+    const created = await request(app)
+        .post("/api/v1/announcements")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .set("X-Organization-Id", organizationHeader)
+        .send(announcementPayload)
+        .expect(201);
+    const draftId = created.body.data._id;
+
+    for (const bearer of [traineeToken, trainerToken]) {
+        await request(app)
+            .patch(`/api/v1/announcements/${draftId}/publish`)
+            .set("Authorization", `Bearer ${bearer}`)
+            .set("X-Organization-Id", organizationHeader)
+            .expect(403);
+    }
+
+    await request(app)
+        .patch(`/api/v1/announcements/${draftId}/publish`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .set("X-Organization-Id", organizationHeader)
+        .expect(200);
+
+    const traineeList = await request(app)
+        .get("/api/v1/announcements")
+        .set("Authorization", `Bearer ${traineeToken}`)
+        .set("X-Organization-Id", organizationHeader)
+        .expect(200);
+    assert.deepEqual(
+        traineeList.body.data.map(({ title }) => title).sort(),
+        ["Everyone", "Trainees", "New training details"].sort()
+    );
+
+    const trainerList = await request(app)
+        .get("/api/v1/announcements")
+        .set("Authorization", `Bearer ${trainerToken}`)
+        .set("X-Organization-Id", organizationHeader)
+        .expect(200);
+    assert.deepEqual(
+        trainerList.body.data.map(({ title }) => title).sort(),
+        ["Everyone", "Trainers", "New training details"].sort()
+    );
+
+    const otherTenantList = await request(app)
+        .get("/api/v1/announcements")
+        .set("Authorization", `Bearer ${otherTraineeToken}`)
+        .set("X-Organization-Id", String(f.otherOrg))
+        .expect(200);
+    assert.deepEqual(
+        otherTenantList.body.data.map(({ title }) => title),
+        ["Other tenant"]
+    );
+    await request(app)
+        .get(`/api/v1/announcements/${audienceAnnouncements[0]._id}`)
+        .set("Authorization", `Bearer ${otherTraineeToken}`)
+        .set("X-Organization-Id", String(f.otherOrg))
+        .expect(404);
+    await request(app)
+        .get(`/api/v1/announcements/${otherAnnouncement._id}`)
+        .set("Authorization", `Bearer ${traineeToken}`)
+        .set("X-Organization-Id", organizationHeader)
+        .expect(404);
+});
 test("self-reported competency evidence notifies organization reviewers", async () => {
     const f = await fixture();
     const profileId = oid();
@@ -732,10 +959,34 @@ test("restricted escalation copies only the authorized summary and excludes ordi
 });
 test("platform communication fans out to active accounts once and failed audience jobs resume safely", async () => {
     const f = await fixture();
+    const ordinaryAdminToken = await token(f.platformOther);
+    const organizationAdminToken = await token(f.admin);
+    const trainerToken = await token(f.trainer);
+    const traineeToken = await token(f.trainee);
+    const communication = {
+        title: "Scheduled maintenance",
+        message: "Service maintenance is planned for the announced window.",
+        kind: "maintenance"
+    };
+
+    for (const bearer of [
+        ordinaryAdminToken,
+        organizationAdminToken,
+        trainerToken,
+        traineeToken
+    ]) {
+        await request(app)
+            .post("/api/v1/notification-operations/communications?scope=platform")
+            .set("Authorization", `Bearer ${bearer}`)
+            .send(communication)
+            .expect(403);
+    }
+    assert.equal(await NotificationFanout.countDocuments(), 0);
+
     await User.collection.updateOne({ _id: f.platform }, { $set: { platformPermissions: ["manage_settings"] } });
     await User.collection.updateOne({ _id: f.platformOther }, { $set: { status: "suspended" } });
     const bearer = await token(f.platform);
-    await request(app).post("/api/v1/notification-operations/communications?scope=platform").set("Authorization", `Bearer ${bearer}`).send({ title: "Scheduled maintenance", message: "Service maintenance is planned for the announced window.", kind: "maintenance" }).expect(201);
+    await request(app).post("/api/v1/notification-operations/communications?scope=platform").set("Authorization", `Bearer ${bearer}`).send(communication).expect(201);
     await processNotificationFanout({ limit: 10, batchSize: 2 });
     assert.equal(await NotificationDelivery.countDocuments({ eventKey: /^platform-communication:/, org: null }), 4);
     const job = await NotificationFanout.findOne().lean();

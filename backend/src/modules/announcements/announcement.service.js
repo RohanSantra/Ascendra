@@ -29,6 +29,28 @@ const createAnnouncementError = (message, statusCode, code) => {
     return new AppError(message, statusCode, code);
 };
 
+const requireOrganizationRole = (role) => {
+    if (!["admin", "trainer", "trainee"].includes(role)) {
+        throw createAnnouncementError(
+            "Organization authorization is required.",
+            HTTP_STATUS.FORBIDDEN,
+            "ANNOUNCEMENT_ROLE_REQUIRED"
+        );
+    }
+};
+
+const requireOrganizationAdmin = (role) => {
+    requireOrganizationRole(role);
+
+    if (role !== "admin") {
+        throw createAnnouncementError(
+            "Organization administrator permission is required.",
+            HTTP_STATUS.FORBIDDEN,
+            "ANNOUNCEMENT_ADMIN_REQUIRED"
+        );
+    }
+};
+
 /**
  * Validates a MongoDB ObjectId.
  *
@@ -75,10 +97,13 @@ const validateAnnouncementReferences = ({ orgId, announcementId, userId }) => {
 export const createOrganizationAnnouncement = async ({
     orgId,
     userId,
+    role,
     title,
     message,
     audience = "everyone"
 }) => {
+    requireOrganizationAdmin(role);
+
     validateAnnouncementReferences({
         orgId,
         userId
@@ -112,6 +137,8 @@ export const getOrganizationAnnouncement = async ({
     announcementId,
     role
 }) => {
+    requireOrganizationRole(role);
+
     validateAnnouncementReferences({
         orgId,
         announcementId
@@ -174,6 +201,7 @@ export const listOrganizationAnnouncements = async ({
     pagination = {},
     sort = {}
 }) => {
+    requireOrganizationRole(role);
     validateAnnouncementReferences({ orgId });
 
     const safeFilters = {
@@ -190,6 +218,7 @@ export const listOrganizationAnnouncements = async ({
         safeFilters.audience = {
             $in: allowedAudiences
         };
+        safeFilters.excludeExpired = true;
     }
 
     return getAnnouncements({
@@ -217,8 +246,11 @@ export const editOrganizationAnnouncement = async ({
     orgId,
     announcementId,
     userId,
+    role,
     updates
 }) => {
+    requireOrganizationAdmin(role);
+
     validateAnnouncementReferences({
         orgId,
         announcementId,
@@ -278,8 +310,11 @@ export const editOrganizationAnnouncement = async ({
 export const publishOrganizationAnnouncement = async ({
     orgId,
     announcementId,
-    userId
+    userId,
+    role
 }) => {
+    requireOrganizationAdmin(role);
+
     validateAnnouncementReferences({
         orgId,
         announcementId,
@@ -342,8 +377,11 @@ export const publishOrganizationAnnouncement = async ({
 export const archiveOrganizationAnnouncement = async ({
     orgId,
     announcementId,
-    userId
+    userId,
+    role
 }) => {
+    requireOrganizationAdmin(role);
+
     validateAnnouncementReferences({
         orgId,
         announcementId,

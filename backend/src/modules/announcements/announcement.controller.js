@@ -27,6 +27,7 @@ export const createAnnouncementController = asyncHandler(async (req, res) => {
     const announcement = await createOrganizationAnnouncement({
         orgId: req.user.orgId,
         userId: req.user.userId,
+        role: req.organizationMembership.role,
         ...req.validated.body
     });
 
@@ -103,6 +104,7 @@ export const updateAnnouncementController = asyncHandler(async (req, res) => {
         orgId: req.user.orgId,
         announcementId: req.validated.params.announcementId,
         userId: req.user.userId,
+        role: req.organizationMembership.role,
         updates: req.validated.body
     });
 
@@ -124,7 +126,8 @@ export const publishAnnouncementController = asyncHandler(async (req, res) => {
     const announcement = await publishOrganizationAnnouncement({
         orgId: req.user.orgId,
         announcementId: req.validated.params.announcementId,
-        userId: req.user.userId
+        userId: req.user.userId,
+        role: req.organizationMembership.role
     });
 
     return ApiResponse.ok(
@@ -145,7 +148,8 @@ export const archiveAnnouncementController = asyncHandler(async (req, res) => {
     const announcement = await archiveOrganizationAnnouncement({
         orgId: req.user.orgId,
         announcementId: req.validated.params.announcementId,
-        userId: req.user.userId
+        userId: req.user.userId,
+        role: req.organizationMembership.role
     });
 
     return ApiResponse.ok(

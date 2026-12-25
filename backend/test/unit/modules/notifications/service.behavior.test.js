@@ -12,6 +12,7 @@ import {
     markAllUserNotificationsAsRead,
     getUnreadNotificationCount
 } from "../../../../src/modules/notifications/notification.service.js";
+import { queuePlatformCommunication } from "../../../../src/modules/notifications/operations/notificationOperations.service.js";
 
 const id = () => new mongoose.Types.ObjectId();
 
@@ -266,6 +267,7 @@ test("notification service delegates read-all and unread count operations", asyn
         updateFilter = filter;
         return { matchedCount: 2, modifiedCount: 2 };
     });
+
     t.mock.method(Notification, "countDocuments", (filter) => {
         countFilter = filter;
         return query(2);
@@ -296,4 +298,39 @@ test("notification service delegates read-all and unread count operations", asyn
         () => getUnreadNotificationCount({ orgId: "bad", userId }),
         (error) => error.statusCode === 400
     );
+});
+
+test("platform communications require platform scope and explicit settings permission", async () => {
+    const communication = {
+        title: "Scheduled maintenance",
+        message: "Service maintenance is planned for the announced window.",
+        kind: "maintenance"
+    };
+
+    for (const request of [
+        {
+            validated: { query: { scope: "organization" } },
+            user: { platformRole: "user", platformPermissions: [] },
+            organizationMembership: { role: "admin" }
+        },
+        {
+            validated: { query: { scope: "platform" } },
+            user: { platformRole: "user", platformPermissions: [] }
+        },
+        {
+            validated: { query: { scope: "platform" } },
+            user: {
+                platformRole: "platform_admin",
+                platformPermissions: ["manage_administrators"]
+            }
+        }
+    ]) {
+        await assert.rejects(
+            () => queuePlatformCommunication({ request, communication }),
+            {
+                statusCode: 403,
+                code: "PLATFORM_COMMUNICATION_FORBIDDEN"
+            }
+        );
+    }
 });

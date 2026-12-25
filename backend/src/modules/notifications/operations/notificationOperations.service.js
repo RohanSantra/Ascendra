@@ -21,6 +21,20 @@ import {
     findNotificationFanoutForRetry
 } from "./notificationOperations.repository.js";
 
+function requirePlatformCommunicationPermission(request) {
+    if (
+        request?.validated?.query?.scope !== "platform" ||
+        request.user?.platformRole !== "platform_admin" ||
+        !request.user.platformPermissions?.includes("manage_settings")
+    ) {
+        throw new AppError(
+            "Platform communication permission required.",
+            403,
+            "PLATFORM_COMMUNICATION_FORBIDDEN"
+        );
+    }
+}
+
 /**
  * @name recordNotificationOperationsAudit
  * @description Records a notification operations audit event using the
@@ -183,6 +197,8 @@ export async function retryNotificationFanout({ request, id, reason }) {
  * @returns {Promise<object>} Queued communication event identifier.
  */
 export async function queuePlatformCommunication({ request, communication }) {
+    requirePlatformCommunicationPermission(request);
+
     const session = await mongoose.startSession();
     const eventKey = `platform-communication:${randomUUID()}`;
 

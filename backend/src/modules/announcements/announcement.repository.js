@@ -65,7 +65,7 @@ export const getAnnouncements = async ({
     pagination = {},
     sort = {}
 }) => {
-    const { status, audience } = filters;
+    const { status, audience, excludeExpired } = filters;
 
     const { page = 1, limit = 20 } = pagination;
 
@@ -81,6 +81,10 @@ export const getAnnouncements = async ({
 
     if (audience) {
         query.audience = audience;
+    }
+
+    if (excludeExpired) {
+        query.$or = [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }];
     }
 
     const allowedSortFields = [
