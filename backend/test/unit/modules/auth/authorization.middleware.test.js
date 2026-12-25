@@ -162,6 +162,63 @@ test("attaches approved membership authorization context", async (t) => {
     assert.equal(request.organizationMembership.role, "trainer");
 });
 
+test("does not accept an approved membership from another organization", async (t) => {
+    const userId = new mongoose.Types.ObjectId().toString();
+    const organizationId = new mongoose.Types.ObjectId().toString();
+    const otherOrganizationId = new mongoose.Types.ObjectId().toString();
+    const request = createRequest({
+        user: { userId },
+        organizationId
+    });
+    mockOrganization(t, { _id: organizationId, status: "active" });
+
+    const memberships = [
+        {
+            _id: new mongoose.Types.ObjectId(),
+            org: otherOrganizationId,
+            user: userId,
+            status: "approved",
+            role: "admin"
+        }
+    ];
+
+    t.mock.method(OrganizationMembership, "findOne", (filter) => {
+        const membership = memberships.find(
+            (candidate) =>
+                (!filter.org || String(candidate.org) === String(filter.org)) &&
+                (!filter.user || String(candidate.user) === String(filter.user))
+        );
+
+        return createQuery(membership ?? null);
+    });
+
+    const error = await runMiddleware(loadOrganizationMembership, request);
+
+    assert.equal(error.statusCode, 403);
+    assert.equal(error.code, "ORGANIZATION_MEMBERSHIP_REQUIRED");
+    assert.equal(request.user.orgId, undefined);
+});
+
+test("rejects an approved membership that has already ended", async (t) => {
+    const request = createRequest();
+    const organizationId = request.get("X-Organization-Id");
+    mockOrganization(t, { _id: organizationId, status: "active" });
+    mockMembership(t, {
+        _id: new mongoose.Types.ObjectId(),
+        org: organizationId,
+        user: request.user.userId,
+        status: "approved",
+        endedAt: new Date(),
+        role: "admin"
+    });
+
+    const error = await runMiddleware(loadOrganizationMembership, request);
+
+    assert.equal(error.statusCode, 403);
+    assert.equal(error.code, "ORGANIZATION_MEMBERSHIP_SUSPENDED");
+    assert.equal(request.user.orgId, undefined);
+});
+
 test("validates organization roles and permits only explicitly allowed roles", () => {
     assert.throws(() => authorizeRoles(), /at least one valid organization role/);
     assert.throws(
