@@ -4,10 +4,7 @@ import { DirectUploadField } from "@/components/shared/DirectUploadField.jsx";
 import { createDirectUploadTask } from "@/lib/api/directUpload.js";
 import { listOrganizationApplicationDocuments } from "@/features/organizations/api/organizationApplicationDocuments.api.js";
 
-export function ApplicationDocuments({
-  organizationId,
-  status = "pending"
-}) {
+export function ApplicationDocuments({ organizationId, status = "pending" }) {
   const client = useQueryClient();
   const key = ["organization-application-documents", organizationId];
   const query = useQuery({
@@ -16,15 +13,15 @@ export function ApplicationDocuments({
     queryFn: () => listOrganizationApplicationDocuments(organizationId)
   });
   const base = `/organizations/applications/${organizationId}/documents/upload`;
-  const canUpload = status === "draft";
+  const canUpload = status === "pending";
   return (
     <section className="border-border space-y-4 border-t pt-5">
       <div>
         <h2 className="text-sm font-semibold">Supporting documents</h2>
         <p className="text-muted-foreground mt-1 text-sm">
           {canUpload
-            ? "Add registration records, accreditation, authorization letters, or other supporting evidence before submission."
-            : "Submitted documents are read-only while the application is pending, approved, or rejected."}
+            ? "Add optional registration records, accreditation, authorization letters, or other supporting evidence while the application is pending review."
+            : "Submitted documents are read-only after the application has been reviewed."}
         </p>
       </div>
       {canUpload ? (

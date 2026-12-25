@@ -221,6 +221,7 @@ test("organization review and lifecycle controllers persist decisions", async (t
         slug: "north",
         status: "pending",
         logo: null,
+        reviewHistory: [],
         save: async () => {}
     };
     const membership = {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { organizationApplicationSchema } from "@/features/organizations/schemas/organization.schema.js";
+import {
+  organizationApplicationResubmissionSchema,
+  organizationApplicationSchema
+} from "@/features/organizations/schemas/organization.schema.js";
 
 const application = {
   name: "Example Organization",
@@ -36,6 +39,18 @@ describe("organization application schema", () => {
       organizationApplicationSchema.safeParse({
         ...application,
         logo: { ...logo, size: 5 * 1024 * 1024 + 1 }
+      }).success
+    ).toBe(false);
+  });
+
+  it("allows rejected applications to change details without accepting a replacement logo", () => {
+    expect(
+      organizationApplicationResubmissionSchema.safeParse(application).success
+    ).toBe(true);
+    expect(
+      organizationApplicationResubmissionSchema.safeParse({
+        ...application,
+        logo
       }).success
     ).toBe(false);
   });

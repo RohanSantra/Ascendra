@@ -40,6 +40,7 @@ import { CollectionSkeleton } from "@/components/shared/ContentSkeleton.jsx";
 import { Card } from "@/components/ui/Card.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { Badge } from "@/components/ui/Badge.jsx";
+import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 import { useCollectionViewMode } from "@/hooks/useCollectionViewMode.js";
 
 const PAGE_SIZE = 20;
@@ -178,9 +179,11 @@ function OrganizationRow({ organization, onManage, layout = "list" }) {
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3.5">
-          <div className="border-primary/15 bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-lg border">
-            <Building2 size={19} aria-hidden="true" />
-          </div>
+          <OrganizationLogo
+            logo={organization.logo}
+            name={organization.name || "Organization"}
+            sizeClassName="size-11 rounded-lg border border-primary/15"
+          />
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -331,9 +334,11 @@ function OrganizationLifecycleDialog({
             <div className="border-border bg-muted/20 rounded-lg border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="bg-background text-muted-foreground grid size-9 shrink-0 place-items-center rounded-md">
-                    <Building2 size={17} aria-hidden="true" />
-                  </div>
+                  <OrganizationLogo
+                    logo={organizationDetails?.logo}
+                    name={organizationName || "Organization"}
+                    sizeClassName="size-9 rounded-md"
+                  />
 
                   <div className="min-w-0">
                     <p className="text-muted-foreground text-xs">

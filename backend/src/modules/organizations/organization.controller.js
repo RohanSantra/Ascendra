@@ -19,6 +19,8 @@ import {
     listDiscoverableOrganizations,
     listPlatformOrganizations,
     createOrganizationApplication,
+    getOrganizationApplication,
+    resubmitOrganizationApplication,
     listPendingOrganizationApplications,
     approveOrganizationApplication,
     rejectOrganizationApplication,
@@ -40,6 +42,22 @@ import { serializeOrganizationLogo } from "./organizationLogo.utils.js";
 
 import ApiResponse from "../../core/responses/ApiResponse.js";
 import { asyncHandler } from "../../core/utils/index.js";
+
+const serializeApplicationReviewHistory = (history = []) =>
+    history.map((entry) => ({
+        id: String(entry._id),
+        action: entry.action,
+        reason: entry.reason ?? null,
+        occurredAt: entry.occurredAt,
+        actor: entry.actor
+            ? {
+                  id: String(entry.actor._id ?? entry.actor),
+                  name: ["approved", "rejected"].includes(entry.action)
+                      ? "Platform administrator"
+                      : "Organization applicant"
+              }
+            : null
+    }));
 
 /**
  * @name getDiscoverableOrganizations
@@ -125,6 +143,9 @@ export const submitOrganizationApplication = asyncHandler(async (req, res) => {
                 name: result.organization.name,
                 slug: result.organization.slug,
                 logo: serializeOrganizationLogo(result.organization.logo),
+                reviewHistory: serializeApplicationReviewHistory(
+                    result.organization.reviewHistory
+                ),
                 status: result.organization.status,
                 createdAt: result.organization.createdAt
             },
@@ -136,6 +157,67 @@ export const submitOrganizationApplication = asyncHandler(async (req, res) => {
         }
     );
 });
+
+/**
+ * Returns an authenticated applicant's own application and decision history.
+ *
+ * @route GET /organizations/applications/:id
+ * @access Application owner
+ */
+export const getOrganizationApplicationController = asyncHandler(
+    async (req, res) => {
+        const result = await getOrganizationApplication({
+            organizationId: req.validated.params.id,
+            applicantId: req.user.userId
+        });
+
+        return ApiResponse.ok(
+            res,
+            "Organization application retrieved successfully.",
+            result
+        );
+    }
+);
+
+/**
+ * Resubmits corrected details for a rejected application without accepting
+ * a replacement logo.
+ *
+ * @route PATCH /organizations/applications/:id/resubmit
+ * @access Application owner
+ */
+export const resubmitOrganizationApplicationController = asyncHandler(
+    async (req, res) => {
+        const result = await resubmitOrganizationApplication({
+            organizationId: req.validated.params.id,
+            applicantId: req.user.userId,
+            applicationData: req.validated.body
+        });
+
+        return ApiResponse.ok(
+            res,
+            "Organization application resubmitted successfully.",
+            {
+                organization: {
+                    id: result.organization._id,
+                    name: result.organization.name,
+                    slug: result.organization.slug,
+                    logo: serializeOrganizationLogo(result.organization.logo),
+                    reviewHistory: serializeApplicationReviewHistory(
+                        result.organization.reviewHistory
+                    ),
+                    status: result.organization.status,
+                    createdAt: result.organization.createdAt
+                },
+                membership: {
+                    id: result.membership._id,
+                    role: result.membership.role,
+                    status: result.membership.status
+                }
+            }
+        );
+    }
+);
 
 /**
  * Creates a signed upload authorization for an organization logo.

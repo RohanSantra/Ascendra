@@ -27,6 +27,7 @@ import {
     platformOrganizationListingQuerySchema,
     pendingOrganizationApplicationsQuerySchema,
     createOrganizationApplicationSchema,
+    resubmitOrganizationApplicationSchema,
     organizationIdParamsSchema,
     rejectOrganizationApplicationSchema,
     suspendOrganizationSchema,
@@ -42,6 +43,8 @@ import {
     getDiscoverableOrganizations,
     getPlatformOrganizations,
     submitOrganizationApplication,
+    getOrganizationApplicationController,
+    resubmitOrganizationApplicationController,
     getPendingOrganizationApplications,
     approveOrganization,
     rejectOrganization,
@@ -145,6 +148,34 @@ router.get(
         query: true
     }),
     getPendingOrganizationApplications
+);
+
+/**
+ * @route GET /applications/:id
+ * @description Retrieves an applicant's own application and review history.
+ * @access Authenticated applicant
+ */
+router.get(
+    "/applications/:id",
+    authenticate,
+    validateRequest(organizationIdParamsSchema, { params: true }),
+    getOrganizationApplicationController
+);
+
+/**
+ * @route PATCH /applications/:id/resubmit
+ * @description Corrects and resubmits a rejected application without changing its logo.
+ * @access Authenticated applicant
+ */
+router.patch(
+    "/applications/:id/resubmit",
+    authenticate,
+    requireTenantIdentity,
+    validateRequest(resubmitOrganizationApplicationSchema, {
+        params: true,
+        body: true
+    }),
+    resubmitOrganizationApplicationController
 );
 
 /**

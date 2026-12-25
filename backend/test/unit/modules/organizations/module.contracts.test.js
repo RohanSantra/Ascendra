@@ -40,6 +40,26 @@ test("organization and membership schemas normalize inputs and reject unsafe fie
         }).success,
         false
     );
+    const resubmission = {
+        params: { id: objectId() },
+        body: { name: "Corrected Org", slug: "corrected-org" }
+    };
+    assert.equal(
+        organizationValidation.resubmitOrganizationApplicationSchema.safeParse(
+            resubmission
+        ).success,
+        true
+    );
+    assert.equal(
+        organizationValidation.resubmitOrganizationApplicationSchema.safeParse({
+            ...resubmission,
+            body: {
+                ...resubmission.body,
+                logo: { url: "https://example.test" }
+            }
+        }).success,
+        false
+    );
 
     assert.deepEqual(
         organizationValidation.discoverOrganizationsQuerySchema.parse({

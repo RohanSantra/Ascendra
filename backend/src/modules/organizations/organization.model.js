@@ -105,6 +105,35 @@ const organizationSettingsSchema = new Schema(
     }
 );
 
+const organizationApplicationReviewSchema = new Schema(
+    {
+        action: {
+            type: String,
+            enum: ["submitted", "resubmitted", "approved", "rejected"],
+            required: true
+        },
+        actor: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
+        reason: {
+            type: String,
+            trim: true,
+            maxlength: 500,
+            default: null
+        },
+        occurredAt: {
+            type: Date,
+            required: true,
+            default: Date.now
+        }
+    },
+    {
+        versionKey: false
+    }
+);
+
 /**
  * Represents an organisation registered on Ascendra.
  *
@@ -206,6 +235,11 @@ const organizationSchema = new Schema(
             trim: true,
             maxlength: 500,
             default: null
+        },
+
+        reviewHistory: {
+            type: [organizationApplicationReviewSchema],
+            default: []
         },
 
         settings: {

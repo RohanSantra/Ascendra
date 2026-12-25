@@ -7,6 +7,8 @@
  * Security responsibilities:
  * - Only the creator of a pending organization application can initiate
  *   or confirm supporting-document uploads.
+ * - The creator may read their own submitted documents after review; trusted
+ *   platform callers may also read application documents.
  * - Upload intents bind the organization, user, file metadata, and
  *   Cloudinary public ID to a short-lived upload authorization.
  * - Cloudinary resources are verified server-side before being attached
@@ -130,10 +132,10 @@ const validate = ({ originalName, mimeType, size }) => {
  * Retrieves an organization application within the caller's authorization
  * boundary.
  *
- * Applicant access is restricted to the creator of an application that is
- * still pending. Platform access is permitted only when the trusted
- * controller explicitly supplies `platform: true` after checking the
- * authenticated user's platform role.
+ * Applicant access is restricted to the creator of the application.
+ * Upload operations separately require the application to remain pending.
+ * Platform access is permitted only when the trusted controller explicitly
+ * supplies `platform: true` after checking the authenticated user's role.
  *
  * @param {Object} params
  * @param {string} params.organizationId Organization identifier.
@@ -157,12 +159,26 @@ const organization = async (organizationId, userId, platform = false) => {
     const found = await Organization.findOne(
         platform
             ? { _id: organizationId }
-            : { _id: organizationId, createdBy: userId, status: "pending" }
+            : { _id: organizationId, createdBy: userId }
     )
         .select("_id createdBy status supportingDocuments")
         .lean();
 
     if (!found) {
+        throw new AppError(
+            "Organization application was not found.",
+            404,
+            "NOT_FOUND"
+        );
+    }
+
+    return found;
+};
+
+const pendingOrganization = async (organizationId, userId) => {
+    const found = await organization(organizationId, userId);
+
+    if (found.status !== "pending") {
         throw new AppError(
             "Organization application was not found.",
             404,
@@ -205,7 +221,7 @@ export async function initiateOrganizationApplicationDocument({
     title
 }) {
     // Only the creator of a pending application can upload its documents.
-    await organization(organizationId, userId);
+    await pendingOrganization(organizationId, userId);
 
     validate({ originalName, mimeType, size });
 
@@ -333,7 +349,7 @@ export async function confirmOrganizationApplicationDocument({
 }) {
     // Recheck ownership and application status at confirmation time. An
     // application may have changed after the upload intent was created.
-    await organization(organizationId, userId);
+    await pendingOrganization(organizationId, userId);
 
     validate({ originalName, mimeType, size });
 

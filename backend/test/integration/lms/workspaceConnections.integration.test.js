@@ -741,6 +741,15 @@ test("organization documents are optional, intent bound, retry safe, and visible
         { $set: { status: "active" } }
     );
     expectStatus(
+        await api(f.tokens.applicant, "POST", `${base}/upload/initiate`, {
+            originalName: "late-evidence.pdf",
+            mimeType: "application/pdf",
+            size: 100,
+            title: "Late evidence"
+        }),
+        404
+    );
+    expectStatus(
         await api(
             f.tokens.applicant,
             "POST",
@@ -748,6 +757,14 @@ test("organization documents are optional, intent bound, retry safe, and visible
             result.confirmation
         ),
         404
+    );
+    assert.equal(
+        expectStatus(await api(f.tokens.applicant, "GET", base), 200).length,
+        1
+    );
+    expectStatus(
+        await api(f.tokens.applicant, "GET", `${base}/${document.id}/access`),
+        200
     );
     expectStatus(
         await api(f.tokens.platform, "GET", `${base}/${document.id}/access`),

@@ -221,6 +221,28 @@ export const createOrganizationApplicationSchema = z.object({
 });
 
 /**
+ * Validates applicant edits made after a rejected application. The
+ * submitted logo is deliberately immutable and cannot be supplied here.
+ */
+export const resubmitOrganizationApplicationSchema = z.object({
+    params: z
+        .object({
+            id: objectIdSchema
+        })
+        .strict(),
+    body: z
+        .object({
+            name: organizationNameSchema,
+            slug: organizationSlugSchema,
+            description: organizationDescriptionSchema,
+            contactEmail: organizationContactEmailSchema,
+            contactPhone: organizationContactPhoneSchema,
+            address: organizationAddressSchema
+        })
+        .strict()
+});
+
+/**
  * @name organizationIdParamsSchema
  * @description Validates organization ID route parameters.
  */

@@ -59,6 +59,115 @@ const executeTransaction = async (operation) => {
     }
 };
 
+const isDuplicateKeyError = (error) => error?.code === 11000;
+
+/**
+ * Allows the applicant to correct non-logo details and resubmit a rejected
+ * application. The original verified logo and supporting documents remain
+ * attached and immutable.
+ */
+export const resubmitOrganizationApplication = async ({
+    organizationId,
+    applicantId,
+    applicationData
+}) => {
+    try {
+        return await executeTransaction(async (session) => {
+            await requireTenantIdentityForWrite(applicantId, session);
+
+            const organization = await Organization.findOne({
+                _id: organizationId,
+                createdBy: applicantId,
+                status: "rejected"
+            }).session(session);
+
+            if (!organization) {
+                throw new AppError(
+                    "Rejected organization application not found.",
+                    404,
+                    "ORGANIZATION_APPLICATION_NOT_FOUND"
+                );
+            }
+
+            if (!organization.logo?.url) {
+                throw new AppError(
+                    "This application must have a verified organization logo before it can be resubmitted.",
+                    409,
+                    "ORGANIZATION_LOGO_REQUIRED"
+                );
+            }
+
+            const membership = await OrganizationMembership.findOne({
+                org: organization._id,
+                user: applicantId,
+                role: "admin",
+                status: "rejected"
+            }).session(session);
+
+            if (!membership) {
+                throw new AppError(
+                    "The applicant's rejected administrator membership was not found.",
+                    409,
+                    "ORGANIZATION_APPLICATION_MEMBERSHIP_NOT_FOUND"
+                );
+            }
+
+            const conflictingSlug = await Organization.exists({
+                slug: applicationData.slug,
+                _id: { $ne: organization._id }
+            }).session(session);
+
+            if (conflictingSlug) {
+                throw new AppError(
+                    "An organisation with this slug already exists.",
+                    409,
+                    "ORGANIZATION_SLUG_ALREADY_EXISTS"
+                );
+            }
+
+            const now = new Date();
+            Object.assign(organization, applicationData, {
+                status: "pending",
+                statusChangedAt: now,
+                statusChangedBy: applicantId,
+                statusChangeReason: "Organization application resubmitted"
+            });
+            organization.reviewHistory = organization.reviewHistory ?? [];
+            organization.reviewHistory.push({
+                action: "resubmitted",
+                actor: applicantId,
+                occurredAt: now
+            });
+
+            membership.status = "pending";
+            membership.requestedAt = now;
+            membership.joinedAt = null;
+            membership.approvedBy = null;
+            membership.approvedAt = null;
+            membership.rejectedBy = null;
+            membership.rejectedAt = null;
+            membership.rejectionReason = null;
+
+            await organization.save({ session });
+            await membership.save({ session });
+
+            return { organization, membership };
+        });
+    } catch (error) {
+        if (isDuplicateKeyError(error)) {
+            throw new AppError(
+                "An organisation with this slug already exists.",
+                409,
+                "ORGANIZATION_SLUG_ALREADY_EXISTS",
+                null,
+                error
+            );
+        }
+
+        throw error;
+    }
+};
+
 /**
  * Checks whether a MongoDB duplicate-key error occurred.
  *
@@ -68,7 +177,27 @@ const executeTransaction = async (operation) => {
  * @param {Error} error
  * @returns {boolean}
  */
-const isDuplicateKeyError = (error) => error?.code === 11000;
+const serializeReviewHistory = (history = []) =>
+    history.map((entry) => {
+        const actor =
+            entry.actor && typeof entry.actor === "object" ? entry.actor : null;
+        const actorName = actor
+            ? [actor.firstName, actor.lastName].filter(Boolean).join(" ")
+            : "";
+
+        return {
+            id: String(entry._id),
+            action: entry.action,
+            reason: entry.reason ?? null,
+            occurredAt: entry.occurredAt,
+            actor: actor
+                ? {
+                      id: String(actor._id ?? actor.id),
+                      name: actorName || "Organization applicant"
+                  }
+                : null
+        };
+    });
 
 /**
  * Lists publicly discoverable organisations.
@@ -121,6 +250,76 @@ export const listDiscoverableOrganizations = async ({
             limit,
             total,
             totalPages: Math.ceil(total / limit)
+        }
+    };
+};
+
+/**
+ * Returns an application and review history only to its creator.
+ */
+export const getOrganizationApplication = async ({
+    organizationId,
+    applicantId
+}) => {
+    const organization = await Organization.findOne({
+        _id: organizationId,
+        createdBy: applicantId
+    })
+        .select(
+            "_id name slug description logo contactEmail contactPhone address status statusChangedAt statusChangeReason createdAt reviewHistory"
+        )
+        .populate({
+            path: "reviewHistory.actor",
+            select: "firstName lastName"
+        })
+        .lean();
+
+    if (!organization) {
+        throw new AppError(
+            "Organization application was not found.",
+            404,
+            "ORGANIZATION_APPLICATION_NOT_FOUND"
+        );
+    }
+
+    const membership = await OrganizationMembership.findOne({
+        org: organization._id,
+        user: applicantId,
+        role: "admin"
+    })
+        .select("_id role status rejectionReason requestedAt")
+        .lean();
+
+    if (!membership) {
+        throw new AppError(
+            "Organization application was not found.",
+            404,
+            "ORGANIZATION_APPLICATION_NOT_FOUND"
+        );
+    }
+
+    return {
+        organization: {
+            id: String(organization._id),
+            name: organization.name,
+            slug: organization.slug,
+            description: organization.description,
+            contactEmail: organization.contactEmail,
+            contactPhone: organization.contactPhone,
+            address: organization.address,
+            status: organization.status,
+            statusChangedAt: organization.statusChangedAt,
+            statusChangeReason: organization.statusChangeReason,
+            createdAt: organization.createdAt,
+            logo: serializeOrganizationLogo(organization.logo),
+            reviewHistory: serializeReviewHistory(organization.reviewHistory)
+        },
+        membership: {
+            id: String(membership._id),
+            role: membership.role,
+            status: membership.status,
+            rejectionReason: membership.rejectionReason ?? null,
+            requestedAt: membership.requestedAt
         }
     };
 };
@@ -211,12 +410,20 @@ export const createOrganizationApplication = async ({
                 );
             }
 
+            const submittedAt = new Date();
             const [organization] = await Organization.create(
                 [
                     {
                         ...applicationData,
                         logo,
                         status: "pending",
+                        reviewHistory: [
+                            {
+                                action: "submitted",
+                                actor: applicantId,
+                                occurredAt: submittedAt
+                            }
+                        ],
                         createdBy: applicantId
                     }
                 ],
@@ -235,7 +442,8 @@ export const createOrganizationApplication = async ({
                         org: organization._id,
                         user: applicantId,
                         role: "admin",
-                        status: "pending"
+                        status: "pending",
+                        requestedAt: submittedAt
                     }
                 ],
                 { session }
@@ -294,11 +502,15 @@ export const listPendingOrganizationApplications = async ({
     const [organizations, total] = await Promise.all([
         Organization.find(filter)
             .select(
-                "_id name slug description logo contactEmail contactPhone address createdBy status supportingDocuments createdAt"
+                "_id name slug description logo contactEmail contactPhone address createdBy status supportingDocuments createdAt reviewHistory"
             )
             .populate({
                 path: "createdBy",
                 select: "firstName lastName email"
+            })
+            .populate({
+                path: "reviewHistory.actor",
+                select: "firstName lastName"
             })
             .sort({ createdAt: 1, _id: 1 })
             .skip(skip)
@@ -311,7 +523,8 @@ export const listPendingOrganizationApplications = async ({
     return {
         organizations: organizations.map((organization) => ({
             ...organization,
-            logo: serializeOrganizationLogo(organization.logo)
+            logo: serializeOrganizationLogo(organization.logo),
+            reviewHistory: serializeReviewHistory(organization.reviewHistory)
         })),
         pagination: {
             page,
@@ -380,6 +593,12 @@ export const approveOrganizationApplication = async ({
         organization.statusChangedAt = now;
         organization.statusChangedBy = platformAdminId;
         organization.statusChangeReason = "Organization application approved";
+        organization.reviewHistory = organization.reviewHistory ?? [];
+        organization.reviewHistory.push({
+            action: "approved",
+            actor: platformAdminId,
+            occurredAt: now
+        });
 
         membership.status = "approved";
         membership.joinedAt = now;
@@ -453,6 +672,13 @@ export const rejectOrganizationApplication = async ({
         organization.statusChangedAt = now;
         organization.statusChangedBy = platformAdminId;
         organization.statusChangeReason = reason;
+        organization.reviewHistory = organization.reviewHistory ?? [];
+        organization.reviewHistory.push({
+            action: "rejected",
+            actor: platformAdminId,
+            reason,
+            occurredAt: now
+        });
 
         membership.status = "rejected";
         membership.rejectedBy = platformAdminId;

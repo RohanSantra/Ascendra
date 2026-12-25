@@ -7,7 +7,11 @@ process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:1/account_access_test_only";
 process.env.JWT_ACCESS_SECRET ||= randomBytes(32).toString("hex");
 process.env.JWT_REFRESH_SECRET ||= randomBytes(32).toString("hex");
+process.env.CLOUDINARY_CLOUD_NAME = "account-access-test-only";
+process.env.CLOUDINARY_API_KEY = "test-key";
+process.env.CLOUDINARY_API_SECRET = "test-secret-not-a-provider-credential";
 const { default: mongoose } = await import("mongoose");
+const { v2: cloudinary } = await import("cloudinary");
 const { default: app } = await import("../../../src/app.js");
 const { startTestDatabase, clearTestDatabase, stopTestDatabase } =
     await import("../../helpers/database.js");
@@ -21,17 +25,30 @@ const { initializePlatformAdministrator, getBootstrapConfig } =
     await import("../../../scripts/bootstrap.js");
 const model = (name) => mongoose.model(name),
     oid = () => new mongoose.Types.ObjectId();
-let server, origin;
+const cloudinaryResources = new Map();
+let server, origin, restoreCloudinaryResource;
 before(async () => {
     await startTestDatabase();
     await Promise.all(Object.values(mongoose.models).map((Model) => Model.init()));
+    restoreCloudinaryResource = cloudinary.api.resource;
+    cloudinary.api.resource = async (publicId) => {
+        const resource = cloudinaryResources.get(publicId);
+        if (!resource) throw { http_code: 404 };
+        return resource;
+    };
     await new Promise((resolve) => {
         server = app.listen(0, "127.0.0.1", resolve);
     });
     origin = `http://127.0.0.1:${server.address().port}/api/v1`;
 });
-beforeEach(clearTestDatabase);
+beforeEach(async () => {
+    cloudinaryResources.clear();
+    await clearTestDatabase();
+});
 after(async () => {
+    if (restoreCloudinaryResource) {
+        cloudinary.api.resource = restoreCloudinaryResource;
+    }
     if (server) await new Promise((resolve) => server.close(resolve));
     await stopTestDatabase();
 });
@@ -64,6 +81,53 @@ async function api(actor, method, path, body, org) {
 function expectStatus(response, status) {
     assert.equal(response.status, status, JSON.stringify(response.body));
     return response.body.data;
+}
+async function organizationLogo(actor, userId) {
+    const file = {
+        originalName: "organization-logo.png",
+        mimeType: "image/png",
+        size: 16
+    };
+    const intent = expectStatus(
+        await api(
+            actor,
+            "POST",
+            "/organizations/applications/logo/upload/initiate",
+            file
+        ),
+        200
+    );
+    cloudinaryResources.set(intent.publicId, {
+        public_id: intent.publicId,
+        resource_type: "image",
+        type: "upload",
+        asset_folder: `ascendra/users/${userId}/organization-logos`,
+        bytes: file.size,
+        format: "png",
+        etag: "organization-logo-fixture",
+        secure_url: `https://res.cloudinary.com/test/image/upload/${intent.publicId}.png`
+    });
+    return expectStatus(
+        await api(
+            actor,
+            "POST",
+            "/organizations/applications/logo/upload/confirm",
+            {
+                ...file,
+                intentId: intent.intentId,
+                publicId: intent.publicId,
+                resourceType: intent.resourceType
+            }
+        ),
+        200
+    );
+}
+async function submitOrganization(actor, userId, application) {
+    const logo = await organizationLogo(actor, userId);
+    return api(actor, "POST", "/organizations/applications", {
+        ...application,
+        logo
+    });
 }
 const promoteBody = {
     platformRole: "platform_admin",
@@ -604,12 +668,15 @@ for (const operation of ["membership", "application", "invitation"])
                     role: "trainee"
                 });
         }
-        if (operation === "application")
+        if (operation === "application") {
+            const logo = await organizationLogo(f.tokens.subject, f.subject);
             entry = () =>
                 api(f.tokens.subject, "POST", "/organizations/applications", {
                     name: "Concurrent application",
-                    slug: "concurrent-application"
+                    slug: "concurrent-application",
+                    logo
                 });
+        }
         if (operation === "invitation") {
             const rawToken = "b".repeat(64);
             await model("OrganizationInvitation").collection.insertOne({
@@ -669,7 +736,7 @@ for (const operation of ["membership", "application"])
                 );
         } else {
             const application = expectStatus(
-                await api(f.tokens.subject, "POST", "/organizations/applications", {
+                await submitOrganization(f.tokens.subject, f.subject, {
                     name: "Pending applicant",
                     slug: "pending-applicant"
                 }),
@@ -702,7 +769,7 @@ for (const operation of ["membership", "application"])
 test("successful organization approval blocks a later platform promotion", async () => {
     const f = await fixture();
     const application = expectStatus(
-        await api(f.tokens.subject, "POST", "/organizations/applications", {
+        await submitOrganization(f.tokens.subject, f.subject, {
             name: "Approved applicant",
             slug: "approved-applicant"
         }),
@@ -724,6 +791,158 @@ test("successful organization approval blocks a later platform promotion", async
     );
     expectStatus(response, 409);
     assert.equal(response.body.error.code, "TENANT_IDENTITY_CONFLICT");
+});
+
+test("organization applications preserve review history and only permit immutable-logo resubmission after rejection", async () => {
+    const f = await fixture();
+    const application = expectStatus(
+        await submitOrganization(f.tokens.subject, f.subject, {
+            name: "Organization before review",
+            slug: "organization-before-review",
+            description: "Original application"
+        }),
+        201
+    );
+    const applicationId = application.organization.id;
+    const originalLogoUrl = application.organization.logo.url;
+
+    let ownApplication = expectStatus(
+        await api(
+            f.tokens.subject,
+            "GET",
+            `/organizations/applications/${applicationId}`
+        ),
+        200
+    );
+    assert.deepEqual(
+        ownApplication.organization.reviewHistory.map((item) => item.action),
+        ["submitted"]
+    );
+    expectStatus(
+        await api(
+            f.tokens.admin,
+            "GET",
+            `/organizations/applications/${applicationId}`
+        ),
+        404
+    );
+
+    expectStatus(
+        await api(
+            f.tokens.governor,
+            "PATCH",
+            `/organizations/applications/${applicationId}/reject`,
+            { reason: "Please clarify the organization registration." }
+        ),
+        200
+    );
+    ownApplication = expectStatus(
+        await api(
+            f.tokens.subject,
+            "GET",
+            `/organizations/applications/${applicationId}`
+        ),
+        200
+    );
+    assert.equal(ownApplication.organization.status, "rejected");
+    assert.deepEqual(
+        ownApplication.organization.reviewHistory.map((item) => item.action),
+        ["submitted", "rejected"]
+    );
+    assert.equal(
+        ownApplication.organization.reviewHistory[1].reason,
+        "Please clarify the organization registration."
+    );
+
+    const resubmission = {
+        name: "Corrected Organization",
+        slug: "corrected-organization",
+        description: "Corrected application"
+    };
+    expectStatus(
+        await api(
+            f.tokens.subject,
+            "PATCH",
+            `/organizations/applications/${applicationId}/resubmit`,
+            { ...resubmission, logo: application.organization.logo }
+        ),
+        422
+    );
+    assert.equal(
+        (await model("Organization").findById(applicationId).lean()).status,
+        "rejected"
+    );
+
+    const resubmitted = expectStatus(
+        await api(
+            f.tokens.subject,
+            "PATCH",
+            `/organizations/applications/${applicationId}/resubmit`,
+            resubmission
+        ),
+        200
+    );
+    assert.equal(resubmitted.organization.status, "pending");
+    assert.equal(resubmitted.organization.name, resubmission.name);
+    assert.equal(resubmitted.organization.logo.url, originalLogoUrl);
+    assert.equal(resubmitted.membership.status, "pending");
+
+    const pendingApplications = expectStatus(
+        await api(
+            f.tokens.governor,
+            "GET",
+            `/organizations/applications/pending?applicationId=${applicationId}`
+        ),
+        200
+    );
+    assert.deepEqual(
+        pendingApplications[0].reviewHistory.map((item) => item.action),
+        ["submitted", "rejected", "resubmitted"]
+    );
+
+    ownApplication = expectStatus(
+        await api(
+            f.tokens.subject,
+            "GET",
+            `/organizations/applications/${applicationId}`
+        ),
+        200
+    );
+    assert.deepEqual(
+        ownApplication.organization.reviewHistory.map((item) => item.action),
+        ["submitted", "rejected", "resubmitted"]
+    );
+    assert.equal(ownApplication.organization.logo.url, originalLogoUrl);
+
+    expectStatus(
+        await api(
+            f.tokens.governor,
+            "PATCH",
+            `/organizations/applications/${applicationId}/approve`
+        ),
+        200
+    );
+    ownApplication = expectStatus(
+        await api(
+            f.tokens.subject,
+            "GET",
+            `/organizations/applications/${applicationId}`
+        ),
+        200
+    );
+    assert.deepEqual(
+        ownApplication.organization.reviewHistory.map((item) => item.action),
+        ["submitted", "rejected", "resubmitted", "approved"]
+    );
+    expectStatus(
+        await api(
+            f.tokens.subject,
+            "PATCH",
+            `/organizations/applications/${applicationId}/resubmit`,
+            resubmission
+        ),
+        404
+    );
 });
 
 test("invitation service rechecks a promoted identity and rolls back its token claim", async () => {

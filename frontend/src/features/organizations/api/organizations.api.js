@@ -4,8 +4,10 @@ import {
   discoverableOrganizationSchema,
   organizationApplicationSchema,
   organizationApplicationDecisionResponseSchema,
+  organizationApplicationDetailsResponseSchema,
   organizationRecordSchema,
   organizationApplicationResponseSchema,
+  organizationApplicationResubmissionSchema,
   organizationListingQuerySchema,
   organizationLifecycleResponseSchema,
   organizationObjectIdSchema,
@@ -143,6 +145,39 @@ export async function submitOrganizationApplication(application) {
 
   const response = await apiClient.post("/organizations/applications", payload);
 
+  const result = organizationApplicationResponseSchema.parse(
+    response.data?.data
+  );
+
+  return {
+    organization: normalizeOrganization(result.organization),
+    membership: result.membership
+  };
+}
+
+export async function getOrganizationApplication(organizationId) {
+  const id = parseOrganizationId(organizationId);
+  const response = await apiClient.get(`/organizations/applications/${id}`);
+  const result = organizationApplicationDetailsResponseSchema.parse(
+    response.data?.data
+  );
+
+  return {
+    organization: normalizeOrganization(result.organization),
+    membership: result.membership
+  };
+}
+
+export async function resubmitOrganizationApplication({
+  organizationId,
+  application
+}) {
+  const id = parseOrganizationId(organizationId);
+  const payload = organizationApplicationResubmissionSchema.parse(application);
+  const response = await apiClient.patch(
+    `/organizations/applications/${id}/resubmit`,
+    payload
+  );
   const result = organizationApplicationResponseSchema.parse(
     response.data?.data
   );

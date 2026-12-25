@@ -94,6 +94,10 @@ export const organizationApplicationSchema = z
   })
   .strict();
 
+/** Validates editable fields for a rejected application resubmission. */
+export const organizationApplicationResubmissionSchema =
+  organizationApplicationSchema.omit({ logo: true });
+
 /** Validates rejection, suspension and reactivation request bodies. */
 export const organizationReasonSchema = z
   .object({
@@ -204,6 +208,36 @@ export const organizationPaginationSchema = z
   .passthrough();
 
 /** Validates POST /organizations/applications response data. */
+const organizationLogoResponseSchema = z
+  .object({
+    url: z.string().url(),
+    originalName: z.string().min(1).max(255),
+    mimeType: organizationLogoMimeTypeSchema,
+    size: z
+      .number()
+      .int()
+      .min(1)
+      .max(5 * 1024 * 1024),
+    uploadedAt: dateTimeSchema
+  })
+  .strict();
+
+const organizationApplicationReviewEntrySchema = z
+  .object({
+    id: organizationObjectIdSchema,
+    action: z.enum(["submitted", "resubmitted", "approved", "rejected"]),
+    reason: z.string().max(500).nullable(),
+    occurredAt: dateTimeSchema,
+    actor: z
+      .object({
+        id: organizationObjectIdSchema,
+        name: z.string()
+      })
+      .strict()
+      .nullable()
+  })
+  .strict();
+
 export const organizationApplicationResponseSchema = z
   .object({
     organization: z
@@ -211,22 +245,12 @@ export const organizationApplicationResponseSchema = z
         id: organizationObjectIdSchema,
         name: z.string().min(2).max(150),
         slug: z.string().min(1).max(160),
-        logo: z
-          .object({
-            url: z.string().url(),
-            originalName: z.string().min(1).max(255),
-            mimeType: organizationLogoMimeTypeSchema,
-            size: z
-              .number()
-              .int()
-              .min(1)
-              .max(5 * 1024 * 1024),
-            uploadedAt: dateTimeSchema
-          })
-          .strict()
-          .optional(),
+        logo: organizationLogoResponseSchema,
         status: z.literal("pending"),
-        createdAt: dateTimeSchema
+        createdAt: dateTimeSchema,
+        reviewHistory: z
+          .array(organizationApplicationReviewEntrySchema)
+          .optional()
       })
       .strict(),
 
@@ -235,6 +259,38 @@ export const organizationApplicationResponseSchema = z
         id: organizationObjectIdSchema,
         role: z.literal("admin"),
         status: z.literal("pending")
+      })
+      .strict()
+  })
+  .strict();
+
+/** Validates GET /organizations/applications/:id for its applicant. */
+export const organizationApplicationDetailsResponseSchema = z
+  .object({
+    organization: z
+      .object({
+        id: organizationObjectIdSchema,
+        name: z.string().min(2).max(150),
+        slug: z.string().min(1).max(160),
+        description: z.string().max(2000).optional(),
+        contactEmail: z.string().email().max(254).optional(),
+        contactPhone: z.string().min(7).max(20).optional(),
+        address: z.string().max(1000).optional(),
+        logo: organizationLogoResponseSchema.nullable(),
+        status: z.enum(ORGANIZATION_STATUSES),
+        statusChangedAt: dateTimeSchema.nullable().optional(),
+        statusChangeReason: z.string().max(500).nullable().optional(),
+        createdAt: dateTimeSchema,
+        reviewHistory: z.array(organizationApplicationReviewEntrySchema)
+      })
+      .strict(),
+    membership: z
+      .object({
+        id: organizationObjectIdSchema,
+        role: z.literal("admin"),
+        status: z.enum(["pending", "approved", "rejected", "suspended"]),
+        rejectionReason: z.string().nullable(),
+        requestedAt: dateTimeSchema.nullable()
       })
       .strict()
   })

@@ -5,8 +5,10 @@ import {
   getDiscoverableOrganizations,
   getPlatformOrganizations,
   getPendingOrganizationApplications,
+  getOrganizationApplication,
   reactivateOrganization,
   rejectOrganizationApplication,
+  resubmitOrganizationApplication,
   submitOrganizationApplication,
   suspendOrganization
 } from "@/features/organizations/api/organizations.api.js";
@@ -35,6 +37,11 @@ export const organizationKeys = {
     ...organizationKeys.applications(),
     "pending",
     params
+  ],
+  application: (applicationId) => [
+    ...organizationKeys.applications(),
+    "detail",
+    applicationId
   ]
 };
 
@@ -78,6 +85,17 @@ export function usePendingOrganizationApplications(
   });
 }
 
+export function useOrganizationApplication(
+  applicationId,
+  { enabled = true } = {}
+) {
+  return useQuery({
+    queryKey: organizationKeys.application(applicationId),
+    queryFn: () => getOrganizationApplication(applicationId),
+    enabled: Boolean(applicationId) && enabled
+  });
+}
+
 /**
  * Submits an organization application.
  */
@@ -97,6 +115,29 @@ export function useSubmitOrganizationApplication() {
         queryClient.invalidateQueries({
           queryKey: organizationKeys.applications()
         })
+      ]);
+    }
+  });
+}
+
+export function useResubmitOrganizationApplication() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: resubmitOrganizationApplication,
+    onSuccess: async (_result, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: organizationKeys.application(variables.organizationId)
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["memberships", "me"]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: organizationKeys.applications()
+        }),
+        queryClient.invalidateQueries({ queryKey: ["dashboards", "platform"] }),
+        queryClient.invalidateQueries({ queryKey: ["platform-audit"] })
       ]);
     }
   });

@@ -312,6 +312,9 @@ function ApplicationCard({
     : "Unknown applicant";
 
   const isBusy = approving || rejecting;
+  const lastSubmission = [...(application.reviewHistory ?? [])]
+    .reverse()
+    .find((entry) => ["submitted", "resubmitted"].includes(entry.action));
 
   /** Validates the reason before opening the rejection confirmation. */
   function handleReject(event) {
@@ -355,7 +358,10 @@ function ApplicationCard({
             <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
-                Submitted {formatDate(application.createdAt)}
+                Submitted{" "}
+                {formatDate(
+                  lastSubmission?.occurredAt ?? application.createdAt
+                )}
               </span>
 
               {applicant?.email ? (
@@ -397,6 +403,32 @@ function ApplicationCard({
                 "No organisation description was provided."}
             </p>
           </section>
+
+          {application.reviewHistory?.length > 1 ? (
+            <section className="border-border border-t pt-5">
+              <h4 className="text-foreground text-sm font-semibold">
+                Previous review history
+              </h4>
+              <ol className="mt-3 space-y-3">
+                {application.reviewHistory.map((entry) => (
+                  <li key={entry.id} className="border-border border-l-2 pl-3">
+                    <p className="text-foreground text-sm font-medium capitalize">
+                      {entry.action}
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {entry.actor?.name || "Organization applicant"} ·{" "}
+                      {formatDate(entry.occurredAt)}
+                    </p>
+                    {entry.reason ? (
+                      <p className="text-muted-foreground mt-1 text-sm leading-5">
+                        {entry.reason}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           {/* Submitted organisation information. */}
           <section className="border-border border-t pt-5">

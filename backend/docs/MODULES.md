@@ -25,7 +25,7 @@ Features own their application logic; shared infrastructure remains outside `src
 | [notifications](../src/modules/notifications/) | In-app inboxes, account preferences, delivery outbox, audience fanout and operations. | `account/`, `delivery/`, `events/`, `fanout/`, `operations/` | 23 |
 | [organizationInvitations](../src/modules/organizationInvitations/) | Invitation creation, acceptance and lifecycle. | Cohesive module root | 5 |
 | [organizationMemberships](../src/modules/organizationMemberships/) | Applications, approval/suspension/ending, member detail and immutable history. | `administration/`, `history/`, `members/` | 9 |
-| [organizations](../src/modules/organizations/) | Organization application/review and optional private supporting documents. | `applicationDocuments/` | 8 |
+| [organizations](../src/modules/organizations/) | Organization applications with required immutable branding, review history, rejected-application resubmission, and optional private supporting documents. | `applicationDocuments/` | 8 |
 | [sessions](../src/modules/sessions/) | Persisted refresh-token session model. | Cohesive module root | 1 |
 | [settings](../src/modules/settings/) | Platform and organization settings with explicit authorization. | Cohesive module root | 5 |
 | [skills](../src/modules/skills/) | Organization skill catalog. | Cohesive module root | 5 |

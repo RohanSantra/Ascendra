@@ -23,10 +23,16 @@ import { SectionSkeleton } from "@/components/shared/ContentSkeleton.jsx";
 import { ApplicationDocuments } from "@/features/organizations/components/ApplicationDocuments.jsx";
 import { OrganizationLogo } from "@/features/organizations/components/OrganizationLogo.jsx";
 import { OrganizationLogoUpload } from "@/features/organizations/components/OrganizationLogoUpload.jsx";
-import { useSubmitOrganizationApplication } from "@/features/organizations/hooks/useOrganizationApplications.js";
-import { organizationApplicationSchema } from "@/features/organizations/schemas/organization.schema.js";
+import {
+  useOrganizationApplication,
+  useResubmitOrganizationApplication,
+  useSubmitOrganizationApplication
+} from "@/features/organizations/hooks/useOrganizationApplications.js";
+import {
+  organizationApplicationResubmissionSchema,
+  organizationApplicationSchema
+} from "@/features/organizations/schemas/organization.schema.js";
 import { useAuthStore } from "@/stores/auth.store.js";
-import { useMyMemberships } from "@/features/memberships/hooks/useMyMemberships.js";
 import { createDirectUploadTask } from "@/lib/api/directUpload.js";
 
 /**
@@ -185,7 +191,7 @@ export function OrganizationApplicationPage({
 } = {}) {
   const [params] = useSearchParams();
   const existingApplicationId = applicationId ?? params.get("applicationId");
-  const memberships = useMyMemberships({
+  const applicationQuery = useOrganizationApplication(existingApplicationId, {
     enabled: Boolean(existingApplicationId)
   });
   const client = useQueryClient();
@@ -194,9 +200,16 @@ export function OrganizationApplicationPage({
   const uploadTasks = useRef(new Map());
   const user = useAuthStore((state) => state.user);
   const submitApplication = useSubmitOrganizationApplication();
+  const resubmitApplication = useResubmitOrganizationApplication();
 
   const [submittedApplication, setSubmittedApplication] = useState(null);
   const [submissionError, setSubmissionError] = useState("");
+  const [editingRejectedApplication, setEditingRejectedApplication] =
+    useState(false);
+  const application = submittedApplication ?? applicationQuery.data;
+  const resubmitting =
+    editingRejectedApplication &&
+    application?.organization.status === "rejected";
 
   function chooseDocuments(event) {
     const files = Array.from(event.target.files ?? []);
@@ -275,11 +288,16 @@ export function OrganizationApplicationPage({
     register,
     handleSubmit,
     setValue,
+    reset,
     clearErrors,
     subscribe,
     formState: { errors, isSubmitting }
   } = useForm({
-    resolver: zodResolver(organizationApplicationSchema),
+    resolver: zodResolver(
+      resubmitting
+        ? organizationApplicationResubmissionSchema
+        : organizationApplicationSchema
+    ),
     defaultValues: {
       name: initialValues.name ?? "",
       slug: initialValues.slug ?? "",
@@ -289,6 +307,18 @@ export function OrganizationApplicationPage({
       address: initialValues.address ?? ""
     }
   });
+
+  useEffect(() => {
+    if (!application || !existingApplicationId) return;
+    reset({
+      name: application.organization.name,
+      slug: application.organization.slug,
+      description: application.organization.description ?? "",
+      contactEmail: application.organization.contactEmail ?? "",
+      contactPhone: application.organization.contactPhone ?? "",
+      address: application.organization.address ?? ""
+    });
+  }, [application, existingApplicationId, reset]);
 
   useEffect(() => {
     if (!onDraftChange) return;
@@ -316,11 +346,21 @@ export function OrganizationApplicationPage({
     setSubmissionError("");
 
     try {
-      const result = await submitApplication.mutateAsync(values);
+      const result = resubmitting
+        ? await resubmitApplication.mutateAsync({
+            organizationId: application.organization.id,
+            application: values
+          })
+        : await submitApplication.mutateAsync(values);
 
       setSubmittedApplication(result);
+      setEditingRejectedApplication(false);
       onCreated?.(result);
-      toast.success("Organization application submitted.");
+      toast.success(
+        resubmitting
+          ? "Organization application resubmitted."
+          : "Organization application submitted."
+      );
       // Files cannot be linked until an application exists. Two workers use
       // the existing signed direct-upload flow without delaying creation.
       const queue = [...attachments];
@@ -348,48 +388,49 @@ export function OrganizationApplicationPage({
   }
 
   const isSubmittingApplication =
-    isSubmitting || submitApplication.isPending || isUploadingLogo;
+    isSubmitting ||
+    submitApplication.isPending ||
+    resubmitApplication.isPending ||
+    isUploadingLogo;
 
-  const existingMembership = (memberships.data ?? []).find(
-    (membership) =>
-      membership.role === "admin" &&
-      membership.status === "pending" &&
-      membership.organization?.id === existingApplicationId &&
-      membership.organization?.status === "pending"
-  );
-  const application =
-    submittedApplication ??
-    (existingMembership
-      ? {
-          organization: existingMembership.organization,
-          membership: existingMembership
-        }
-      : null);
-  if (existingApplicationId && !application)
+  if (existingApplicationId && !application && !applicationQuery.isError)
     return (
       <section className="space-y-4">
         <PageHeader title="Organization application" />
         <Card>
-          {memberships.isPending ? (
+          {applicationQuery.isPending ? (
             <SectionSkeleton
               label="Loading your application"
               variant="organizationApplicationDetails"
             />
-          ) : memberships.isError ? (
-            <p role="alert" className="text-destructive text-sm">
-              Unable to load your application. Try again from My journey.
-            </p>
           ) : (
             <p className="text-muted-foreground text-sm">
-              This pending application is not available to your account.
+              This organization application is not available to your account.
             </p>
           )}
         </Card>
       </section>
     );
 
-  if (application) {
+  if (existingApplicationId && applicationQuery.isError && !application) {
+    return (
+      <section className="space-y-4">
+        <PageHeader title="Organization application" />
+        <Card>
+          <p role="alert" className="text-destructive text-sm">
+            {applicationQuery.error?.message ||
+              "Unable to load your application. Try again from My journey."}
+          </p>
+        </Card>
+      </section>
+    );
+  }
+
+  if (application && !editingRejectedApplication) {
     const { organization, membership } = application;
+    const isRejected = organization.status === "rejected";
+    const isPending = organization.status === "pending";
+    const isApproved = organization.status === "active";
 
     return (
       <section
@@ -412,22 +453,36 @@ export function OrganizationApplicationPage({
             </span>
 
             <p className="text-primary mt-5 text-xs font-semibold tracking-wider uppercase">
-              Application received
+              {isRejected
+                ? "Application decision"
+                : isApproved
+                  ? "Application approved"
+                  : "Application received"}
             </p>
 
             <h1 className="text-foreground mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Your organization is in review
+              {isRejected
+                ? "Your organization application needs changes"
+                : isApproved
+                  ? "Your organization is approved"
+                  : "Your organization is in review"}
             </h1>
 
             <p className="text-muted-foreground mx-auto mt-3 max-w-xl text-sm leading-6">
-              Your application has been successfully submitted. A platform
-              administrator must review and approve it before your organization
-              workspace becomes active.
+              {isRejected
+                ? "A platform administrator reviewed this application. Read the decision history, make the requested corrections, and resubmit it for review."
+                : isApproved
+                  ? "A platform administrator approved your application. Your organization workspace is active."
+                  : "Your application has been successfully submitted. A platform administrator must review and approve it before your organization workspace becomes active."}
             </p>
 
             <span className="border-warning-border bg-warning-surface text-warning mt-5 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium">
               <Clock3 size={13} aria-hidden="true" />
-              Pending review
+              {isRejected
+                ? "Changes requested"
+                : isApproved
+                  ? "Approved"
+                  : "Pending review"}
             </span>
           </div>
 
@@ -456,15 +511,17 @@ export function OrganizationApplicationPage({
                 </div>
               </div>
 
-              {organization.status === "pending" ? (
+              {organization.status === "pending" ||
+              organization.status === "rejected" ||
+              organization.status === "active" ? (
                 <div className="border-border rounded-lg border p-4">
                   <h3 className="text-foreground text-sm font-semibold">
                     Supporting documents
                   </h3>
                   <p className="text-muted-foreground mt-1 text-xs leading-5">
-                    Add optional supporting evidence for the platform review.
-                    Your application remains submitted if an upload needs to be
-                    retried.
+                    {isPending
+                      ? "Add optional supporting evidence while your application is under review."
+                      : "Submitted documents are read-only after the application is sent."}
                   </p>
                   <div className="mt-4">
                     {attachments.length > 0 && (
@@ -515,6 +572,38 @@ export function OrganizationApplicationPage({
                 </div>
               ) : null}
 
+              {organization.reviewHistory?.length ? (
+                <section className="border-border rounded-lg border p-4">
+                  <h3 className="text-foreground text-sm font-semibold">
+                    Application review history
+                  </h3>
+                  <ol className="mt-3 space-y-3">
+                    {organization.reviewHistory.map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="border-border border-l-2 pl-3"
+                      >
+                        <p className="text-foreground text-sm font-medium capitalize">
+                          {entry.action}
+                        </p>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {entry.actor?.name || "Organization applicant"} ·{" "}
+                          {new Intl.DateTimeFormat(undefined, {
+                            dateStyle: "medium",
+                            timeStyle: "short"
+                          }).format(new Date(entry.occurredAt))}
+                        </p>
+                        {entry.reason ? (
+                          <p className="text-muted-foreground mt-1 text-sm leading-5">
+                            {entry.reason}
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ) : null}
+
               <div className="divide-border border-border divide-y border-y">
                 <div className="flex items-start gap-3 py-4">
                   <Building2
@@ -527,9 +616,13 @@ export function OrganizationApplicationPage({
                       Organization status
                     </p>
                     <p className="text-muted-foreground mt-1 text-xs leading-5">
-                      {organization.status === "pending"
+                      {isPending
                         ? "Waiting for platform administrator approval."
-                        : "Your application has been received."}
+                        : isRejected
+                          ? "Changes are required before the application can be approved."
+                          : isApproved
+                            ? "The organization is active."
+                            : `The organization is ${organization.status}.`}
                     </p>
                   </div>
                 </div>
@@ -547,7 +640,9 @@ export function OrganizationApplicationPage({
                     <p className="text-muted-foreground mt-1 text-xs leading-5">
                       {membership.status === "pending"
                         ? "Your administrator membership is pending approval."
-                        : "Your membership request has been received."}
+                        : membership.status === "rejected"
+                          ? "Your administrator membership was rejected with the application."
+                          : "Your administrator membership is active."}
                     </p>
                   </div>
                 </div>
@@ -568,18 +663,40 @@ export function OrganizationApplicationPage({
                 />
                 <ApplicationStep
                   number="2"
-                  title="Platform review"
-                  description="A platform administrator reviews your application."
+                  title={isRejected ? "Changes requested" : "Platform review"}
+                  description={
+                    isRejected
+                      ? "Correct your organization details and resubmit for review."
+                      : "A platform administrator reviews your application."
+                  }
+                  completed={isRejected || isApproved}
                 />
                 <ApplicationStep
                   number="3"
                   title="Workspace access"
                   description="If approved, your organization and administrator membership become active."
                   last
+                  completed={isApproved}
                 />
               </div>
             </aside>
           </div>
+
+          {isRejected ? (
+            <div className="border-border bg-muted/20 flex flex-col gap-3 border-t p-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <p className="text-muted-foreground text-sm">
+                Your submitted logo stays unchanged. You can correct the
+                organization details and resubmit.
+              </p>
+              <button
+                type="button"
+                onClick={() => setEditingRejectedApplication(true)}
+                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-4 text-sm font-medium"
+              >
+                Correct and resubmit
+              </button>
+            </div>
+          ) : null}
 
           <div className="border-border flex flex-col gap-3 border-t p-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <Link
@@ -614,8 +731,16 @@ export function OrganizationApplicationPage({
 
       <PageHeader
         eyebrow="Organization onboarding"
-        title="Create your organization workspace"
-        description="Bring your team, trainers and learners together in a dedicated capacity-building environment. Submit your organization details for platform review."
+        title={
+          resubmitting
+            ? "Correct your organization application"
+            : "Create your organization workspace"
+        }
+        description={
+          resubmitting
+            ? "Update the requested organization details and resubmit. The verified logo from your original application cannot be replaced."
+            : "Bring your team, trainers and learners together in a dedicated capacity-building environment. Submit your organization details for platform review."
+        }
         actions={
           user?.platformRole === "platform_admin" ? (
             <Link
@@ -641,7 +766,9 @@ export function OrganizationApplicationPage({
                 Organization details
               </h2>
               <p className="text-muted-foreground mt-0.5 text-xs">
-                Tell us about the organization you represent.
+                {resubmitting
+                  ? "Update the details requested by the platform reviewer."
+                  : "Tell us about the organization you represent."}
               </p>
             </div>
           </div>
@@ -698,18 +825,41 @@ export function OrganizationApplicationPage({
             </section>
 
             <section className="border-border space-y-3 border-t pt-7">
-              <OrganizationLogoUpload
-                error={errors.logo?.message}
-                disabled={isSubmittingApplication}
-                onUploadStateChange={setIsUploadingLogo}
-                onLogoChange={(logo) => {
-                  setValue("logo", logo ?? undefined, {
-                    shouldDirty: true,
-                    shouldValidate: true
-                  });
-                  clearErrors("logo");
-                }}
-              />
+              {resubmitting ? (
+                <div className="space-y-2">
+                  <p className="text-foreground text-sm font-medium">
+                    Submitted organization logo
+                  </p>
+                  <div className="border-border flex items-center gap-3 rounded-xl border p-3">
+                    <OrganizationLogo
+                      logo={application.organization.logo}
+                      name={application.organization.name}
+                      sizeClassName="size-14 rounded-lg"
+                    />
+                    <p className="text-muted-foreground text-xs leading-5">
+                      The logo is locked after initial submission and will
+                      remain unchanged during resubmission.
+                    </p>
+                  </div>
+                  <ApplicationDocuments
+                    organizationId={application.organization.id}
+                    status={application.organization.status}
+                  />
+                </div>
+              ) : (
+                <OrganizationLogoUpload
+                  error={errors.logo?.message}
+                  disabled={isSubmittingApplication}
+                  onUploadStateChange={setIsUploadingLogo}
+                  onLogoChange={(logo) => {
+                    setValue("logo", logo ?? undefined, {
+                      shouldDirty: true,
+                      shouldValidate: true
+                    });
+                    clearErrors("logo");
+                  }}
+                />
+              )}
             </section>
 
             <section className="border-border space-y-5 border-t pt-7">
@@ -767,10 +917,9 @@ export function OrganizationApplicationPage({
                 aria-hidden="true"
               />
               <p className="text-muted-foreground text-xs leading-5">
-                By submitting, you request the creation of an organization
-                workspace. Your account will receive an initial administrator
-                membership, but both the organization and membership remain
-                pending until platform approval.
+                {resubmitting
+                  ? "Resubmitting returns this application and its administrator membership to platform review. Your submitted logo and existing supporting documents remain unchanged."
+                  : "By submitting, you request the creation of an organization workspace. Your account will receive an initial administrator membership, but both the organization and membership remain pending until platform approval."}
               </p>
             </div>
 
@@ -780,9 +929,9 @@ export function OrganizationApplicationPage({
             >
               <h3 className="font-semibold">Supporting documents (optional)</h3>
               <p className="text-muted-foreground text-sm leading-6">
-                Choose registration records, accreditation or an authorization
-                letter. Files upload securely after your application is created.
-                You can also attach them later from My journey.
+                {resubmitting
+                  ? "Choose additional registration records, accreditation or authorization letters. Existing documents remain attached and files upload securely after resubmission."
+                  : "Choose registration records, accreditation or an authorization letter. Files upload securely after your application is created. You can also attach them later from My journey."}
               </p>
               <label className="block space-y-2 text-sm">
                 <span className="font-medium">
@@ -855,11 +1004,15 @@ export function OrganizationApplicationPage({
                       className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
                       aria-hidden="true"
                     />
-                    Submitting application...
+                    {resubmitting
+                      ? "Resubmitting application..."
+                      : "Submitting application..."}
                   </>
                 ) : (
                   <>
-                    Submit organization application
+                    {resubmitting
+                      ? "Resubmit organization application"
+                      : "Submit organization application"}
                     <ArrowRight size={16} aria-hidden="true" />
                   </>
                 )}

@@ -269,6 +269,23 @@ function MembershipRow({ entry, onEnterWorkspace, layout = "list" }) {
           </div>
         )}
 
+        {membership.role === "admin" &&
+          membership.status === "rejected" &&
+          organization?.status === "rejected" && (
+            <div className="space-y-2">
+              <p className="text-muted-foreground text-sm">
+                Your organization application was rejected. Review the decision
+                and update its details before resubmitting.
+              </p>
+              <Link
+                className="text-primary inline-flex min-h-10 items-center text-sm font-medium underline"
+                to={`/workspace/organization-application?applicationId=${organization.id}`}
+              >
+                Review and resubmit application
+              </Link>
+            </div>
+          )}
+
         {membership.status === "pending" && membership.role !== "admin" && (
           <p className="text-muted-foreground text-sm">
             Your membership request is awaiting this organization’s review.
@@ -667,6 +684,17 @@ export function MyMembershipsPage() {
                                 to={`/workspace/organization-application?applicationId=${entry.organization.id}`}
                               >
                                 Application
+                              </Link>
+                            </Button>
+                          ) : null}
+                          {entry.membership.role === "admin" &&
+                          entry.membership.status === "rejected" &&
+                          entry.organization?.status === "rejected" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                to={`/workspace/organization-application?applicationId=${entry.organization.id}`}
+                              >
+                                Review application
                               </Link>
                             </Button>
                           ) : null}
