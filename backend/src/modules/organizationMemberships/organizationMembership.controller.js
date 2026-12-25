@@ -26,6 +26,10 @@ import {
 } from "./organizationMembership.service.js";
 
 import { getOrganizationMemberDetail as fetchOrganizationMemberDetail } from "./members/organizationMemberDetail.service.js";
+import {
+    getPendingMembershipReview,
+    requestMembershipCorrection
+} from "./applicantReview.service.js";
 
 import {
     listOrganizationMemberProfessionalDocuments,
@@ -103,6 +107,54 @@ export const getPendingMemberships = asyncHandler(async (req, res) => {
         }
     );
 });
+
+/**
+ * @name getPendingMembershipReviewDetails
+ * @description Retrieves the organization-scoped professional information
+ * and application documents shared by a pending applicant.
+ *
+ * @route GET /api/v1/memberships/:id/review
+ * @access Organization administrator
+ */
+export const getPendingMembershipReviewDetails = asyncHandler(
+    async (req, res) => {
+        res.set("Cache-Control", "private, no-store");
+
+        const review = await getPendingMembershipReview({
+            orgId: req.user.orgId,
+            membershipId: req.validated.params.id
+        });
+
+        return ApiResponse.ok(
+            res,
+            "Membership applicant review retrieved.",
+            review
+        );
+    }
+);
+
+/**
+ * @name requestOrganizationMembershipCorrection
+ * @description Records feedback requesting corrections while leaving the
+ * pending membership state unchanged.
+ *
+ * @route PATCH /api/v1/memberships/:id/request-correction
+ * @access Organization administrator
+ */
+export const requestOrganizationMembershipCorrection = asyncHandler(
+    async (req, res) => {
+        const result = await requestMembershipCorrection({
+            membershipId: req.validated.params.id,
+            orgId: req.user.orgId,
+            adminId: req.user.userId,
+            feedback: req.validated.body.feedback
+        });
+
+        return ApiResponse.ok(res, "Applicant correction feedback recorded.", {
+            review: result
+        });
+    }
+);
 
 /**
  * @name getOrganizationMembers

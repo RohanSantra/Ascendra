@@ -108,6 +108,7 @@ export function JourneyCard({
     membership.rejectionReason ||
     membership.endReason ||
     entry.trainerProfile?.approval?.rejectionReason;
+  const latestReviewFeedback = membership.reviewFeedback?.[0];
   const Icon = orgPath ? Building2 : GraduationCap;
   return (
     <Card
@@ -189,6 +190,17 @@ export function JourneyCard({
             <h3 className="text-sm font-semibold">Decision details</h3>
             <p className="text-muted-foreground mt-2 text-sm leading-7 whitespace-pre-wrap">
               {reason}
+            </p>
+          </div>
+        )}
+        {latestReviewFeedback && (
+          <div className="border-info-border bg-info-surface/40 rounded-xl border p-4">
+            <h3 className="text-sm font-semibold">Update requested</h3>
+            <p className="text-muted-foreground mt-2 text-sm leading-7 whitespace-pre-wrap">
+              {latestReviewFeedback.feedback}
+            </p>
+            <p className="text-muted-foreground mt-2 text-xs">
+              {dateLabel(latestReviewFeedback.occurredAt) || "Recently"}
             </p>
           </div>
         )}

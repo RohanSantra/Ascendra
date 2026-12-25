@@ -45,6 +45,8 @@ Trainer and trainee applications require an uploaded resume and qualification ce
 
 Member-detail routes under `/memberships/members/:userId` expose scoped progress/history/document views to the organization administrator. History sections cover courses, enrollments, lessons, assessments, certificates, assignments, evidence, questionnaires and activity. Pending applications share their submitted document references rather than future uploads.
 
+Organization administrators review pending applicants at `GET /memberships/:id/review`. The response is a minimized projection of contact details, the applicant's professional profile, organization-scoped trainer competencies when applicable, application-linked documents, and membership review history. Private file metadata and documents not attached to that application are excluded. `PATCH /memberships/:id/request-correction` records applicant-facing feedback in the immutable membership history without changing the pending state; the applicant sees the latest correction feedback in My Journey. Approval and rejection continue to use the existing membership lifecycle routes.
+
 ## Learning, analytics and support
 
 Curriculum drafts and immutable published snapshots live under course curriculum routes. Enrollments retain their pinned curriculum version. Attempt routes separate management snapshots from learner-safe questions; questionnaire responses are private to their owner and authorized course managers.
@@ -52,7 +54,6 @@ Curriculum drafts and immutable published snapshots live under course curriculum
 Learning analytics reports only courses the caller can access. Watched seconds are accumulated stored playback duration for records updated in the selected range, rather than time measured exclusively during that range. Trainers do not receive organization-wide support-case metrics. Platform operations analytics is at `/platform-admin/operations/analytics`.
 
 Support cases have scoped conversations, internal notes, assignment, escalation and confidential handler administration. Attachments use raw PNG/JPEG/PDF request bodies and `X-File-Name`; the attachment service checks signatures, limits and parent-case access before returning bytes. Ordinary JSON routes retain their own parsers and validation.
-
 
 ## Calendar capabilities
 

@@ -10,6 +10,7 @@ import User from "../auth/user.model.js";
 import mongoose from "mongoose";
 
 import OrganizationMembership from "./organizationMembership.model.js";
+import MembershipHistory from "./history/membershipHistory.model.js";
 import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
 import Organization from "../organizations/organization.model.js";
 import { serializeOrganizationLogo } from "../organizations/organizationLogo.utils.js";
@@ -279,6 +280,30 @@ export const listMyMemberships = async (userId) => {
         .sort({ createdAt: -1, _id: -1 })
         .lean();
 
+    const membershipIds = memberships.map((membership) => membership._id);
+    const correctionRecords = membershipIds.length
+        ? await MembershipHistory.find({
+              user: userId,
+              membership: { $in: membershipIds },
+              action: "correction_requested"
+          })
+              .select("membership feedback occurredAt")
+              .sort({ occurredAt: -1, _id: -1 })
+              .limit(100)
+              .lean()
+        : [];
+    const correctionsByMembership = new Map();
+    for (const record of correctionRecords) {
+        const membershipId = String(record.membership);
+        const entries = correctionsByMembership.get(membershipId) ?? [];
+        entries.push({
+            id: String(record._id),
+            feedback: record.feedback,
+            occurredAt: record.occurredAt
+        });
+        correctionsByMembership.set(membershipId, entries);
+    }
+
     return memberships.map((membership) => ({
         id: membership._id.toString(),
         role: membership.role,
@@ -286,6 +311,8 @@ export const listMyMemberships = async (userId) => {
         joinedAt: membership.joinedAt ?? null,
         requestedAt: membership.requestedAt || membership.createdAt,
         rejectionReason: membership.rejectionReason ?? null,
+        reviewFeedback:
+            correctionsByMembership.get(String(membership._id)) ?? [],
         endedAt: membership.endedAt ?? null,
         endedBy: membership.endedBy?.toString() ?? null,
         endReason: membership.endReason ?? null,

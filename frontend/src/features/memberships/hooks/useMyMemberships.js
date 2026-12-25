@@ -4,8 +4,10 @@ import {
   approveOrganizationMembership,
   getMyMemberships,
   getPendingMemberships,
+  getPendingMembershipReview,
   getOrganizationMembers,
   rejectOrganizationMembership,
+  requestMembershipCorrection,
   requestOrganizationMembership,
   suspendOrganizationMembership,
   endOrganizationMembership,
@@ -33,6 +35,11 @@ export const membershipQueryKeys = {
     "pending",
     page,
     limit
+  ],
+  review: (organizationId, membershipId) => [
+    ...membershipQueryKeys.organization(organizationId),
+    "review",
+    membershipId
   ],
   members: (organizationId, params) => [
     ...membershipQueryKeys.organization(organizationId),
@@ -127,6 +134,19 @@ export function usePendingMemberships({
   });
 }
 
+export function usePendingMembershipReview({
+  organizationId,
+  membershipId,
+  enabled = true
+}) {
+  return useQuery({
+    queryKey: membershipQueryKeys.review(organizationId, membershipId),
+    queryFn: () => getPendingMembershipReview({ organizationId, membershipId }),
+    enabled: Boolean(organizationId && membershipId && enabled),
+    staleTime: 30_000
+  });
+}
+
 export function useOrganizationMembers({
   organizationId,
   page = 1,
@@ -175,6 +195,16 @@ function useMembershipAdministrationMutation(mutationFn) {
         queryClient.invalidateQueries({
           queryKey: membershipQueryKeys.organization(variables.organizationId)
         }),
+        ...(variables.membershipId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: membershipQueryKeys.review(
+                  variables.organizationId,
+                  variables.membershipId
+                )
+              })
+            ]
+          : []),
         queryClient.invalidateQueries({
           queryKey: membershipQueryKeys.mine()
         }),
@@ -206,6 +236,10 @@ export function useApproveOrganizationMembership() {
 /** Rejects a pending membership in the selected organisation. */
 export function useRejectOrganizationMembership() {
   return useMembershipAdministrationMutation(rejectOrganizationMembership);
+}
+
+export function useRequestMembershipCorrection() {
+  return useMembershipAdministrationMutation(requestMembershipCorrection);
 }
 
 /** Suspends an approved membership in the selected organisation. */

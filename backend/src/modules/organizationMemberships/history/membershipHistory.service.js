@@ -312,6 +312,54 @@ export async function recordMembershipAfterSave(document, session) {
 }
 
 /**
+ * Appends immutable feedback to the membership timeline without changing the
+ * applicant's pending status.
+ *
+ * The caller must authorize the organization administrator and provide an
+ * active transaction session.
+ */
+export async function recordMembershipReviewFeedback({
+    membership,
+    actorId,
+    feedback,
+    session
+}) {
+    const actorRecord = await mongoose
+        .model("User")
+        .findById(actorId)
+        .select("firstName lastName")
+        .session(session)
+        .lean();
+
+    const actorName =
+        [actorRecord?.firstName, actorRecord?.lastName]
+            .filter(Boolean)
+            .join(" ") || "Former account";
+    const state = snapshot(membership);
+
+    const [record] = await MembershipHistory.create(
+        [
+            {
+                org: membership.org,
+                user: membership.user,
+                membership: membership._id,
+                action: "correction_requested",
+                actor: actorId,
+                actorName,
+                actorRole: requestContext.getStore()?.actor?.role || "admin",
+                feedback,
+                before: state,
+                after: state,
+                occurredAt: new Date()
+            }
+        ],
+        { session }
+    );
+
+    return record;
+}
+
+/**
  * @name listMembershipHistory
  * @description Retrieves a user's membership lifecycle history within
  * a specific organization using bounded pagination.
@@ -385,6 +433,7 @@ export async function listMembershipHistory({
                 name: record.actorName || "Former account",
                 role: record.actorRole
             },
+            feedback: record.feedback ?? null,
             before: record.before,
             after: record.after
         })),

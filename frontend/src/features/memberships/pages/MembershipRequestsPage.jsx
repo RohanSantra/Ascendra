@@ -306,6 +306,12 @@ function MembershipRequestCard({
           </div>
 
           <div className="flex flex-wrap gap-2 sm:justify-end">
+            <Button asChild type="button" size="sm" variant="outline">
+              <Link to={`/workspace/membership-requests/${membership.id}`}>
+                Review applicant
+              </Link>
+            </Button>
+
             <Button
               type="button"
               size="sm"
@@ -517,6 +523,10 @@ function MembershipRequestTableActions({
           </Button>
         }
         actions={[
+          {
+            label: "Review applicant",
+            to: `/workspace/membership-requests/${membership.id}`
+          },
           {
             label: "Reject",
             danger: true,

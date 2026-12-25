@@ -86,6 +86,11 @@ const MembershipRequestsPage = lazy(async () => ({
     await import("@/features/memberships/pages/MembershipRequestsPage.jsx")
   ).MembershipRequestsPage
 }));
+const ApplicantReviewPage = lazy(async () => ({
+  default: (
+    await import("@/features/memberships/pages/ApplicantReviewPage.jsx")
+  ).ApplicantReviewPage
+}));
 const OrganizationMembersPage = lazy(async () => ({
   default: (
     await import("@/features/memberships/pages/OrganizationMembersPage.jsx")
@@ -591,6 +596,10 @@ const router = createBrowserRouter(
             <Route
               path="membership-requests"
               element={<MembershipRequestsPage />}
+            />
+            <Route
+              path="membership-requests/:membershipId"
+              element={<ApplicantReviewPage />}
             />
             <Route path="members" element={<OrganizationMembersPage />} />
             <Route

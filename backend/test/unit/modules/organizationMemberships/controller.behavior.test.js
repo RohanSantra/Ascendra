@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import OrganizationMembership from "../../../../src/modules/organizationMemberships/organizationMembership.model.js";
+import MembershipHistory from "../../../../src/modules/organizationMemberships/history/membershipHistory.model.js";
 import Organization from "../../../../src/modules/organizations/organization.model.js";
 import TrainerProfile from "../../../../src/modules/trainerProfiles/trainerProfile.model.js";
 import User from "../../../../src/modules/auth/user.model.js";
@@ -112,6 +113,7 @@ test("membership controller returns the signed-in user's populated organizations
         assert.deepEqual(filter, { user: userId });
         return query([membership]);
     });
+    t.mock.method(MembershipHistory, "find", () => query([]));
 
     const response = await invoke(getMyMemberships, {
         user: { userId },

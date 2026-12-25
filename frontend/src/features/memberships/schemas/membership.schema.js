@@ -30,6 +30,13 @@ export const rejectMembershipSchema = z
   })
   .strict();
 
+/** Validates applicant-facing correction feedback. */
+export const membershipCorrectionRequestSchema = z
+  .object({
+    feedback: z.string().trim().min(3).max(1000)
+  })
+  .strict();
+
 /** Membership roles supported by the backend. */
 export const MEMBERSHIP_ROLES = ["admin", "trainer", "trainee"];
 
@@ -102,6 +109,17 @@ export const myMembershipRecordSchema = z
     joinedAt: dateTimeSchema.nullable(),
     requestedAt: dateTimeSchema,
     rejectionReason: z.string().nullable(),
+    reviewFeedback: z
+      .array(
+        z
+          .object({
+            id: membershipObjectIdSchema,
+            feedback: z.string(),
+            occurredAt: dateTimeSchema
+          })
+          .strict()
+      )
+      .default([]),
     endedAt: dateTimeSchema.nullable(),
     endedBy: membershipObjectIdSchema.nullable(),
     endReason: z.string().nullable(),
@@ -130,6 +148,150 @@ export const pendingMembershipRecordSchema = z
     status: z.literal("pending"),
     createdAt: dateTimeSchema,
     user: membershipApplicantSchema.nullable()
+  })
+  .strict();
+
+const applicantReviewHistoryRecordSchema = z
+  .object({
+    id: membershipObjectIdSchema,
+    action: z.enum([
+      "created",
+      "requested",
+      "rejoined",
+      "approved",
+      "rejected",
+      "correction_requested",
+      "suspended",
+      "ended",
+      "role_changed"
+    ]),
+    occurredAt: dateTimeSchema,
+    actor: z
+      .object({
+        name: z.string(),
+        role: z.string().nullable()
+      })
+      .strict(),
+    feedback: z.string().nullable()
+  })
+  .strict();
+
+const applicantDocumentSchema = z
+  .object({
+    id: membershipObjectIdSchema,
+    type: z.enum(["resume", "identity", "certificate", "other"]),
+    title: z.string(),
+    originalName: z.string(),
+    mimeType: z.string(),
+    size: z.number().nonnegative(),
+    uploadedAt: dateTimeSchema
+  })
+  .strict();
+
+const professionalProfileReviewSchema = z
+  .object({
+    headline: z.string(),
+    bio: z.string(),
+    qualifications: z.array(
+      z
+        .object({
+          title: z.string(),
+          institution: z.string(),
+          year: z.number().int()
+        })
+        .strict()
+    ),
+    experience: z.array(
+      z
+        .object({
+          organization: z.string(),
+          title: z.string(),
+          startDate: z.string(),
+          endDate: z.string().nullable()
+        })
+        .strict()
+    ),
+    skills: z.array(z.string()),
+    interests: z.array(z.string())
+  })
+  .strict();
+
+const trainerProfileReviewSchema = z
+  .object({
+    professionalDetails: z
+      .object({
+        headline: z.string(),
+        bio: z.string(),
+        specialization: z.string(),
+        currentDesignation: z.string()
+      })
+      .strict(),
+    experience: z
+      .object({
+        industryYears: z.number().nonnegative(),
+        teachingYears: z.number().nonnegative()
+      })
+      .strict(),
+    competencies: z.array(
+      z
+        .object({
+          name: z.string(),
+          level: z.string().nullable()
+        })
+        .strict()
+    ),
+    skills: z.array(
+      z
+        .object({
+          name: z.string(),
+          verified: z.boolean()
+        })
+        .strict()
+    )
+  })
+  .strict();
+
+/** Validates the tenant-scoped applicant review projection. */
+export const pendingMembershipReviewSchema = z
+  .object({
+    membership: z
+      .object({
+        id: membershipObjectIdSchema,
+        role: z.enum(["trainer", "trainee"]),
+        status: z.literal("pending"),
+        submittedAt: dateTimeSchema
+      })
+      .strict(),
+    applicant: z
+      .object({
+        id: membershipObjectIdSchema,
+        firstName: z.string(),
+        lastName: z.string(),
+        email: z.string().email(),
+        phone: z.string().nullable(),
+        profileImage: z
+          .object({
+            url: z.string().url(),
+            expiresAt: dateTimeSchema
+          })
+          .strict()
+          .nullable()
+      })
+      .strict(),
+    professionalProfile: professionalProfileReviewSchema,
+    trainerProfile: trainerProfileReviewSchema.nullable(),
+    documents: z.array(applicantDocumentSchema),
+    history: z.array(applicantReviewHistoryRecordSchema)
+  })
+  .strict();
+
+/** Validates correction feedback returned by the review endpoint. */
+export const membershipCorrectionRecordSchema = z
+  .object({
+    id: membershipObjectIdSchema,
+    action: z.literal("correction_requested"),
+    feedback: z.string(),
+    occurredAt: dateTimeSchema
   })
   .strict();
 

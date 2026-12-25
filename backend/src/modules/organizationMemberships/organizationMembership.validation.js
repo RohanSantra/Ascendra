@@ -171,6 +171,23 @@ export const rejectMembershipSchema = z.object({
 });
 
 /**
+ * @name requestMembershipCorrectionSchema
+ * @description Validates applicant-facing correction feedback.
+ */
+export const requestMembershipCorrectionSchema = z.object({
+    params: z
+        .object({
+            id: objectIdSchema
+        })
+        .strict(),
+    body: z
+        .object({
+            feedback: z.string().trim().min(3).max(1000)
+        })
+        .strict()
+});
+
+/**
  * @name endMembershipSchema
  * @description Validates the reason for formally ending a membership.
  *

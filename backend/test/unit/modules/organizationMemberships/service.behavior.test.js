@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import Organization from "../../../../src/modules/organizations/organization.model.js";
 import OrganizationMembership from "../../../../src/modules/organizationMemberships/organizationMembership.model.js";
+import MembershipHistory from "../../../../src/modules/organizationMemberships/history/membershipHistory.model.js";
 import TrainerProfile from "../../../../src/modules/trainerProfiles/trainerProfile.model.js";
 import User from "../../../../src/modules/auth/user.model.js";
 import ProfessionalDocument from "../../../../src/modules/users/professionalDocuments/professionalDocument.model.js";
@@ -161,6 +162,7 @@ test("membership service serializes populated and missing organization reference
         assert.deepEqual(filter, { user: userId });
         return createQuery(memberships);
     });
+    t.mock.method(MembershipHistory, "find", () => createQuery([]));
 
     const result = await listMyMemberships(userId);
 
@@ -169,6 +171,54 @@ test("membership service serializes populated and missing organization reference
     assert.equal(result[0].organization.status, "active");
     assert.equal(result[1].organization, null);
     assert.equal(result[1].rejectionReason, "No longer eligible");
+    assert.deepEqual(result[0].reviewFeedback, []);
+});
+
+test("membership owner can see only their correction feedback", async (t) => {
+    const userId = id();
+    const membershipId = id();
+    const orgId = id();
+    const feedback = {
+        _id: id(),
+        membership: membershipId,
+        feedback: "Please update your qualifications.",
+        occurredAt: new Date()
+    };
+    const membership = {
+        _id: membershipId,
+        user: userId,
+        org: {
+            _id: orgId,
+            name: "North",
+            slug: "north",
+            status: "active"
+        },
+        role: "trainee",
+        status: "pending",
+        createdAt: new Date()
+    };
+    t.mock.method(OrganizationMembership, "find", (filter) => {
+        assert.deepEqual(filter, { user: userId });
+        return createQuery([membership]);
+    });
+    t.mock.method(MembershipHistory, "find", (filter) => {
+        assert.deepEqual(filter, {
+            user: userId,
+            membership: { $in: [membershipId] },
+            action: "correction_requested"
+        });
+        return createQuery([feedback]);
+    });
+
+    const [result] = await listMyMemberships(userId);
+
+    assert.deepEqual(result.reviewFeedback, [
+        {
+            id: feedback._id.toString(),
+            feedback: feedback.feedback,
+            occurredAt: feedback.occurredAt
+        }
+    ]);
 });
 
 

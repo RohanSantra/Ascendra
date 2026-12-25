@@ -119,6 +119,7 @@ const schema = new Schema(
                 "rejoined",
                 "approved",
                 "rejected",
+                "correction_requested",
                 "suspended",
                 "ended",
                 "role_changed"
@@ -154,6 +155,18 @@ const schema = new Schema(
          */
         actorRole: {
             type: String,
+            default: null,
+            immutable: true
+        },
+
+        /**
+         * Applicant-facing guidance recorded when an administrator requests
+         * corrections to a pending application.
+         */
+        feedback: {
+            type: String,
+            trim: true,
+            maxlength: 1000,
             default: null,
             immutable: true
         },

@@ -3302,6 +3302,73 @@ paths:
           description: Success; see controller for status and exact data.
         default:
           description: Standard Ascendra error envelope; see API.md.
+  /api/v1/memberships/{id}/request-correction:
+    patch:
+      operationId: patch_api_v1_memberships_id_request_correction
+      summary: Records applicant-facing correction feedback.
+      description: Records correction guidance in membership history without changing the pending membership state. Requires an organization administrator.
+      tags:
+      - organizationMemberships
+      x-source: src/modules/organizationMemberships/organizationMembership.routes.js
+      parameters:
+      - name: X-Organization-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Organization selected for organization-scoped authorization.
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - feedback
+              properties:
+                feedback:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+      security:
+      - BearerAuth: []
+      responses:
+        2XX:
+          description: Correction feedback recorded; membership remains pending.
+        default:
+          description: Standard Ascendra error envelope; see API.md.
+  /api/v1/memberships/{id}/review:
+    get:
+      operationId: get_api_v1_memberships_id_review
+      summary: Retrieves an organization-scoped pending applicant review.
+      description: Returns a minimized professional-profile projection and only documents referenced by the applicant's pending membership request. Requires an organization administrator.
+      tags:
+      - organizationMemberships
+      x-source: src/modules/organizationMemberships/organizationMembership.routes.js
+      parameters:
+      - name: X-Organization-Id
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Organization selected for organization-scoped authorization.
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      security:
+      - BearerAuth: []
+      responses:
+        2XX:
+          description: Pending applicant review data.
+        default:
+          description: Standard Ascendra error envelope; see API.md.
   /api/v1/memberships/pending:
     get:
       operationId: get_api_v1_memberships_pending

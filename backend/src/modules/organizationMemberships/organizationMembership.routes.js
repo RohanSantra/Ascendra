@@ -31,12 +31,15 @@ import {
     endMembershipSchema,
     organizationMemberParamsSchema,
     organizationMemberDetailQuerySchema,
-    organizationMemberDocumentAccessParamsSchema
+    organizationMemberDocumentAccessParamsSchema,
+    requestMembershipCorrectionSchema
 } from "./organizationMembership.validation.js";
 
 import {
     requestOrganizationMembership,
     getPendingMemberships,
+    getPendingMembershipReviewDetails,
+    requestOrganizationMembershipCorrection,
     getOrganizationMembers,
     getOrganizationMemberIdentity,
     getOrganizationMemberDetail,
@@ -102,6 +105,36 @@ router.get(
         query: true
     }),
     getPendingMemberships
+);
+
+/**
+ * @route GET /api/v1/memberships/:id/review
+ * @description Retrieves application-only information for one pending applicant.
+ * @access Organization administrator
+ */
+router.get(
+    "/:id/review",
+    ...adminOnly,
+    validateRequest(membershipIdParamsSchema, {
+        params: true
+    }),
+    getPendingMembershipReviewDetails
+);
+
+/**
+ * @route PATCH /api/v1/memberships/:id/request-correction
+ * @description Records applicant-facing correction feedback without changing
+ * the pending membership state.
+ * @access Organization administrator
+ */
+router.patch(
+    "/:id/request-correction",
+    ...adminOnly,
+    validateRequest(requestMembershipCorrectionSchema, {
+        params: true,
+        body: true
+    }),
+    requestOrganizationMembershipCorrection
 );
 
 /**

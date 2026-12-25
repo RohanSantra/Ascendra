@@ -12,7 +12,10 @@ import {
   organizationMemberRecordSchema,
   organizationMembersPaginationSchema,
   organizationMembersQuerySchema,
-  rejectMembershipSchema
+  rejectMembershipSchema,
+  pendingMembershipReviewSchema,
+  membershipCorrectionRequestSchema,
+  membershipCorrectionRecordSchema
 } from "@/features/memberships/schemas/membership.schema.js";
 
 /**
@@ -139,6 +142,46 @@ export async function getPendingMemberships({
     ),
     pagination: pendingMembershipPaginationSchema.parse(pagination)
   };
+}
+
+export async function getPendingMembershipReview({
+  organizationId,
+  membershipId
+}) {
+  const organization = parseOrganizationId(organizationId);
+  const membership = parseMembershipId(membershipId);
+  const response = await apiClient.get(`/memberships/${membership}/review`, {
+    organizationId: organization
+  });
+  const review = response.data?.data;
+
+  if (!review) {
+    throw new Error("The server returned an invalid applicant review.");
+  }
+
+  return pendingMembershipReviewSchema.parse(review);
+}
+
+export async function requestMembershipCorrection({
+  organizationId,
+  membershipId,
+  feedback
+}) {
+  const organization = parseOrganizationId(organizationId);
+  const membership = parseMembershipId(membershipId);
+  const request = membershipCorrectionRequestSchema.parse({ feedback });
+  const response = await apiClient.patch(
+    `/memberships/${membership}/request-correction`,
+    request,
+    { organizationId: organization }
+  );
+  const review = response.data?.data?.review;
+
+  if (!review) {
+    throw new Error("The server returned an invalid correction response.");
+  }
+
+  return membershipCorrectionRecordSchema.parse(review);
 }
 
 export async function getOrganizationMembers({
