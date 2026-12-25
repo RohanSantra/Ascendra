@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
 
 process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:27017/ascendra_test";
@@ -50,6 +51,30 @@ test("generates unique refresh tokens and verifies their session claims", () => 
 test("rejects access and refresh tokens signed with an invalid signature", () => {
     assert.throws(() => verifyAccessToken("invalid.token.value"));
     assert.throws(() => verifyRefreshToken("invalid.token.value"));
+});
+
+test("accepts only HS256-signed access and refresh tokens", () => {
+    const claims = { sessionId: "session-1" };
+    const tokenOptions = {
+        algorithm: "HS384",
+        subject: "user-1",
+        issuer: env.app.name,
+        audience: "ascendra-client",
+        expiresIn: "1m"
+    };
+    const accessToken = jwt.sign(
+        claims,
+        env.auth.accessToken.secret,
+        tokenOptions
+    );
+    const refreshToken = jwt.sign(
+        claims,
+        env.auth.refreshToken.secret,
+        tokenOptions
+    );
+
+    assert.throws(() => verifyAccessToken(accessToken));
+    assert.throws(() => verifyRefreshToken(refreshToken));
 });
 
 test("hashes refresh tokens deterministically with SHA-256", () => {

@@ -184,6 +184,14 @@ const userSchema = new Schema(
             select: false
         },
 
+        passwordChangeCodeAttempts: {
+            type: Number,
+            default: 0,
+            min: 0,
+            max: 5,
+            select: false
+        },
+
         passwordChangeCodeExpiresAt: {
             type: Date,
             select: false

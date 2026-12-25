@@ -14,27 +14,6 @@ const newPasswordSchema = z
         message: "Password must not exceed 72 UTF-8 bytes."
     });
 
-/**
- * @name registerSchema
- * @description Validates global user account registration details.
- */
-export const registerSchema = z.object({
-    body: z
-        .object({
-            firstName: z.string().trim().min(2).max(60),
-            lastName: z.string().trim().min(1).max(60),
-            email: z
-                .string()
-                .trim()
-                .email()
-                .max(254)
-                .transform((value) => value.toLowerCase()),
-            password: newPasswordSchema,
-            phone: z.string().trim().max(20).optional()
-        })
-        .strict()
-});
-
 /** Public first step: collect account identity details without sending or storing a password. */
 export const beginRegistrationSchema = z.object({
     body: z
@@ -121,15 +100,12 @@ export const refreshTokenSchema = z.object({
     body: z.object({}).strict()
 });
 
-/**
- * Change-password request validation.
- *
- * @name changePasswordSchema
- */
+/** Validates a request to send the authenticated account an email code. */
 export const passwordChangeCodeRequestSchema = z.object({
     body: z.object({}).strict()
 });
 
+/** Validates the one-time email code required before changing a password. */
 export const passwordChangeCodeSchema = z.object({
     body: z
         .object({
@@ -138,6 +114,7 @@ export const passwordChangeCodeSchema = z.object({
         .strict()
 });
 
+/** Validates current credentials and the requested replacement password. */
 export const changePasswordSchema = z.object({
     body: z
         .object({

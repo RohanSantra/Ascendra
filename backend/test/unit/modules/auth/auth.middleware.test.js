@@ -133,6 +133,19 @@ test("rejects suspended user accounts", async (t) => {
     assert.equal(error.code, "ACCOUNT_SUSPENDED");
 });
 
+test("rejects deactivated user accounts", async (t) => {
+    mockActiveSession(t);
+    mockUser(t, {
+        _id: "user-1",
+        status: "deactivated"
+    });
+
+    const error = await runAuthenticate(createRequest(createToken()));
+
+    assert.equal(error.statusCode, 403);
+    assert.equal(error.code, "ACCOUNT_SUSPENDED");
+});
+
 test("rejects access tokens issued before a password change", async (t) => {
     mockActiveSession(t);
     mockUser(t, {

@@ -46,6 +46,7 @@ const REGISTRATION_CODE_TTL_MS = 10 * 60 * 1000;
 const REGISTRATION_RESEND_COOLDOWN_MS = 60 * 1000;
 const REGISTRATION_MAX_ATTEMPTS = 5;
 const REGISTRATION_MAX_RESENDS = 3;
+const PASSWORD_CHANGE_MAX_ATTEMPTS = 5;
 const googleOAuthClient = new OAuth2Client(
     env.auth.googleClientId || undefined
 );
@@ -172,57 +173,6 @@ const serializeUser = (user) => {
         platformRole: user.platformRole,
         platformPermissions: user.platformPermissions ?? []
     };
-};
-
-/**
- * @name register
- * @description Creates a global user account.
- *
- * Organisation membership is deliberately not created here.
- * Users join organisations through membership requests or invitations.
- *
- * @param {Object} registrationData - Validated registration information.
- * @returns {Promise<Object>} Newly registered global user.
- */
-export const register = async (registrationData) => {
-    const { firstName, lastName, email, password, phone } = registrationData;
-
-    const existingUser = await User.exists({ email });
-
-    if (existingUser) {
-        throw createAuthError(
-            "An account with this email address already exists.",
-            HTTP_STATUS.CONFLICT,
-            ERROR_CODES.USER_EMAIL_ALREADY_EXISTS
-        );
-    }
-
-    const passwordHash = await hashPassword(password);
-
-    try {
-        const user = await User.create({
-            firstName,
-            lastName,
-            email,
-            passwordHash,
-            phone
-        });
-
-        return {
-            user: serializeUser(user)
-        };
-    } catch (error) {
-        // Handles concurrent registrations that bypass the initial exists check.
-        if (error.code === 11000) {
-            throw createAuthError(
-                "An account with this email address already exists.",
-                HTTP_STATUS.CONFLICT,
-                ERROR_CODES.USER_EMAIL_ALREADY_EXISTS
-            );
-        }
-
-        throw error;
-    }
 };
 
 const registrationCodeHash = (challengeId, code) =>
@@ -750,17 +700,17 @@ export const loginWithGoogle = async (
             String(
                 claims.family_name ?? fullName.slice(1).join(" ")
             ).trim() || "User";
-        const created = await User.create({
-            firstName:
-                givenName.length >= 2 ? givenName.slice(0, 60) : "Google",
-            lastName: familyName.slice(0, 60),
-            email,
-            googleSubject: claims.sub,
-            emailVerifiedAt: new Date()
-        });
-        user = await User.findById(created._id).select(
-            "+passwordHash +googleSubject"
+        const verification = await beginRegistration(
+            { email },
+            {
+                subject: claims.sub,
+                proofHash: googleProofHash(browserProof),
+                firstName:
+                    givenName.length >= 2 ? givenName.slice(0, 60) : "Google",
+                lastName: familyName.slice(0, 60)
+            }
         );
+        return { verification };
     }
 
     assertActiveUser(user);
@@ -1095,7 +1045,7 @@ const passwordChangeCodeHash = (userId, code) =>
 /** Emails a one-time code before an authenticated password change. */
 export const requestPasswordChangeCode = async (userId) => {
     const user = await User.findById(userId).select(
-        "+passwordHash +passwordChangeCodeHash"
+        "+passwordHash +passwordChangeCodeHash +passwordChangeCodeAttempts"
     );
     assertActiveUser(user);
 
@@ -1111,6 +1061,7 @@ export const requestPasswordChangeCode = async (userId) => {
     const expiresAt = new Date(Date.now() + 10 * 60_000);
     user.passwordChangeCodeHash = passwordChangeCodeHash(userId, code);
     user.passwordChangeCodeExpiresAt = expiresAt;
+    user.passwordChangeCodeAttempts = 0;
     user.passwordChangeAuthorizedUntil = null;
     await user.save();
 
@@ -1124,6 +1075,7 @@ export const requestPasswordChangeCode = async (userId) => {
     } catch (error) {
         user.passwordChangeCodeHash = undefined;
         user.passwordChangeCodeExpiresAt = undefined;
+        user.passwordChangeCodeAttempts = undefined;
         await user.save();
         logger.error("Password-change verification email delivery failed.", {
             errorName: error.name
@@ -1141,17 +1093,40 @@ export const requestPasswordChangeCode = async (userId) => {
 /** Accepts the password-change code and opens a short window to set a new password. */
 export const confirmPasswordChangeCode = async (userId, code) => {
     const user = await User.findById(userId).select(
-        "+passwordChangeCodeHash +passwordChangeCodeExpiresAt"
+        "+passwordChangeCodeHash +passwordChangeCodeExpiresAt +passwordChangeCodeAttempts"
     );
     assertActiveUser(user);
 
+    const now = new Date();
     const storedHash = user.passwordChangeCodeHash;
     const candidateHash = passwordChangeCodeHash(userId, code);
+    const attempts = user.passwordChangeCodeAttempts ?? 0;
+    const challengeUsable =
+        user.passwordChangeCodeExpiresAt > now &&
+        attempts < PASSWORD_CHANGE_MAX_ATTEMPTS;
     const valid =
-        user.passwordChangeCodeExpiresAt > new Date() &&
+        challengeUsable &&
         registrationCodeMatches(storedHash, candidateHash);
 
     if (!valid) {
+        if (challengeUsable) {
+            await User.updateOne(
+                {
+                    _id: userId,
+                    passwordChangeCodeHash: storedHash,
+                    passwordChangeCodeExpiresAt: { $gt: now },
+                    $or: [
+                        {
+                            passwordChangeCodeAttempts: {
+                                $lt: PASSWORD_CHANGE_MAX_ATTEMPTS
+                            }
+                        },
+                        { passwordChangeCodeAttempts: { $exists: false } }
+                    ]
+                },
+                { $inc: { passwordChangeCodeAttempts: 1 } }
+            );
+        }
         throw createAuthError(
             "This verification code is invalid or expired. Request a new code and try again.",
             HTTP_STATUS.BAD_REQUEST,
@@ -1159,12 +1134,45 @@ export const confirmPasswordChangeCode = async (userId, code) => {
         );
     }
 
-    user.passwordChangeCodeHash = undefined;
-    user.passwordChangeCodeExpiresAt = undefined;
-    user.passwordChangeAuthorizedUntil = new Date(Date.now() + 10 * 60_000);
-    await user.save();
+    const authorizedUntil = new Date(Date.now() + 10 * 60_000);
+    const consumed = await User.findOneAndUpdate(
+        {
+            _id: userId,
+            status: "active",
+            passwordChangeCodeHash: storedHash,
+            passwordChangeCodeExpiresAt: { $gt: now },
+            $or: [
+                {
+                    passwordChangeCodeAttempts: {
+                        $lt: PASSWORD_CHANGE_MAX_ATTEMPTS
+                    }
+                },
+                { passwordChangeCodeAttempts: { $exists: false } }
+            ]
+        },
+        {
+            $unset: {
+                passwordChangeCodeHash: "",
+                passwordChangeCodeExpiresAt: "",
+                passwordChangeCodeAttempts: ""
+            },
+            $set: { passwordChangeAuthorizedUntil: authorizedUntil }
+        },
+        { returnDocument: "after", runValidators: true }
+    );
+    if (!consumed) throw invalidRegistrationCode();
 };
 
+/**
+ * Changes the authenticated user's password after email verification.
+ *
+ * @param {string} userId - Authenticated user identifier.
+ * @param {Object} passwords - Current and new password values.
+ * @param {string} passwords.currentPassword - Existing password.
+ * @param {string} passwords.newPassword - Requested password.
+ * @returns {Promise<void>} Resolves after changing the password and revoking sessions.
+ * @throws {AppError} When identity verification, account status or current password is invalid.
+ */
 export const changePassword = async (userId, passwords) => {
     if (passwords.currentPassword === passwords.newPassword) {
         throw createAuthError(

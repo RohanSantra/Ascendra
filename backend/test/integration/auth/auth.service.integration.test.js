@@ -8,6 +8,7 @@ import test, {
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
+import { createHmac } from "node:crypto";
 
 import {
     startTestDatabase,
@@ -37,11 +38,11 @@ import {
 } from "../../../src/modules/auth/auth.utils.js";
 
 import {
-    register,
     login,
     refreshSession,
     logout,
     logoutAll,
+    confirmPasswordChangeCode,
     changePassword,
     getCurrentUser
 } from "../../../src/modules/auth/auth.service.js";
@@ -146,77 +147,6 @@ beforeEach(async () => {
 
     user = await createTestUser();
 });
-
-
-/* -------------------------------------------------------------------------- */
-/* Registration                                                               */
-/* -------------------------------------------------------------------------- */
-
-test(
-    "registers a new user and returns safe public details",
-    async () => {
-        const result = await register({
-            firstName: "New",
-            lastName: "User",
-            email: "new.user@example.com",
-            password: "NewPassword123",
-            phone: "9876543210"
-        });
-
-        assert.ok(result.user.id);
-        assert.equal(result.user.firstName, "New");
-        assert.equal(result.user.lastName, "User");
-        assert.equal(result.user.email, "new.user@example.com");
-        assert.equal(result.user.phone, "9876543210");
-        assert.equal(result.user.status, "active");
-        assert.equal(result.user.platformRole, "user");
-
-        assert.equal(
-            Object.hasOwn(result.user, "passwordHash"),
-            false
-        );
-
-        const savedUser = await User.findOne({
-            email: "new.user@example.com"
-        }).select("+passwordHash");
-
-        assert.ok(savedUser);
-
-        assert.equal(
-            await comparePassword(
-                "NewPassword123",
-                savedUser.passwordHash
-            ),
-            true
-        );
-
-        assert.equal(
-            await Session.countDocuments({
-                user: savedUser._id
-            }),
-            0
-        );
-    }
-);
-
-
-test(
-    "rejects registration when the email already exists",
-    async () => {
-        await assertAuthError(
-            register({
-                firstName: "Another",
-                lastName: "User",
-                email: user.email,
-                password: "AnotherPassword123"
-            }),
-            ERROR_CODES.USER_EMAIL_ALREADY_EXISTS,
-            HTTP_STATUS.CONFLICT
-        );
-
-        assert.equal(await User.countDocuments(), 1);
-    }
-);
 
 
 /* -------------------------------------------------------------------------- */
@@ -814,6 +744,67 @@ test(
 /* -------------------------------------------------------------------------- */
 /* Change password                                                            */
 /* -------------------------------------------------------------------------- */
+
+test("limits password-change OTP guesses and consumes a replacement code once", async () => {
+    const storeCode = (code, attempts) =>
+        User.updateOne(
+            { _id: user._id },
+            {
+                $set: {
+                    passwordChangeCodeHash: createHmac(
+                        "sha256",
+                        env.auth.otpSecret
+                    )
+                        .update(`password-change:${user._id}:${code}`)
+                        .digest("hex"),
+                    passwordChangeCodeExpiresAt: new Date(
+                        Date.now() + 10 * 60_000
+                    ),
+                    passwordChangeCodeAttempts: attempts,
+                    passwordChangeAuthorizedUntil: null
+                }
+            }
+        );
+    const firstCode = "123456";
+    await storeCode(firstCode, 0);
+    const wrongCode = "654321";
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        await assertAuthError(
+            confirmPasswordChangeCode(user._id, wrongCode),
+            ERROR_CODES.INVALID_REGISTRATION_CODE,
+            HTTP_STATUS.BAD_REQUEST
+        );
+    }
+
+    const lockedUser = await User.findById(user._id)
+        .select("+passwordChangeCodeAttempts +passwordChangeAuthorizedUntil")
+        .lean();
+    assert.equal(lockedUser.passwordChangeCodeAttempts, 5);
+    assert.equal(lockedUser.passwordChangeAuthorizedUntil, null);
+
+    await assertAuthError(
+        confirmPasswordChangeCode(user._id, firstCode),
+        ERROR_CODES.INVALID_REGISTRATION_CODE,
+        HTTP_STATUS.BAD_REQUEST
+    );
+
+    const replacementCode = "987654";
+    await storeCode(replacementCode, 0);
+    assert.notEqual(replacementCode, firstCode);
+    await confirmPasswordChangeCode(user._id, replacementCode);
+
+    const verifiedUser = await User.findById(user._id)
+        .select("+passwordChangeCodeHash +passwordChangeAuthorizedUntil")
+        .lean();
+    assert.equal(verifiedUser.passwordChangeCodeHash, undefined);
+    assert.ok(verifiedUser.passwordChangeAuthorizedUntil > new Date());
+    await assertAuthError(
+        confirmPasswordChangeCode(user._id, replacementCode),
+        ERROR_CODES.INVALID_REGISTRATION_CODE,
+        HTTP_STATUS.BAD_REQUEST
+    );
+});
 
 test(
     "changes the password and revokes all active sessions",

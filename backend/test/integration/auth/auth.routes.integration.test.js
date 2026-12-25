@@ -103,6 +103,17 @@ async function registerAndVerify(t, account) {
     assert.equal(await RegistrationChallenge.countDocuments(), 1);
     assert.ok(code);
 
+    const unverifiedLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            email: account.email,
+            password: account.password
+        })
+    });
+    assert.equal(unverifiedLogin.status, 401);
+    assert.equal(await Session.countDocuments({ isActive: true }), 0);
+
     const verifyResponse = await fetch(
         `${baseUrl}/api/v1/auth/register/verify`,
         {
@@ -151,6 +162,9 @@ test("verifies signup email, authenticates, reads the protected profile and logs
     );
     assert.ok(registration.verifyBody.data.accessToken);
     assert.match(registration.cookie, /^refreshToken=[^;]+;/);
+    assert.match(registration.cookie, /HttpOnly/i);
+    assert.match(registration.cookie, /SameSite=Lax/i);
+    assert.match(registration.cookie, /Path=\/api\/v1\/auth/i);
     assert.equal(await Session.countDocuments({ isActive: true }), 1);
 
     const profileResponse = await fetch(`${baseUrl}/api/v1/auth/me`, {
@@ -178,6 +192,17 @@ test("verifies signup email, authenticates, reads the protected profile and logs
     assert.equal(logoutBody.message, "Logout successful.");
     assert.equal(await Session.countDocuments({ isActive: true }), 0);
     assert.equal(await Session.countDocuments({ revokedReason: "logout" }), 1);
+
+    const passwordLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            email: "integration.tester@example.com",
+            password: "SecurePassphrase123"
+        })
+    });
+    assert.equal(passwordLogin.status, 200);
+    assert.equal(registration.messages.length, 1);
 });
 
 test("signup codes expire, rotate on resend, enforce attempts, and are single-use", async (t) => {
@@ -307,8 +332,26 @@ test("Google sign-in verifies claims, uses the stable subject, and refuses silen
         assert.equal((await exchange()).status, 401);
         return exchange({ Cookie: cookie });
     };
-    const first = await signIn();
-    assert.equal(first.status, 200);
+    const pendingSignup = await signIn();
+    assert.equal(pendingSignup.status, 202);
+    assert.equal(await User.countDocuments(), 0);
+    assert.equal(await Session.countDocuments(), 0);
+    const verification = (await pendingSignup.json()).data.verification;
+    assert.ok(verification.challengeId);
+    assert.equal(verification.email, googleClaims.email);
+    const registrationCode = messages[0].text.match(/\b(\d{6})\b/)?.[1];
+    assert.ok(registrationCode);
+
+    const first = await post(
+        "register/verify",
+        {
+            challengeId: verification.challengeId,
+            email: verification.email,
+            code: registrationCode
+        },
+        { Cookie: cookie }
+    );
+    assert.equal(first.status, 201);
     assert.equal(first.headers.has("set-cookie"), true);
     const firstBody = await first.json();
     assert.equal(await User.countDocuments(), 1);
@@ -321,16 +364,31 @@ test("Google sign-in verifies claims, uses the stable subject, and refuses silen
     assert.equal(second.status, 200);
     assert.equal(secondBody.data.user.id, firstBody.data.user.id);
     assert.equal(await User.countDocuments({ email: googleClaims.email }), 1);
+    assert.equal(
+        (
+            await post("login", {
+                email: googleClaims.email,
+                password: "A-Long-Password-That-Was-Not-Set"
+            })
+        ).status,
+        401
+    );
+    const passwordChangeCode = await post(
+        "change-password/code",
+        {},
+        { Authorization: `Bearer ${secondBody.data.accessToken}` }
+    );
+    assert.equal(passwordChangeCode.status, 400);
 
     assert.equal((await post("forgot-password", { email: googleClaims.email })).status, 200);
-    assert.equal(messages.length, 0);
+    assert.equal(messages.length, 1);
     assert.equal((await post("password/setup", {})).status, 401);
     const setup = await post("password/setup", {}, {
         Authorization: `Bearer ${secondBody.data.accessToken}`
     });
     assert.equal(setup.status, 200);
-    assert.match(messages[0].subject, /Set your Ascendra password/);
-    const token = messages[0].text.match(/token=([a-f0-9]{64})/)[1];
+    assert.match(messages[1].subject, /Set your Ascendra password/);
+    const token = messages[1].text.match(/token=([a-f0-9]{64})/)[1];
     const newPassword = "A-New-Ascendra-Passphrase";
     assert.equal((await post("reset-password", { token, newPassword })).status, 200);
     assert.equal(await Session.countDocuments({ isActive: true }), 0);
@@ -528,14 +586,28 @@ test("revokes all sessions and changes the password through protected routes", a
     assert.equal(await Session.countDocuments({ isActive: true }), 0);
 
     const currentSession = await login();
+    const passwordChangeHeaders = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentSession.body.data.accessToken}`
+    };
+    const unverifiedChange = await fetch(
+        `${baseUrl}/api/v1/auth/change-password`,
+        {
+            method: "PATCH",
+            headers: passwordChangeHeaders,
+            body: JSON.stringify({
+                currentPassword: "OriginalPassword123",
+                newPassword: "ChangedPassword123"
+            })
+        }
+    );
+    assert.equal(unverifiedChange.status, 403);
+
     const codeRequestResponse = await fetch(
         `${baseUrl}/api/v1/auth/change-password/code`,
         {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${currentSession.body.data.accessToken}`
-            },
+            headers: passwordChangeHeaders,
             body: "{}"
         }
     );
@@ -549,10 +621,7 @@ test("revokes all sessions and changes the password through protected routes", a
         `${baseUrl}/api/v1/auth/change-password/verify`,
         {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${currentSession.body.data.accessToken}`
-            },
+            headers: passwordChangeHeaders,
             body: JSON.stringify({ code: passwordChangeCode })
         }
     );
@@ -562,10 +631,7 @@ test("revokes all sessions and changes the password through protected routes", a
         `${baseUrl}/api/v1/auth/change-password`,
         {
             method: "PATCH",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${currentSession.body.data.accessToken}`
-            },
+            headers: passwordChangeHeaders,
             body: JSON.stringify({
                 currentPassword: "OriginalPassword123",
                 newPassword: "ChangedPassword123"

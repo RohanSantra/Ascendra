@@ -19,6 +19,8 @@ const [
   database,
   { default: Organization },
   { default: OrganizationMembership },
+  { default: User },
+  { hashPassword },
   authService
 ] =
   await Promise.all([
@@ -26,6 +28,8 @@ const [
     import("../../helpers/database.js"),
     import("../../../src/modules/organizations/organization.model.js"),
     import("../../../src/modules/organizationMemberships/organizationMembership.model.js"),
+    import("../../../src/modules/auth/user.model.js"),
+    import("../../../src/modules/auth/auth.utils.js"),
     import("../../../src/modules/auth/auth.service.js")
   ]);
 
@@ -72,25 +76,23 @@ beforeEach(async () => {
   await database.clearTestDatabase();
 });
 
-async function registerAndLogin(email) {
-  await authService.register({
+async function createUserAndLogin(email) {
+  const user = await User.create({
     firstName: "Dashboard",
     lastName: "Tester",
+    email,
+    passwordHash: await hashPassword("SecurePassphrase123"),
+    emailVerifiedAt: new Date()
+  });
+
+  const login = await authService.login({
     email,
     password: "SecurePassphrase123"
   });
 
-  const login = await fetch(`${baseUrl}/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: "SecurePassphrase123" })
-  });
-  const body = await login.json();
-  assert.equal(login.status, 200);
-
   return {
-    userId: body.data.user.id,
-    token: body.data.accessToken
+    userId: user.id,
+    token: login.accessToken
   };
 }
 
@@ -111,7 +113,7 @@ function organizationHeaders(token, organizationId) {
 }
 
 test("organization overview, all eleven reports and learning analytics return authenticated admin responses", async () => {
-  const admin = await registerAndLogin("dashboard.admin@example.test");
+  const admin = await createUserAndLogin("dashboard.admin@example.test");
   const organization = await createOrganization("Route Test Org", admin.userId);
   await OrganizationMembership.create({
     org: organization._id,
@@ -164,8 +166,8 @@ async function assertLearningAnalyticsValidation(admin, organization) {
 }
 
 test("organization dashboard routes require authentication and an approved admin membership", async () => {
-  const admin = await registerAndLogin("dashboard.security.admin@example.test");
-  const trainer = await registerAndLogin("dashboard.security.trainer@example.test");
+  const admin = await createUserAndLogin("dashboard.security.admin@example.test");
+  const trainer = await createUserAndLogin("dashboard.security.trainer@example.test");
   const organization = await createOrganization("Security Route Org", admin.userId);
   await OrganizationMembership.create([
     {
@@ -204,8 +206,8 @@ test("organization dashboard routes require authentication and an approved admin
 });
 
 test("overview derives organization scope from membership context, not a query parameter", async () => {
-  const admin = await registerAndLogin("dashboard.scope.admin@example.test");
-  const otherMember = await registerAndLogin("dashboard.scope.member@example.test");
+  const admin = await createUserAndLogin("dashboard.scope.admin@example.test");
+  const otherMember = await createUserAndLogin("dashboard.scope.member@example.test");
   const organization = await createOrganization("Scoped Route Org", admin.userId);
   const otherOrganization = await createOrganization("Other Route Org", admin.userId);
 

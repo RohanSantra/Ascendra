@@ -20,14 +20,14 @@ function getResponseData(response) {
 }
 
 /**
- * Registers a new global Ascendra account.
+ * Starts a new global Ascendra account registration.
  *
- * Registration does not create an organisation membership and does not
- * authenticate the newly registered account. The registration page follows
- * this request with the normal login endpoint to start the session.
+ * The returned challenge must be verified by email before the backend creates
+ * the account and starts its session. Registration does not create an
+ * organisation membership.
  *
  * @param {object} payload Registration details.
- * @returns {Promise<object>} Created user.
+ * @returns {Promise<object>} Email verification challenge.
  */
 export async function register(payload) {
   const request = registerSchema.parse(payload);

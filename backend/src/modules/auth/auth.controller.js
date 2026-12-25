@@ -253,8 +253,8 @@ export const getAuthenticatedUser = asyncHandler(async (req, res) => {
 });
 
 /**
- * @name updateUserPassword
- * @description Changes the current user's password.
+ * @name sendPasswordChangeCode
+ * @description Sends an email verification code before a password change.
  */
 export const sendPasswordChangeCode = asyncHandler(async (req, res) => {
     const result = await requestPasswordChangeCode(req.user.userId);
@@ -265,6 +265,10 @@ export const sendPasswordChangeCode = asyncHandler(async (req, res) => {
     );
 });
 
+/**
+ * @name verifyPasswordChangeCode
+ * @description Verifies the email code and authorizes a short password-change window.
+ */
 export const verifyPasswordChangeCode = asyncHandler(async (req, res) => {
     await confirmPasswordChangeCode(req.user.userId, req.validated.body.code);
     return ApiResponse.ok(
@@ -273,6 +277,10 @@ export const verifyPasswordChangeCode = asyncHandler(async (req, res) => {
     );
 });
 
+/**
+ * @name updateUserPassword
+ * @description Changes the authenticated user's password after identity verification.
+ */
 export const updateUserPassword = asyncHandler(async (req, res) => {
     await changePassword(req.user.userId, req.validated.body);
 

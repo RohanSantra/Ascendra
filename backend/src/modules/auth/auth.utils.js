@@ -20,6 +20,7 @@ import { env } from "../../config/index.js";
  */
 export const generateAccessToken = ({ userId, sessionId }) => {
     return jwt.sign({ sessionId }, env.auth.accessToken.secret, {
+        algorithm: "HS256",
         subject: userId,
         expiresIn: env.auth.accessToken.expiresIn,
         issuer: env.app.name,
@@ -44,6 +45,7 @@ export const generateRefreshToken = ({ userId, sessionId }) => {
         },
         env.auth.refreshToken.secret,
         {
+            algorithm: "HS256",
             subject: userId,
             expiresIn: env.auth.refreshToken.expiresIn,
             issuer: env.app.name,
@@ -61,6 +63,7 @@ export const generateRefreshToken = ({ userId, sessionId }) => {
  */
 export const verifyAccessToken = (token) => {
     return jwt.verify(token, env.auth.accessToken.secret, {
+        algorithms: ["HS256"],
         issuer: env.app.name,
         audience: "ascendra-client"
     });
@@ -80,6 +83,7 @@ export const verifyRefreshToken = (
     { ignoreExpiration = false } = {}
 ) => {
     return jwt.verify(token, env.auth.refreshToken.secret, {
+        algorithms: ["HS256"],
         issuer: env.app.name,
         audience: "ascendra-client",
         ignoreExpiration

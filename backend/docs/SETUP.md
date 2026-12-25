@@ -27,7 +27,7 @@ Configure `.env` before starting. Do not overwrite an existing local environment
 | `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | `15m`, `7d`. |
 | `JWT_REFRESH_COOKIE_NAME`, `JWT_REFRESH_COOKIE_MAX_AGE` | `refreshToken`, `604800000` milliseconds. |
 | `BCRYPT_SALT_ROUNDS` | `12`. |
-| `AUTH_OTP_SECRET` | Independent high-entropy HMAC key for signup-code digests; defaults to the access-token secret when omitted. Set a separate production value. |
+| `AUTH_OTP_SECRET` | Independent high-entropy HMAC key for signup and password-change code digests; defaults to the access-token secret when omitted. Set a separate production value. |
 | `GOOGLE_CLIENT_ID` | Google OAuth web client ID; must match `VITE_GOOGLE_CLIENT_ID` in the frontend. |
 | `RECAPTCHA_SECRET_KEY` | Server-only reCAPTCHA v2 secret. Production auth routes fail closed when it is missing. |
 | `RECAPTCHA_ALLOWED_HOSTNAMES` | Comma-separated exact siteverify hostnames; required in production and checked against Google's response. |
@@ -38,7 +38,7 @@ Configure `.env` before starting. Do not overwrite an existing local environment
 
 The example environment file and `src/config/env.js` are authoritative for accepted settings. `INITIAL_ORG_NAME` and `INITIAL_ORG_SLUG` are legacy settings; bootstrap does not create an organization.
 
-Public signup with either email/password or Google requires a short-lived, single-use email code. The server stores a keyed code digest, limits attempts and resends, and creates the account and session atomically after verification. Email/password signup does not persist the password before verification. Google sign-in verifies the ID token with Google's library, consumes a browser-bound nonce, and uses the stable Google subject. A matching email does not link existing accounts. Returning Google users do not repeat the signup code; it verifies mailbox ownership, not MFA.
+Public signup with either email/password or Google requires a short-lived, single-use email code. The server stores a keyed code digest, limits attempts and resends, and creates the account and session atomically after verification. Email/password signup does not persist the password before verification. First-time Google sign-in verifies the ID token with Google's library, consumes a browser-bound nonce, and requires email-code verification before creating the account. A matching email does not link existing accounts. Returning Google users do not repeat the signup code; it verifies mailbox ownership, not MFA. Normal password and returning Google sign-ins do not require another email code.
 
 For deployment, create a Google OAuth **web** client with the frontend origin in its authorized JavaScript origins, and create a reCAPTCHA **v2 checkbox** key for the same hostname. Set the Google client ID in both backend/frontend variables, the public site key only in the frontend, and the secret plus exact hostnames only on the backend. `NODE_ENV` other than `development` or `test` fails closed if the reCAPTCHA secret/hostname allowlist is missing. Never copy the secret key into a `VITE_*` variable or source control.
 
@@ -46,7 +46,7 @@ If the frontend host sets a Content Security Policy or Cross-Origin-Opener-Polic
 
 Serve the frontend and API over HTTPS on the same site (for example, `app.example.com` and `api.example.com`) so the HTTP-only SameSite cookies work. Use matching hostnames in local development too; do not mix `localhost` and `127.0.0.1` between the frontend and API. Configure SMTP and confirm actual delivery of signup and password emails in staging. Ensure the database has the user, nonce and verification challenge unique/TTL indexes before serving traffic. The application-level IP limiter is per server instance; use shared rate limits at the gateway when deploying multiple instances.
 
-Google-only users can add a password from **Account security → Change password** while signed in. Ascendra emails a one-time setup link to the saved address. Public password recovery does not add a password to a Google-only account. Adding, changing, or resetting a password revokes Ascendra device sessions but does not change the user’s Google password or remove Google sign-in.
+Google-only users can add a password from **Account security → Change password** while signed in. Ascendra emails a one-time setup link to the saved address. Public password recovery does not add a password to a Google-only account. An authenticated password change also requires a one-time email code and the current password; code guesses are limited to five per issued code. Adding, changing, or resetting a password revokes Ascendra device sessions but does not change the user’s Google password or remove Google sign-in.
 
 ## Commands
 
