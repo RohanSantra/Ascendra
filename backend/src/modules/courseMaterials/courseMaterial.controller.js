@@ -155,6 +155,8 @@ export const getCourseMaterialAccessUrlHandler = asyncHandler(
             role: req.organizationMembership.role
         });
 
+        res.set("Cache-Control", "private, no-store");
+
         return ApiResponse.ok(
             res,
             "Course material access URL generated successfully.",

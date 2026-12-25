@@ -258,6 +258,80 @@ test("signup codes expire, rotate on resend, enforce attempts, and are single-us
     assert.equal(await RegistrationChallenge.countDocuments(), 0);
 });
 
+test("registration responses do not disclose whether an email already has an account", async (t) => {
+    const messages = mockEmail(t);
+    const existingEmail = "already.registered@example.com";
+    await User.create({
+        firstName: "Existing",
+        lastName: "Account",
+        email: existingEmail,
+        passwordHash: "unused-test-password-hash"
+    });
+
+    const postRegistration = (email) =>
+        fetch(`${baseUrl}/api/v1/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                firstName: "Registration",
+                lastName: "Tester",
+                email
+            })
+        });
+
+    const newEmailResponse = await postRegistration("new.user@example.com");
+    const existingEmailResponse = await postRegistration(existingEmail);
+    const newEmailBody = await newEmailResponse.json();
+    const existingEmailBody = await existingEmailResponse.json();
+
+    assert.equal(newEmailResponse.status, 202);
+    assert.equal(existingEmailResponse.status, 202);
+    assert.equal(newEmailBody.message, existingEmailBody.message);
+    assert.deepEqual(
+        Object.keys(existingEmailBody.data).sort(),
+        Object.keys(newEmailBody.data).sort()
+    );
+    assert.match(existingEmailBody.data.challengeId, /^[a-f0-9]{64}$/);
+    assert.equal(messages.length, 1);
+
+    await RegistrationChallenge.updateOne(
+        { challengeId: existingEmailBody.data.challengeId },
+        { $set: { resendAllowedAt: new Date(Date.now() - 1000) } }
+    );
+    const decoyResend = await fetch(`${baseUrl}/api/v1/auth/register/resend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            challengeId: existingEmailBody.data.challengeId
+        })
+    });
+    assert.equal(decoyResend.status, 200);
+    assert.equal((await decoyResend.json()).data.sent, true);
+    assert.equal(messages.length, 1);
+
+    const decoyVerification = await fetch(
+        `${baseUrl}/api/v1/auth/register/verify`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                challengeId: existingEmailBody.data.challengeId,
+                email: existingEmail,
+                code: "000000",
+                firstName: "Registration",
+                lastName: "Tester",
+                password: "A-Long-Unique-Passphrase-2026"
+            })
+        }
+    );
+    assert.equal(decoyVerification.status, 400);
+    assert.equal(
+        (await decoyVerification.json()).error.code,
+        "INVALID_REGISTRATION_CODE"
+    );
+    assert.equal(await User.countDocuments({ email: existingEmail }), 1);
+});
+
 test("signup verification locks after five incorrect codes without creating an account", async (t) => {
     const messages = mockEmail(t);
     const email = "locked.code@example.com";

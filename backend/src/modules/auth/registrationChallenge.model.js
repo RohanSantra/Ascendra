@@ -48,6 +48,10 @@ const registrationChallengeSchema = new Schema(
             ),
             default: null
         },
+        isDecoy: {
+            type: Boolean,
+            default: false
+        },
         attempts: {
             type: Number,
             default: 0,

@@ -195,42 +195,48 @@ const invalidRegistrationCode = () =>
         ERROR_CODES.INVALID_REGISTRATION_CODE
     );
 
-/** Starts a short-lived signup email challenge without persisting a password or profile draft. */
-export const beginRegistration = async ({ email }, googleIdentity = null) => {
-    if (await User.exists({ email })) {
+const registrationChallengeResponse = (challenge, email) => ({
+    challengeId: challenge.challengeId,
+    email,
+    expiresAt: challenge.expiresAt,
+    resendAllowedAt: challenge.resendAllowedAt
+});
+
+const presentRegistrationChallenge = (
+    challenge,
+    email,
+    googleIdentity = null
+) => {
+    if (
+        (challenge.googleIdentity?.subject ?? null) !==
+            (googleIdentity?.subject ?? null) ||
+        (challenge.googleIdentity?.proofHash ?? null) !==
+            (googleIdentity?.proofHash ?? null) ||
+        challenge.attempts >= REGISTRATION_MAX_ATTEMPTS
+    ) {
         throw createAuthError(
-            "An account with this email address already exists. Sign in or reset its password.",
-            HTTP_STATUS.CONFLICT,
-            ERROR_CODES.USER_EMAIL_ALREADY_EXISTS
+            "A registration is already pending. Use the original sign-up method or wait for the code to expire.",
+            HTTP_STATUS.TOO_MANY_REQUESTS,
+            ERROR_CODES.RATE_LIMIT_EXCEEDED
         );
     }
+    return registrationChallengeResponse(challenge, email);
+};
 
-    const now = new Date();
-    const existingChallenge = await RegistrationChallenge.findOne({ email });
-    const presentChallenge = (challenge) => {
-        if (
-            (challenge.googleIdentity?.subject ?? null) !==
-                (googleIdentity?.subject ?? null) ||
-            (challenge.googleIdentity?.proofHash ?? null) !==
-                (googleIdentity?.proofHash ?? null) ||
-            challenge.attempts >= REGISTRATION_MAX_ATTEMPTS
-        ) {
+const issueDecoyRegistrationChallenge = async (
+    email,
+    existingChallenge,
+    now
+) => {
+    if (existingChallenge?.isDecoy && existingChallenge.expiresAt > now) {
+        if (existingChallenge.attempts >= REGISTRATION_MAX_ATTEMPTS) {
             throw createAuthError(
                 "A registration is already pending. Use the original sign-up method or wait for the code to expire.",
                 HTTP_STATUS.TOO_MANY_REQUESTS,
                 ERROR_CODES.RATE_LIMIT_EXCEEDED
             );
         }
-        return {
-            challengeId: challenge.challengeId,
-            email,
-            expiresAt: challenge.expiresAt,
-            resendAllowedAt: challenge.resendAllowedAt
-        };
-    };
-
-    if (existingChallenge && existingChallenge.expiresAt > now) {
-        return presentChallenge(existingChallenge);
+        return registrationChallengeResponse(existingChallenge, email);
     }
 
     const challengeId = randomBytes(32).toString("hex");
@@ -239,7 +245,8 @@ export const beginRegistration = async ({ email }, googleIdentity = null) => {
     const challengeValues = {
         email,
         challengeId,
-        googleIdentity,
+        googleIdentity: null,
+        isDecoy: true,
         codeHash: registrationCodeHash(challengeId, code),
         attempts: 0,
         resendCount: 0,
@@ -255,7 +262,7 @@ export const beginRegistration = async ({ email }, googleIdentity = null) => {
             challenge = await RegistrationChallenge.findOneAndUpdate(
                 {
                     _id: existingChallenge._id,
-                    expiresAt: { $lte: now }
+                    challengeId: existingChallenge.challengeId
                 },
                 { $set: challengeValues },
                 { returnDocument: "after", runValidators: true }
@@ -269,8 +276,90 @@ export const beginRegistration = async ({ email }, googleIdentity = null) => {
 
     if (!challenge) {
         const racedChallenge = await RegistrationChallenge.findOne({ email });
-        if (racedChallenge && racedChallenge.expiresAt > now)
-            return presentChallenge(racedChallenge);
+        if (racedChallenge && racedChallenge.expiresAt > now) {
+            if (racedChallenge.isDecoy) {
+                return registrationChallengeResponse(racedChallenge, email);
+            }
+            return issueDecoyRegistrationChallenge(email, racedChallenge, now);
+        }
+        throw createAuthError(
+            "A registration code could not be issued. Please try again.",
+            HTTP_STATUS.CONFLICT,
+            ERROR_CODES.RESOURCE_CONFLICT
+        );
+    }
+
+    return registrationChallengeResponse(challenge, email);
+};
+
+/** Starts a short-lived signup email challenge without persisting a password or profile draft. */
+export const beginRegistration = async ({ email }, googleIdentity = null) => {
+    const now = new Date();
+    const existingChallenge = await RegistrationChallenge.findOne({ email });
+    if (await User.exists({ email })) {
+        return issueDecoyRegistrationChallenge(email, existingChallenge, now);
+    }
+
+    if (
+        existingChallenge &&
+        existingChallenge.expiresAt > now &&
+        !existingChallenge.isDecoy
+    ) {
+        return presentRegistrationChallenge(
+            existingChallenge,
+            email,
+            googleIdentity
+        );
+    }
+
+    const challengeId = randomBytes(32).toString("hex");
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const expiresAt = new Date(now.getTime() + REGISTRATION_CODE_TTL_MS);
+    const challengeValues = {
+        email,
+        challengeId,
+        googleIdentity,
+        isDecoy: false,
+        codeHash: registrationCodeHash(challengeId, code),
+        attempts: 0,
+        resendCount: 0,
+        resendAllowedAt: new Date(
+            now.getTime() + REGISTRATION_RESEND_COOLDOWN_MS
+        ),
+        expiresAt
+    };
+
+    let challenge;
+    try {
+        if (existingChallenge) {
+            challenge = await RegistrationChallenge.findOneAndUpdate(
+                {
+                    _id: existingChallenge._id,
+                    $or: [{ expiresAt: { $lte: now } }, { isDecoy: true }]
+                },
+                { $set: challengeValues },
+                { returnDocument: "after", runValidators: true }
+            );
+        } else {
+            challenge = await RegistrationChallenge.create(challengeValues);
+        }
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+    }
+
+    if (!challenge) {
+        const racedChallenge = await RegistrationChallenge.findOne({ email });
+        if (
+            racedChallenge &&
+            racedChallenge.expiresAt > now &&
+            !racedChallenge.isDecoy
+        ) {
+            return presentRegistrationChallenge(
+                racedChallenge,
+                email,
+                googleIdentity
+            );
+        }
         throw createAuthError(
             "A registration code could not be issued. Please try again.",
             HTTP_STATUS.CONFLICT,
@@ -333,6 +422,43 @@ export const resendRegistrationCode = async (challengeId, browserProof) => {
             HTTP_STATUS.TOO_MANY_REQUESTS,
             ERROR_CODES.RATE_LIMIT_EXCEEDED
         );
+    }
+
+    if (challenge.isDecoy) {
+        const expiresAt = new Date(now.getTime() + REGISTRATION_CODE_TTL_MS);
+        const updated = await RegistrationChallenge.findOneAndUpdate(
+            {
+                _id: challenge._id,
+                challengeId,
+                isDecoy: true,
+                attempts: challenge.attempts,
+                resendCount: { $lt: REGISTRATION_MAX_RESENDS },
+                resendAllowedAt: { $lte: now },
+                expiresAt: { $gt: now }
+            },
+            {
+                $set: {
+                    expiresAt,
+                    resendAllowedAt: new Date(
+                        now.getTime() + REGISTRATION_RESEND_COOLDOWN_MS
+                    )
+                },
+                $inc: { resendCount: 1 }
+            },
+            { returnDocument: "after", runValidators: true }
+        );
+
+        if (!updated) {
+            return { sent: false, retryAfterSeconds: 60 };
+        }
+
+        return {
+            sent: true,
+            retryAfterSeconds: Math.ceil(
+                REGISTRATION_RESEND_COOLDOWN_MS / 1000
+            ),
+            expiresAt
+        };
     }
 
     let code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -425,7 +551,10 @@ export const verifyRegistration = async (
         throw invalidRegistrationCode();
 
     const candidateHash = registrationCodeHash(challengeId, code);
-    if (!registrationCodeMatches(challenge.codeHash, candidateHash)) {
+    if (
+        challenge.isDecoy ||
+        !registrationCodeMatches(challenge.codeHash, candidateHash)
+    ) {
         await RegistrationChallenge.updateOne(
             {
                 _id: challenge._id,

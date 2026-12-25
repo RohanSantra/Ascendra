@@ -56,12 +56,21 @@ const dataQuery = (result) => ({
 const invoke = (handler, req) => new Promise((resolve, reject) => {
     const res = {
         req: {},
+        headers: {},
+        set(name, value) {
+            this.headers[name] = value;
+            return this;
+        },
         status(statusCode) {
             this.statusCode = statusCode;
             return this;
         },
         json(body) {
-            resolve({ statusCode: this.statusCode, body });
+            resolve({
+                statusCode: this.statusCode,
+                body,
+                headers: this.headers
+            });
             return this;
         }
     };
@@ -225,4 +234,5 @@ test("archives materials and generates authenticated access links", async (t) =>
     });
     assert.equal(access.statusCode, 200);
     assert.match(access.body.data.access.url, /temporary/);
+    assert.equal(access.headers["Cache-Control"], "private, no-store");
 });
