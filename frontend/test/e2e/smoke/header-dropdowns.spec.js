@@ -38,7 +38,7 @@ test("sidebar sections can be collapsed without losing destinations", async ({
     name: "Workspace sidebar"
   });
   const section = sidebar.getByRole("button", {
-    name: "Course studio",
+    name: "Training",
     exact: true
   });
   await section.click();
@@ -249,12 +249,12 @@ for (const [role, platformAdmin] of [
         page.getByRole("combobox", { name: "Current organization" })
       ).toHaveValue(organizationId);
     await expect(
-      sidebar.getByRole("region", { name: "Workspace", exact: true })
+      sidebar.getByRole("region", { name: "Home", exact: true })
     ).toHaveCount(
       ["admin", "trainer"].includes(role) && !platformAdmin ? 1 : 0
     );
     await expect(
-      sidebar.getByRole("link", { name: "Overview", exact: true })
+      sidebar.getByRole("link", { name: "Home", exact: true })
     ).toHaveCount(
       ["admin", "trainer"].includes(role) && !platformAdmin ? 1 : 0
     );

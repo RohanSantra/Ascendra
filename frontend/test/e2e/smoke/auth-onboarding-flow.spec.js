@@ -293,7 +293,7 @@ test("approved trainers retain base workspace access while their separate eligib
     .click();
   await expect(page).toHaveURL(/\/workspace$/);
   await expect(
-    page.getByRole("link", { name: "Overview", exact: true })
+    page.getByRole("link", { name: "Home", exact: true })
   ).toBeVisible();
 });
 

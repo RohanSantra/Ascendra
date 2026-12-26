@@ -34,7 +34,7 @@ test.describe("Workspace application shell", () => {
 
     await expect(sidebar).toBeVisible();
 
-    await expect(sidebar.getByRole("link", { name: "Overview" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Home" })).toBeVisible();
 
     await expect(sidebar.getByRole("link", { name: "Courses" })).toBeVisible();
 
@@ -74,7 +74,7 @@ test.describe("Workspace application shell", () => {
     ).toHaveCount(1);
     await expect(
       sidebar
-        .getByRole("region", { name: "Course studio", exact: true })
+        .getByRole("region", { name: "Training", exact: true })
         .getByRole("link", { name: "Courses", exact: true })
     ).toHaveCount(1);
     await expect(
@@ -102,7 +102,7 @@ test.describe("Workspace application shell", () => {
       exact: true
     });
     await expect(
-      desktop.getByRole("link", { name: "Overview", exact: true })
+      desktop.getByRole("link", { name: "Home", exact: true })
     ).toBeVisible();
     const desktopLinks = await desktop
       .getByRole("link")

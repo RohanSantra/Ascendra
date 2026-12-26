@@ -77,6 +77,49 @@ describe("workspace navigation access", () => {
       );
     }
   );
+
+  it.each([
+    [
+      "admin",
+      [
+        "Home",
+        "People",
+        "Training",
+        "Competency framework",
+        "Trainer allocation",
+        "Learning & results",
+        "Reports"
+      ]
+    ],
+    [
+      "trainer",
+      [
+        "Home",
+        "My professional profile",
+        "My courses",
+        "Assignments",
+        "Learners & results",
+        "Competency evidence"
+      ]
+    ],
+    [
+      "trainee",
+      [
+        "My learning",
+        "Course catalogue",
+        "My schedule",
+        "Assessments",
+        "Achievements"
+      ]
+    ]
+  ])("uses task-oriented, role-specific sections for %s", (role, expected) => {
+    const labels = getWorkspaceNavigationSections({
+      role,
+      hasMembership: true
+    }).map((section) => section.label);
+
+    for (const label of expected) expect(labels).toContain(label);
+  });
   it("keeps account and public workspace links visible without organization membership", () => {
     for (const path of [
       "/workspace",
@@ -143,7 +186,7 @@ describe("workspace navigation access", () => {
     expect(
       getWorkspaceNavigationSections({ role: "trainer", hasMembership: true })
         .flatMap((section) => section.items)
-        .some((item) => item.label === "Overview" && item.path === "/workspace")
+        .some((item) => item.label === "Home" && item.path === "/workspace")
     ).toBe(true);
     expect(
       getWorkspaceNavigationSections({ role: "trainee", hasMembership: true })

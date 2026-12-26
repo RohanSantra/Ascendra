@@ -32,7 +32,7 @@ test("trainer Overview and learner catalogue navigation expose the supported wor
   await page.goto("/workspace/my-assignments");
   await page
     .getByRole("complementary", { name: "Workspace sidebar" })
-    .getByRole("link", { name: "Overview", exact: true })
+    .getByRole("link", { name: "Home", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Trainer dashboard", exact: true })

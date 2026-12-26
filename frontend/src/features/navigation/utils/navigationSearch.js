@@ -13,7 +13,9 @@ const aliases = {
   "/workspace/course-catalogue":
     "catalog catalogues discover browse programmes programs",
   "/workspace/curriculum":
-    "curriculum builder cirriculam lessons modules syllabus authoring",
+    "curriculum builder cirriculam lessons modules syllabus authoring course studio training",
+  "/workspace/courses": "course studio training author assigned",
+  "/workspace/course-management": "course studio training management",
   "/workspace/course-materials":
     "documents videos files resources uploads learning",
   "/workspace/professional-profile":

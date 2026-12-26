@@ -451,6 +451,227 @@ export const workspaceNavigationSections = Object.freeze([
   }
 ]);
 
+const roleNavigationSections = Object.freeze({
+  admin: [
+    { id: "overview", label: "Home", paths: [""] },
+    {
+      id: "people",
+      label: "People",
+      paths: [
+        "members",
+        "membership-requests",
+        "invitations",
+        "trainer-approvals"
+      ]
+    },
+    {
+      id: "training",
+      label: "Training",
+      searchTerms: ["course studio", "course management"],
+      paths: [
+        "course-management",
+        "courses",
+        "curriculum",
+        "course-materials",
+        "training-requirements",
+        "assessments"
+      ]
+    },
+    {
+      id: "competencies",
+      label: "Competency framework",
+      paths: ["competencies", "skills"]
+    },
+    {
+      id: "trainer-allocation",
+      label: "Trainer allocation",
+      paths: [
+        "matching",
+        "matching-history",
+        "matching-configuration",
+        "assignments"
+      ]
+    },
+    {
+      id: "learning-results",
+      label: "Learning & results",
+      paths: [
+        "enrollments",
+        "learning-progress",
+        "assessment-attempts",
+        "evidence-verification",
+        "feedback",
+        "certificates"
+      ]
+    },
+    {
+      id: "reports",
+      label: "Reports",
+      paths: ["learning-insights", "reports"]
+    },
+    {
+      id: "organization",
+      label: "Organization settings",
+      paths: ["organization-profile", "organization-settings"]
+    },
+    {
+      id: "communication",
+      label: "Communication & governance",
+      paths: [
+        "calendar",
+        "announcements",
+        "notifications",
+        "notification-operations",
+        "audit-logs"
+      ]
+    },
+    {
+      id: "joining",
+      scope: "account",
+      label: "My journey",
+      paths: ["apply", "journey"]
+    },
+    {
+      id: "account",
+      scope: "account",
+      label: "My account",
+      paths: [
+        "profile",
+        "professional-profile",
+        "account-settings",
+        "change-password",
+        "support",
+        "account-notifications",
+        "notification-preferences"
+      ]
+    }
+  ],
+  trainer: [
+    { id: "overview", label: "Home", paths: [""] },
+    {
+      id: "professional-profile",
+      label: "My professional profile",
+      paths: ["professional-profile", "profile", "trainer-profiles"]
+    },
+    {
+      id: "my-courses",
+      label: "My courses",
+      searchTerms: ["course studio", "training"],
+      paths: ["course-management", "courses", "curriculum", "course-materials"]
+    },
+    {
+      id: "assignments",
+      label: "Assignments",
+      paths: ["my-assignments", "calendar"]
+    },
+    {
+      id: "learners-results",
+      label: "Learners & results",
+      paths: [
+        "enrollments",
+        "learning-progress",
+        "assessment-attempts",
+        "assessments",
+        "feedback",
+        "learning-insights",
+        "certificates"
+      ]
+    },
+    {
+      id: "competency-evidence",
+      label: "Competency evidence",
+      paths: ["competency-evidence"]
+    },
+    {
+      id: "organization",
+      label: "Organization",
+      paths: ["organization-profile"]
+    },
+    {
+      id: "communication",
+      label: "Updates",
+      paths: ["announcements", "notifications"]
+    },
+    {
+      id: "joining",
+      scope: "account",
+      label: "My journey",
+      paths: ["apply", "journey"]
+    },
+    {
+      id: "account",
+      scope: "account",
+      label: "My account",
+      paths: [
+        "account-settings",
+        "change-password",
+        "support",
+        "account-notifications",
+        "notification-preferences"
+      ]
+    }
+  ],
+  trainee: [
+    {
+      id: "my-learning",
+      label: "My learning",
+      paths: [
+        "learning-console",
+        "my-learning",
+        "course-materials",
+        "enrollments",
+        "learning-progress"
+      ]
+    },
+    {
+      id: "course-catalogue",
+      label: "Course catalogue",
+      paths: ["course-catalogue"]
+    },
+    { id: "schedule", label: "My schedule", paths: ["calendar"] },
+    {
+      id: "assessments",
+      label: "Assessments",
+      paths: ["assessments", "assessment-attempts"]
+    },
+    {
+      id: "achievements",
+      label: "Achievements",
+      paths: ["certificates", "feedback"]
+    },
+    {
+      id: "organization",
+      label: "Organization",
+      paths: ["organization-profile"]
+    },
+    {
+      id: "communication",
+      label: "Updates",
+      paths: ["announcements", "notifications"]
+    },
+    {
+      id: "joining",
+      scope: "account",
+      label: "My journey",
+      paths: ["apply", "journey"]
+    },
+    {
+      id: "account",
+      scope: "account",
+      label: "My account",
+      paths: [
+        "profile",
+        "professional-profile",
+        "account-settings",
+        "change-password",
+        "support",
+        "account-notifications",
+        "notification-preferences"
+      ]
+    }
+  ]
+});
+
 /**
  * Builds the visible navigation sections for the current user.
  *
@@ -472,29 +693,23 @@ export function getWorkspaceNavigationSections({
   if (isPlatformAdmin) return platformNavigationSections;
   const byPath = new Map(workspaceNavigation.map((item) => [item.path, item]));
 
-  return workspaceNavigationSections
+  const definitions =
+    hasMembership && roleNavigationSections[role]
+      ? roleNavigationSections[role]
+      : workspaceNavigationSections;
+
+  return definitions
     .map((section) => ({
       ...section,
-      items: (role === "trainee" && section.id === "learning"
-        ? [
-            "learning-console",
-            "my-learning",
-            "course-catalogue",
-            "course-materials",
-            "learning-progress",
-            "calendar",
-            "enrollments",
-            "certificates"
-          ]
-        : role === "trainee" && section.id === "training"
-          ? section.paths.filter((path) => path !== "course-materials")
-          : section.paths
-      )
+      items: section.paths
         .map((path) => {
           const fullPath = `/workspace${path ? `/${path}` : ""}`;
           const item = byPath.get(fullPath);
-          if (item?.accountDashboard && !hasMembership)
-            return { ...item, label: "My dashboard" };
+          if (item?.accountDashboard)
+            return {
+              ...item,
+              label: hasMembership ? "Home" : "My dashboard"
+            };
           const learnerLabels = {
             "course-materials": "Learning resources",
             "learning-progress": "My learning progress",

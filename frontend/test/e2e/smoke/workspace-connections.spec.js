@@ -150,7 +150,7 @@ test("sidebar search reaches closed sections and the dedicated curriculum page",
     name: "Workspace navigation",
     exact: true
   });
-  await sidebar.getByRole("button", { name: "Course studio" }).click();
+  await sidebar.getByRole("button", { name: "Training" }).click();
   await sidebar.getByLabel("Search workspace navigation").fill("curriculum");
   await sidebar.getByRole("link", { name: "Curriculum builder" }).click();
   await expect(page).toHaveURL(/\/workspace\/curriculum$/);

@@ -27,7 +27,7 @@ export function WorkspaceNavigation({
       ...section,
       items: section.items.filter((item) =>
         normalizedSearch
-          ? `${section.label} ${item.label} ${item.path}`
+          ? `${section.label} ${section.searchTerms?.join(" ") ?? ""} ${item.label} ${item.path}`
               .toLowerCase()
               .includes(normalizedSearch)
           : true
