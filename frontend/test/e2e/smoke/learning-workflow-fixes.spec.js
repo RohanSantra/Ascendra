@@ -309,6 +309,13 @@ test("organization applications accept documents before submit and retry confirm
     page.getByText("Logo uploaded and ready", { exact: true })
   ).toBeVisible();
   await page.getByLabel("Select organization documents").setInputFiles({
+    name: "discarded.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 discarded")
+  });
+  await page.getByRole("button", { name: "Remove discarded.pdf" }).click();
+  await expect(page.getByText("discarded.pdf", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Select organization documents").setInputFiles({
     name: "registration.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 test")

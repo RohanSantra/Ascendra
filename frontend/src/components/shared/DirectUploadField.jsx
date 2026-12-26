@@ -44,9 +44,9 @@ export function DirectUploadField({
             ...(progress.phase === "confirming" ? { status: "confirming" } : {})
           })
       })
-      .then((result) => {
+      .then(async (result) => {
         update(entry, { status: "done", percent: 100 });
-        onComplete?.(result);
+        await onComplete?.(result);
         entry.task = null;
         if (clearCompletedOnSuccess) {
           entries.current = entries.current.filter(

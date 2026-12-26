@@ -1,5 +1,10 @@
 /* global document */
-import { test, expect, organizationId } from "../fixtures/auth.fixture.js";
+import {
+  test,
+  expect,
+  envelope,
+  organizationId
+} from "../fixtures/auth.fixture.js";
 import {
   mockAccountJourney,
   membership,
@@ -158,11 +163,52 @@ test("an existing organisation application can be reopened only from the account
     authenticated: true,
     memberships: [membership({ role: "admin", orgStatus: "pending" })]
   });
+  await page.route(
+    `**/api/v1/organizations/applications/${organizationId}`,
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          organization: {
+            id: organizationId,
+            name: "Apex Global Technologies",
+            slug: "apex-global",
+            description: "Enterprise learning",
+            logo: null,
+            status: "pending",
+            createdAt: "2026-11-26T10:00:00.000Z",
+            reviewHistory: []
+          },
+          membership: {
+            id: "dddddddddddddddddddddddd",
+            role: "admin",
+            status: "pending",
+            rejectionReason: null,
+            requestedAt: "2026-11-26T10:00:00.000Z"
+          }
+        })
+      })
+  );
+  await page.route(
+    "**/api/v1/organizations/applications/ffffffffffffffffffffffff",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        json: {
+          success: false,
+          statusCode: 404,
+          message: "This pending application is not available to your account.",
+          data: null
+        }
+      })
+  );
   await page.goto(
     `/workspace/organization-application?applicationId=${organizationId}`
   );
   await expect(
-    page.getByRole("heading", { name: "Optional supporting documents" })
+    page.getByRole("heading", {
+      name: "Supporting documents",
+      level: 2
+    })
   ).toBeVisible();
   await page.goto(
     "/workspace/apply?path=organization&applicationId=ffffffffffffffffffffffff"

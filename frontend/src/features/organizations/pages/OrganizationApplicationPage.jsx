@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 
 import { Card } from "@/components/ui/Card.jsx";
+import { Button } from "@/components/ui/Button.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { SectionSkeleton } from "@/components/shared/ContentSkeleton.jsx";
 import { ApplicationDocuments } from "@/features/organizations/components/ApplicationDocuments.jsx";
@@ -271,13 +272,13 @@ export function OrganizationApplicationPage({
             )
           })
       });
+      await client.invalidateQueries({
+        queryKey: organizationApplicationDocumentKeys.list(organizationId)
+      });
       uploadTasks.current.delete(attachment.id);
       setAttachments((current) =>
         current.filter((item) => item.id !== attachment.id)
       );
-      await client.invalidateQueries({
-        queryKey: organizationApplicationDocumentKeys.list(organizationId)
-      });
       return true;
     } catch (error) {
       update({
@@ -563,6 +564,25 @@ export function OrganizationApplicationPage({
                               >
                                 Retry upload
                               </button>
+                            )}
+                            {attachment.status === "queued" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={isSubmittingApplication}
+                                aria-label={`Remove ${attachment.file.name}`}
+                                onClick={() => {
+                                  uploadTasks.current.delete(attachment.id);
+                                  setAttachments((current) =>
+                                    current.filter(
+                                      (item) => item.id !== attachment.id
+                                    )
+                                  );
+                                }}
+                              >
+                                Remove selected file
+                              </Button>
                             )}
                           </li>
                         ))}

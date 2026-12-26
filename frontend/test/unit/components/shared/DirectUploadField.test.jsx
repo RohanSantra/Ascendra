@@ -57,4 +57,40 @@ describe("bounded document uploads", () => {
     );
     expect(createTask).not.toHaveBeenCalled();
   });
+
+  it("keeps the completed upload visible until asynchronous list synchronization finishes", async () => {
+    let finishSynchronization;
+    const onComplete = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finishSynchronization = resolve;
+        })
+    );
+    render(
+      <DirectUploadField
+        label="Upload documents"
+        createTask={() => ({
+          run: vi.fn().mockResolvedValue({ id: "document-1" })
+        })}
+        onComplete={onComplete}
+        clearCompletedOnSuccess
+      />
+    );
+
+    fireEvent.change(
+      screen.getByLabelText("Upload documents", { selector: "input" }),
+      {
+        target: {
+          files: [new File(["test"], "registration.pdf")]
+        }
+      }
+    );
+    await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    expect(screen.getByText("registration.pdf")).toBeInTheDocument();
+
+    finishSynchronization();
+    await waitFor(() =>
+      expect(screen.queryByText("registration.pdf")).not.toBeInTheDocument()
+    );
+  });
 });
