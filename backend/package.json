@@ -23,7 +23,7 @@
     "test:watch": "node --test --watch \"test/**/*.test.js\"",
     "test:performance": "node test/performance/api-load.mjs",
     "test:coverage": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.js\" --test --test-concurrency=2 \"test/**/*.test.js\"",
-    "check": "npm run lint && npm test",
+    "check": "npm run lint && npm run format:check && npm test",
     "format": "prettier --write \"src/**/*.js\" \"scripts/**/*.js\" eslint.config.js",
     "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.js\" eslint.config.js",
     "docs:inventory": "node scripts/export-api-reference.js",
