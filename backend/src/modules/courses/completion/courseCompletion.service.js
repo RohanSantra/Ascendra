@@ -358,7 +358,7 @@ export async function getCompletion(context) {
  * @throws {AppError} If course completion requirements are not satisfied.
  * @throws {AppError} If an active enrollment does not exist.
  */
-export async function completeOwnCourse(context) {
+export async function completeOwnCourse(context, actorContext = context) {
     // A trainee may complete only their own enrollment through this workflow.
     if (context.role !== "trainee") {
         throw new AppError(
@@ -446,9 +446,9 @@ export async function completeOwnCourse(context) {
                 scope: "organization",
                 organizationId: context.orgId,
                 actor: {
-                    id: context.userId,
+                    id: actorContext.userId,
                     type: "user",
-                    role: "trainee"
+                    role: actorContext.role
                 },
                 action: "learning.course.completed",
                 category: "courses",

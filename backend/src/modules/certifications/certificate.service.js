@@ -159,7 +159,7 @@ export async function issueCertificate(context, { courseId, traineeId }) {
      * certificate. The certificate transaction below independently
      * verifies that a completed enrollment exists.
      */
-    await completeOwnCourse(learnerContext);
+    await completeOwnCourse(learnerContext, context);
 
     const session = await mongoose.startSession();
 

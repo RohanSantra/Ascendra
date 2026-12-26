@@ -295,6 +295,13 @@ test("assessment passing requirements use the historical attempt rules", async (
     });
     assert.equal(String(certificate.trainee), String(f.trainee));
     assert.equal(String(certificate.issuedBy), String(f.admin));
+    const completionAudit = await AuditLog.findOne({
+        action: "learning.course.completed"
+    })
+        .select("actorId actorRole")
+        .lean();
+    assert.equal(String(completionAudit.actorId), String(f.admin));
+    assert.equal(completionAudit.actorRole, "admin");
 });
 test("playback credits server-observed activity and rejects a seek-only completion claim", async () => {
     const initial = { positionSeconds: 0, watchedSeconds: 0, lastPlaybackAt: new Date(0) };
