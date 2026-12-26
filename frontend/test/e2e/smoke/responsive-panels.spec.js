@@ -157,7 +157,7 @@ test("trainer evidence opens in a sheet, preserves hidden-page context and guard
   await page.goto("/workspace/competency-evidence");
   await page.getByRole("button", { name: "Add evidence", exact: true }).click();
   const dialog = page.getByRole("dialog", {
-    name: "Submit competency evidence"
+    name: "Prepare competency evidence"
   });
   await expect(dialog).toBeVisible();
   await dialog

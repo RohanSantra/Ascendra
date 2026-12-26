@@ -197,15 +197,8 @@ test("platform search shows global organisations and exact application destinati
       .locator("[data-navigation-count]")
   ).toHaveText("3");
   await expect(
-    sidebar
-      .getByRole("link", { name: "Platform users", exact: true })
-      .locator("[data-navigation-count]")
-  ).toHaveAttribute("data-navigation-count", "1200");
-  await expect(
-    sidebar
-      .getByRole("link", { name: "Platform users", exact: true })
-      .locator("[data-navigation-count]")
-  ).toHaveText("99+");
+    sidebar.getByRole("link", { name: "Platform users", exact: true })
+  ).toHaveCount(0);
   const dialog = await openSearch(page);
   await expect(
     dialog.getByRole("button", { name: "Organisations", exact: true })

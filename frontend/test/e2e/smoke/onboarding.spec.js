@@ -143,6 +143,9 @@ for (const width of [1440, 390]) {
     }))
       await page.getByLabel(label, { exact: true }).fill(value);
     await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("secure-password-long");
+    await page
       .getByRole("button", {
         name: "Verify email and create account",
         exact: true

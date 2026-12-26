@@ -357,7 +357,7 @@ test("a failed learning-page module offers reload recovery without an internal s
   );
   await page.goto("/learn");
   await expect(
-    page.getByRole("heading", { name: "This page could not be loaded" })
+    page.getByRole("heading", { name: "We couldn't load this page." })
   ).toBeVisible();
   await expect(page.getByText("Unexpected Application Error!")).toHaveCount(0);
   fail = false;

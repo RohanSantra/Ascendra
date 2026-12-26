@@ -81,7 +81,7 @@ test("trainer can review learner activity and export the current page", async ({
       .getByText("75% best · 2 attempts")
   ).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export this page" }).click();
+  await page.getByRole("button", { name: "Export CSV" }).click();
   expect((await download).suggestedFilename()).toBe(
     "learning-activity-page-1.csv"
   );
