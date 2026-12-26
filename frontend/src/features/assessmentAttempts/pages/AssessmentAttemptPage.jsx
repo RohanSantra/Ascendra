@@ -90,7 +90,8 @@ function AssessmentAttemptContent({ assessmentId }) {
   const [saveMessage, setSaveMessage] = useState("");
   const saveInFlight = useRef(null),
     autosave = useRef(null),
-    flush = useRef(null);
+    flush = useRef(null),
+    savedAttempt = useRef(null);
   const { pathname } = useLocation();
   const details = useAssessment({
     organizationId,
@@ -157,6 +158,16 @@ function AssessmentAttemptContent({ assessmentId }) {
         ? answerOverrides.answers
         : {}
     ).some(([id, value]) => value !== (savedAnswers[id] ?? null));
+  useEffect(() => {
+    if (
+      attempt &&
+      (!savedAttempt.current ||
+        (attempt.answerRevision ?? 0) >=
+          (savedAttempt.current.answerRevision ?? 0))
+    ) {
+      savedAttempt.current = attempt;
+    }
+  }, [attempt]);
   useBeforeUnload(
     useCallback(
       (event) => {
@@ -237,16 +248,31 @@ function AssessmentAttemptContent({ assessmentId }) {
 
   async function handleSaveAnswers() {
     if (saveInFlight.current) return saveInFlight.current;
-    if (!attemptRecordId || !isInProgress || !dirty) return attempt;
+    if (!attemptRecordId || !isInProgress) return attempt;
+    const currentAnswers = buildAnswerPayload();
+    const currentAttempt = savedAttempt.current ?? attempt;
+    const savedAnswerByQuestion = new Map(
+      (currentAttempt?.answers ?? []).map((answer) => [
+        answer.questionId,
+        answer.selectedOptionId ?? null
+      ])
+    );
+    const hasUnsavedAnswers = currentAnswers.some(
+      (answer) =>
+        (answer.selectedOptionId ?? null) !==
+        (savedAnswerByQuestion.get(answer.questionId) ?? null)
+    );
+    if (!hasUnsavedAnswers) return currentAttempt;
     setPageError("");
     const operation = saveMutation
       .mutateAsync({
         organizationId,
         attemptId: attemptRecordId,
-        answers: buildAnswerPayload(),
-        expectedRevision: attempt.answerRevision ?? 0
+        answers: currentAnswers,
+        expectedRevision: currentAttempt.answerRevision ?? 0
       })
       .then((result) => {
+        savedAttempt.current = result;
         setAnswerOverrides({ attemptId: attemptRecordId, answers: {} });
         setSaveMessage("All answers saved.");
         return result;
