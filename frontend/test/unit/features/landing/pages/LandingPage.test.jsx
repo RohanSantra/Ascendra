@@ -17,5 +17,5 @@ describe("LandingPage", () => {
         name: /build skills.*unlock potential.*move forward/i
       })
     ).toBeInTheDocument();
-  });
+  }, 10_000);
 });

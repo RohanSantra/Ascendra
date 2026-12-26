@@ -25,7 +25,8 @@ async function register(page) {
     "First name": "Sarah",
     "Last name": "Vance",
     "Email address": "sarah@example.test",
-    Password: "test-password-long-enough"
+    Password: "test-password-long-enough",
+    "Confirm password": "test-password-long-enough"
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page
@@ -48,10 +49,13 @@ test("public entry offers two clear paths and account pages stay readable on mob
   await mockAccountJourney(page);
   await page.goto("/");
   const starts = page.getByRole("link", { name: "Get started", exact: true });
-  // The public landing page is a separately loaded route in development.
   await expect(starts.first()).toBeVisible({ timeout: 15_000 });
-  for (const link of await starts.all())
-    expect(await link.getAttribute("href")).toMatch(/^\/get-started/);
+  await expect(starts.first()).toHaveAttribute("href", "/get-started");
+  for (const link of await starts.all()) {
+    expect(["/get-started", "#get-started"]).toContain(
+      await link.getAttribute("href")
+    );
+  }
   await starts.first().click();
   await expect(page).toHaveURL(/\/get-started$/);
   await expect(
@@ -70,10 +74,7 @@ test("public entry offers two clear paths and account pages stay readable on mob
     path: testInfo.outputPath("get-started-mobile.png"),
     fullPage: true
   });
-  const individual = page
-    .getByRole("heading", { name: "I'm an individual" })
-    .locator("..")
-    .locator("..");
+  const individual = page.getByRole("region", { name: "I'm an individual" });
   await individual
     .getByRole("link", { name: "Create an account", exact: true })
     .click();
@@ -438,7 +439,8 @@ test("temporary verification failure keeps the signup challenge recoverable", as
     "First name": "Sarah",
     "Last name": "Vance",
     "Email address": "sarah@example.test",
-    Password: "test-password-long-enough"
+    Password: "test-password-long-enough",
+    "Confirm password": "test-password-long-enough"
   }))
     await page.getByLabel(label, { exact: true }).fill(value);
   await page
@@ -493,6 +495,9 @@ test("recovery pages preserve the intended path, use generic email confirmation 
   await page.goto(`/reset-password?token=${"a".repeat(64)}&path=individual`);
   await page
     .getByLabel("New password", { exact: true })
+    .fill("another-password");
+  await page
+    .getByLabel("Confirm new password", { exact: true })
     .fill("another-password");
   await page.getByRole("button", { name: "Update password" }).click();
   await expect(page).toHaveURL(/sign-in\?path=individual$/);
