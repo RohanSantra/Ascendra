@@ -147,25 +147,52 @@ describe("report presentation contracts", () => {
       ).name
     ).toBe("Quiz A");
   });
-  it("exports every record and protects formula-prefixed and quoted fields", () => {
-    const csv = reportCsv({
-      records: [
-        {
-          title: '  =HYPERLINK("unsafe")',
-          score: 0,
-          courseId: "course-internal-001",
-          trainerAssignmentId: "assignment-internal-001"
-        },
-        { title: "Safe, named course", score: null }
-      ]
-    });
+  it("exports report sections without array indexes or identifiers and protects formulas", () => {
+    const csv = reportCsv(
+      {
+        records: [
+          {
+            title: '  =HYPERLINK("unsafe")',
+            score: 0,
+            courseId: "course-internal-001",
+            trainerAssignmentId: "assignment-internal-001"
+          },
+          { title: "Safe, named course", score: null }
+        ]
+      },
+      "coursePerformance",
+      "Course performance"
+    );
     expect(csv).toContain(`"'  =HYPERLINK(""unsafe"")"`);
     expect(csv).toContain('"Safe, named course"');
-    expect(csv).toContain('"score","0"');
-    expect(csv).toContain('"score",""');
+    expect(csv).toContain(
+      '"Records: Records","\'  =HYPERLINK(""unsafe"")","Score","0"'
+    );
+    expect(csv).toContain(
+      '"Records: Records","Safe, named course","Score","Not available"'
+    );
     expect(csv).not.toContain("course-internal-001");
     expect(csv).not.toContain("assignment-internal-001");
-    expect(csv.split("\r\n")).toHaveLength(5);
+    expect(csv).not.toContain('"Records: Records","0",');
+  });
+  it("exports metrics, trend periods, and distribution labels as structured rows", () => {
+    const csv = reportCsv(
+      {
+        generatedAt: "2026-11-24T10:00:00.000Z",
+        period: { months: 6 },
+        overview: { totalCourses: 2 },
+        activity: { courses: [{ period: "2026-10", count: 0 }] },
+        statuses: { ready: 1, assigned: 1 }
+      },
+      "requirements",
+      "Training requirements"
+    );
+    expect(csv).toContain('"Summary","","Total Courses","2"');
+    expect(csv).toContain('"Trend: Courses","2026-10","Count","0"');
+    expect(csv).toContain(
+      '"Breakdown: Requirement status","Ready","Count","1"'
+    );
+    expect(csv).toContain('"Report","","Reporting period","6"');
   });
 });
 

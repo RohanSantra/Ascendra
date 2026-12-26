@@ -173,7 +173,9 @@ export function ReportsPage() {
   function exportReport() {
     if (!data) return;
     const url = URL.createObjectURL(
-      new Blob([reportCsv(data)], { type: "text/csv;charset=utf-8" })
+      new Blob([reportCsv(data, reportKey, report.label)], {
+        type: "text/csv;charset=utf-8"
+      })
     );
     const link = document.createElement("a");
     link.href = url;

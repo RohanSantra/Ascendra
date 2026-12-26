@@ -331,7 +331,7 @@ for (const width of [390, 1440]) {
     await page.getByRole("button", { name: "Export CSV" }).click();
     const download = await downloadEvent;
     expect(download.suggestedFilename()).toBe(
-      "ascendra-coursePerformance-6-months.csv"
+      `ascendra-coursePerformance-6-months-${new Date().toISOString().slice(0, 10)}.csv`
     );
     expect(await readFile(await download.path(), "utf-8")).toContain(
       "Workplace safety 12"

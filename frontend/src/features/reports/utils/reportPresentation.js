@@ -218,29 +218,66 @@ export function reportRecord(row, index) {
   );
   return { name, href, fields };
 }
-/** Export all current response fields and neutralize spreadsheet formulas. */
-export function reportCsv(data) {
-  const rows = [["Section", "Field", "Value"]];
-  function walk(value, path = []) {
-    if (value && typeof value === "object") {
-      const entries = Object.entries(value).filter(
-        ([key]) => !isIdentifierField(key)
-      );
-      if (!entries.length)
-        rows.push([
-          path.slice(0, -1).join(" / "),
-          path.at(-1) || "Report",
-          "No records"
-        ]);
-      for (const [key, child] of entries) walk(child, [...path, key]);
-    } else
+/** Export the same report sections shown in the UI and neutralize formulas. */
+export function reportCsv(
+  data,
+  reportKey,
+  reportTitle = reportLabel(reportKey)
+) {
+  const presentation = buildReportPresentation(data, reportKey);
+  const rows = [
+    ["Section", "Record", "Field", "Value"],
+    ["Report", "", "Title", reportTitle],
+    ["Report", "", "Generated", reportValue(data?.generatedAt)],
+    [
+      "Report",
+      "",
+      "Reporting period",
+      reportValue(data?.period?.months, "months")
+    ]
+  ];
+
+  for (const metric of presentation.metrics)
+    rows.push([
+      "Summary",
+      "",
+      metric.label,
+      reportValue(metric.value, metric.key)
+    ]);
+
+  for (const trend of presentation.trends)
+    for (const point of trend.points)
       rows.push([
-        path.slice(0, -1).join(" / "),
-        path.at(-1) || "Report",
-        value == null ? "" : String(value)
+        `Trend: ${trend.title}`,
+        point.period,
+        "Count",
+        reportValue(point.count)
       ]);
-  }
-  walk(data);
+
+  for (const distribution of presentation.distributions)
+    for (const [category, value] of Object.entries(distribution.values))
+      if (numeric(value))
+        rows.push([
+          `Breakdown: ${distribution.title}`,
+          reportLabel(category),
+          "Count",
+          reportValue(value)
+        ]);
+
+  for (const section of presentation.records)
+    section.rows.forEach((row, index) => {
+      const record = reportRecord(row, index);
+      if (!record.fields.length)
+        rows.push([`Records: ${section.title}`, record.name, "", ""]);
+      for (const [key, value] of record.fields)
+        rows.push([
+          `Records: ${section.title}`,
+          record.name,
+          reportLabel(key),
+          reportValue(value, key)
+        ]);
+    });
+
   const cell = (value) => {
     const text = String(value);
     const safe =
