@@ -179,6 +179,13 @@ export async function mockAccountJourney(page, overrides = {}) {
         id: organizationId,
         name: body.name,
         slug: body.slug,
+        logo: {
+          url: `https://res.cloudinary.com/test-only/image/upload/${body.logo.publicId}`,
+          originalName: body.logo.originalName,
+          mimeType: body.logo.mimeType,
+          size: body.logo.size,
+          uploadedAt: date
+        },
         status: "pending",
         createdAt: date
       };

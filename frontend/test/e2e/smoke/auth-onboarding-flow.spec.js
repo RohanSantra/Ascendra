@@ -1,5 +1,10 @@
 /* global document */
-import { test, expect, organizationId } from "../fixtures/auth.fixture.js";
+import {
+  test,
+  expect,
+  organizationId,
+  envelope
+} from "../fixtures/auth.fixture.js";
 import {
   membership,
   mockAccountJourney,
@@ -193,6 +198,86 @@ test("organisation application returns to dashboard and retains its dedicated do
   page
 }, testInfo) => {
   const state = await mockAccountJourney(page);
+  const logoIntentId = "aaaaaaaaaaaaaaaaaaaaaaaa";
+  const logoPublicId = "550e8400-e29b-41d4-a716-446655440000";
+  await page.route(
+    "**/api/v1/organizations/applications/logo/upload/initiate",
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          intentId: logoIntentId,
+          cloudName: "test-only",
+          apiKey: "test",
+          signature: "test",
+          timestamp: 1000,
+          publicId: logoPublicId,
+          resourceType: "image",
+          assetFolder: "test-only",
+          deliveryType: "upload",
+          maxFileSize: 5_000_000
+        })
+      })
+  );
+  await page.route(
+    "**/api/v1/organizations/applications/logo/upload/confirm",
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          intentId: logoIntentId,
+          publicId: logoPublicId,
+          resourceType: "image",
+          originalName: "logo.png",
+          mimeType: "image/png",
+          size: 16
+        })
+      })
+  );
+  await page.route("https://api.cloudinary.com/**", (route) =>
+    route.fulfill({
+      json: { public_id: logoPublicId, resource_type: "image" },
+      headers: { "access-control-allow-origin": "*" }
+    })
+  );
+  await page.route(
+    `**/api/v1/organizations/applications/${organizationId}`,
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          organization: {
+            id: organizationId,
+            name: "Bright Future Academy",
+            slug: "bright-future",
+            logo: {
+              url: `https://res.cloudinary.com/test-only/image/upload/${logoPublicId}`,
+              originalName: "logo.png",
+              mimeType: "image/png",
+              size: 16,
+              uploadedAt: "2026-11-26T10:00:00.000Z"
+            },
+            status: "pending",
+            statusChangedAt: null,
+            statusChangeReason: null,
+            createdAt: "2026-11-26T10:00:00.000Z",
+            reviewHistory: [
+              {
+                id: "cccccccccccccccccccccccc",
+                action: "submitted",
+                reason: null,
+                occurredAt: "2026-11-26T10:00:00.000Z",
+                actor: null
+              }
+            ]
+          },
+          membership: {
+            id: "dddddddddddddddddddddddd",
+            role: "admin",
+            status: "pending",
+            rejectionReason: null,
+            requestedAt: "2026-11-26T10:00:00.000Z"
+          }
+        })
+      })
+  );
   await page.goto("/sign-in?path=organization");
   await signIn(page);
   await expect(page).toHaveURL(/\/workspace\/apply\?path=organization$/);
@@ -205,6 +290,12 @@ test("organisation application returns to dashboard and retains its dedicated do
   await expect(
     page.getByRole("region", { name: "Organization supporting documents" })
   ).toBeVisible();
+  await page.getByLabel(/^Organization logo/).setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test logo")
+  });
+  await expect(page.getByText("Logo uploaded and ready")).toBeVisible();
   await page
     .getByRole("button", {
       name: "Submit organization application",
@@ -232,13 +323,26 @@ test("organisation application returns to dashboard and retains its dedicated do
     )
   );
   await expect(
-    page.getByRole("heading", { name: "Optional supporting documents" })
+    page.getByRole("heading", {
+      name: "Supporting documents",
+      exact: true,
+      level: 2
+    })
   ).toBeVisible();
-  expect(
-    state.requests.filter(
-      (r) => r.path === "/organizations/applications" && r.method === "POST"
-    )
-  ).toHaveLength(1);
+  const submissions = state.requests.filter(
+    (request) =>
+      request.path === "/organizations/applications" &&
+      request.method === "POST"
+  );
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0].body.logo).toMatchObject({
+    intentId: logoIntentId,
+    publicId: logoPublicId,
+    resourceType: "image",
+    originalName: "logo.png",
+    mimeType: "image/png",
+    size: 16
+  });
 });
 
 test("a returning pending account lands on its dashboard and can explicitly choose another pending application", async ({
