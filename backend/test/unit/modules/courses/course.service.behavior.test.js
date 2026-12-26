@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import mongoose from "mongoose";
 process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:27017/ascendra_test";
 process.env.JWT_ACCESS_SECRET ||= "test-access-secret-for-course-service";
@@ -22,6 +23,9 @@ const { default: TrainerProfile } = await import(
 );
 const { default: Enrollment } = await import(
     "../../../../src/modules/enrollments/enrollment.model.js"
+);
+const { default: AuditLog } = await import(
+    "../../../../src/modules/auditLogs/auditLog.model.js"
 );
 const {
     createCourse,
@@ -63,6 +67,19 @@ const courseRecord = (overrides = {}) => ({
     endDate: new Date("2026-06-02"),
     ...overrides
 });
+
+const mockLifecycleTransaction = (t) => {
+    t.mock.method(mongoose, "startSession", async () => ({
+        withTransaction: async (operation) => operation(),
+        endSession: async () => {}
+    }));
+    t.mock.method(AuditLog, "create", async (payload) => {
+        const document = Array.isArray(payload) ? payload[0] : payload;
+        const event = { ...document, _id: new mongoose.Types.ObjectId() };
+        const saved = { ...event, toObject: () => event };
+        return Array.isArray(payload) ? [saved] : saved;
+    });
+};
 
 
 test("creates a draft course from the requester's active trainer assignment", async (t) => {
@@ -305,6 +322,7 @@ test("edits draft course metadata and rejects invalid date ranges", async (t) =>
 
 
 test("transitions course lifecycle and rejects unsupported transitions", async (t) => {
+    mockLifecycleTransaction(t);
     t.mock.method(Course, "findOne", () => query(courseRecord()));
     t.mock.method(Course, "findOneAndUpdate", async (_filter, update) => ({
         ...courseRecord(),
@@ -322,4 +340,89 @@ test("transitions course lifecycle and rejects unsupported transitions", async (
         }),
         (error) => error.statusCode === 409
     );
+});
+
+test("restores a course to its recorded non-published state", async (t) => {
+    mockLifecycleTransaction(t);
+    const archived = courseRecord({
+        status: "archived",
+        archivedFromStatus: "cancelled"
+    });
+    t.mock.method(Course, "findOne", () => query(archived));
+    let update;
+    t.mock.method(Course, "findOneAndUpdate", async (_filter, payload) => {
+        update = payload.$set;
+        return { ...archived, ...payload.$set };
+    });
+
+    const restored = await transitionCourseStatus({
+        orgId,
+        courseId,
+        userId,
+        role: "admin",
+        status: "cancelled"
+    });
+
+    assert.equal(restored.status, "cancelled");
+    assert.equal(update.archivedFromStatus, null);
+});
+
+test("records a course's completed state when archiving", async (t) => {
+    mockLifecycleTransaction(t);
+    const completed = courseRecord({ status: "completed" });
+    t.mock.method(Course, "findOne", () => query(completed));
+    let update;
+    t.mock.method(Course, "findOneAndUpdate", async (_filter, payload) => {
+        update = payload.$set;
+        return { ...completed, ...payload.$set };
+    });
+
+    const archived = await transitionCourseStatus({
+        orgId,
+        courseId,
+        userId,
+        role: "admin",
+        status: "archived"
+    });
+
+    assert.equal(archived.status, "archived");
+    assert.equal(update.archivedFromStatus, "completed");
+});
+
+test("does not restore legacy archived courses without a recorded prior state", async (t) => {
+    mockLifecycleTransaction(t);
+    t.mock.method(Course, "findOne", () =>
+        query(courseRecord({ status: "archived", archivedFromStatus: null }))
+    );
+    let updated = false;
+    t.mock.method(Course, "findOneAndUpdate", async () => {
+        updated = true;
+        return courseRecord();
+    });
+
+    await assert.rejects(
+        () =>
+            transitionCourseStatus({
+                orgId,
+                courseId,
+                userId,
+                role: "admin",
+                status: "published"
+            }),
+        (error) => error.statusCode === 409
+    );
+    for (const status of ["completed", "cancelled"]) {
+        await assert.rejects(
+            () =>
+                transitionCourseStatus({
+                    orgId,
+                    courseId,
+                    userId,
+                    role: "admin",
+                    status
+                }),
+            (error) => error.statusCode === 409
+        );
+    }
+    assert.equal(updated, false);
 });

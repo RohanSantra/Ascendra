@@ -131,6 +131,15 @@ test("self-reported evidence should be eligible", () => {
     assert.equal(isEvidenceEligible(evidence), true);
 });
 
+test("draft evidence should not contribute to matching", () => {
+    const evidence = createEvidence({
+        submissionStatus: "draft",
+        verification: { status: "self_reported" }
+    });
+
+    assert.equal(isEvidenceEligible(evidence), false);
+});
+
 test("rejected evidence should not be eligible", () => {
     const evidence = createEvidence({
         verification: {

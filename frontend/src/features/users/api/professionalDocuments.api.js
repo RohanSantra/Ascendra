@@ -31,6 +31,12 @@ export function uploadProfileImage(file, options) {
   }).run(options);
 }
 
+export async function removeProfileImage() {
+  return unwrap(
+    await apiClient.delete("/users/me/professional-profile/profile-image")
+  );
+}
+
 export async function deleteProfessionalDocument(documentId) {
   return unwrap(
     await apiClient.delete(

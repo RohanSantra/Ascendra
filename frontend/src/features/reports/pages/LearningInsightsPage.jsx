@@ -480,6 +480,7 @@ function LearnerActivity({
   pagination,
   onPageChange,
   onExport,
+  onExportPdf,
   onEditDeadline,
   exporting,
   view,
@@ -499,7 +500,16 @@ function LearnerActivity({
               onClick={onExport}
               disabled={!learners.length || exporting}
             >
-              {exporting ? "Preparing export…" : "Export this page"}
+              {exporting ? "Preparing export…" : "Export CSV"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onExportPdf}
+              disabled={!learners.length || exporting}
+            >
+              {exporting ? "Preparing PDF…" : "Export PDF"}
             </Button>
           </div>
         }
@@ -662,7 +672,7 @@ export function LearningInsightsPage() {
   );
 }
 
-function Insights({ organizationId, role }) {
+function Insights({ organizationId, role, membership }) {
   const viewer = useAuthStore((state) => state.user?.id ?? state.user?._id);
 
   const [days, setDays] = useState(90);
@@ -778,6 +788,58 @@ function Insights({ organizationId, role }) {
       toast.success("Learner activity exported.");
     } catch {
       toast.error("Unable to export learner activity.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function downloadPdf() {
+    if (!data?.learners?.length) return;
+    setExporting(true);
+    try {
+      const { createOrganizationReportPdf } =
+        await import("@/features/reports/utils/reportPdf.js");
+      const learners = data.learners.map((row) => ({
+        name:
+          [row.person?.firstName, row.person?.lastName]
+            .filter(Boolean)
+            .join(" ") || "Learner name unavailable",
+        courseTitle: row.courseInfo?.title ?? "Course unavailable",
+        status: row.status,
+        completedResources: row.progress?.completedMaterials ?? 0,
+        watchedSeconds: row.progress?.watchedSeconds ?? 0,
+        bestScore: row.assessment?.bestScore,
+        lastActivityAt: row.progress?.lastActivityAt,
+        deadlineAt: row.deadlineAt
+      }));
+      const { bytes, filename } = await createOrganizationReportPdf({
+        data: {
+          generatedAt: new Date().toISOString(),
+          period: { startDate: from, endDate: rangeEnd.toISOString() },
+          overview: {
+            totalLearnerRecords: data.pagination?.total ?? learners.length
+          },
+          learners
+        },
+        reportKey: "learningProgress",
+        reportTitle: `Learning insights - learner activity, page ${page}`,
+        organizationName: membership?.organization?.name,
+        organizationLogo: membership?.organization?.logo,
+        periodLabel: `${days}-day window, page ${page}`
+      });
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/pdf" })
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Learner activity PDF exported.");
+    } catch {
+      toast.error("Unable to export learner activity PDF.");
     } finally {
       setExporting(false);
     }
@@ -962,6 +1024,7 @@ function Insights({ organizationId, role }) {
               pagination={data.pagination}
               onPageChange={setPage}
               onExport={download}
+              onExportPdf={downloadPdf}
               exporting={exporting}
               onEditDeadline={setEditing}
               view={activityView}

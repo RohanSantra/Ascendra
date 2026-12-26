@@ -60,6 +60,7 @@ export const registerSchema = z
     email: emailSchema,
 
     password: newPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirm your password."),
 
     captchaToken: z.string().min(1).max(4096).optional(),
 
@@ -70,7 +71,11 @@ export const registerSchema = z
       .optional()
       .or(z.literal(""))
   })
-  .strict();
+  .strict()
+  .refine(({ password, confirmPassword }) => password === confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"]
+  });
 
 export const verifyRegistrationSchema = z
   .object({
@@ -104,15 +109,25 @@ export const forgotPasswordSchema = z
 /**
  * Password-reset validation.
  */
+export const passwordResetTokenSchema = z
+  .string()
+  .regex(/^[a-fA-F0-9]{64}$/, "The password reset token is invalid.");
+
 export const resetPasswordSchema = z
   .object({
-    token: z
-      .string()
-      .regex(/^[a-fA-F0-9]{64}$/, "The password reset token is invalid."),
+    token: passwordResetTokenSchema,
 
-    newPassword: newPasswordSchema
+    newPassword: newPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirm your new password.")
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ newPassword, confirmPassword }) => newPassword === confirmPassword,
+    {
+      message: "Passwords do not match.",
+      path: ["confirmPassword"]
+    }
+  );
 
 /**
  * Change-password validation.
@@ -124,9 +139,17 @@ export const changePasswordSchema = z
       .min(1, "Current password is required.")
       .max(128, "Current password must not exceed 128 characters."),
 
-    newPassword: newPasswordSchema
+    newPassword: newPasswordSchema,
+    confirmNewPassword: z.string().min(1, "Confirm your new password.")
   })
   .strict()
+  .refine(
+    ({ newPassword, confirmNewPassword }) => newPassword === confirmNewPassword,
+    {
+      message: "Passwords do not match.",
+      path: ["confirmNewPassword"]
+    }
+  )
   .refine(
     ({ currentPassword, newPassword }) => currentPassword !== newPassword,
     {

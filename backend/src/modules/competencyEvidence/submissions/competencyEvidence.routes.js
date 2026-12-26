@@ -19,6 +19,7 @@ import validateRequest from "../../../middleware/validate.middleware.js";
 
 import {
     createEvidenceSchema,
+    updateEvidenceSchema,
     evidenceIdParamsSchema,
     evidenceListQuerySchema
 } from "./competencyEvidence.validation.js";
@@ -27,7 +28,9 @@ import {
     createEvidenceHandler,
     listMyEvidenceHandler,
     getMyEvidenceHandler,
-    deleteMyEvidenceHandler
+    deleteMyEvidenceHandler,
+    updateMyEvidenceDraftHandler,
+    submitMyEvidenceDraftHandler
 } from "./competencyEvidence.controller.js";
 
 const router = Router();
@@ -60,6 +63,20 @@ router.post(
         body: true
     }),
     createEvidenceHandler
+);
+
+router.put(
+    "/:id",
+    ...trainerOnly,
+    validateRequest(updateEvidenceSchema, { params: true, body: true }),
+    updateMyEvidenceDraftHandler
+);
+
+router.post(
+    "/:id/submit",
+    ...trainerOnly,
+    validateRequest(evidenceIdParamsSchema, { params: true }),
+    submitMyEvidenceDraftHandler
 );
 
 /**

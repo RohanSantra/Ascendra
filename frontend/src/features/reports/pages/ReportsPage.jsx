@@ -1,5 +1,6 @@
 import { RequestErrorNotice } from "@/components/shared/ErrorNotice.jsx";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Link, useSearchParams } from "react-router";
 import {
   Activity,
@@ -130,6 +131,7 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [pdfExporting, setPdfExporting] = useState(false);
   const requestedReport = params.get("report");
   const reportKey = Object.hasOwn(ORGANIZATION_REPORTS, requestedReport)
     ? requestedReport
@@ -175,11 +177,42 @@ export function ReportsPage() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `ascendra-${reportKey}-${periodMonths}-months.csv`;
+    link.download = `ascendra-${reportKey}-${periodMonths}-months-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function exportPdf() {
+    if (!data || pdfExporting) return;
+    setPdfExporting(true);
+    try {
+      const { createOrganizationReportPdf } =
+        await import("../utils/reportPdf.js");
+      const { bytes, filename } = await createOrganizationReportPdf({
+        data,
+        reportKey,
+        reportTitle: report.label,
+        organizationName: membership.membership?.organization?.name,
+        organizationLogo: membership.membership?.organization?.logo,
+        periodLabel: reportWindow(data.period, periodMonths)
+      });
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/pdf" })
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Report PDF downloaded.");
+    } catch {
+      toast.error("Unable to create the report PDF. Try again.");
+    } finally {
+      setPdfExporting(false);
+    }
   }
   if (isPending)
     return (
@@ -290,6 +323,16 @@ export function ReportsPage() {
               >
                 <Download size={14} aria-hidden="true" />
                 Export CSV
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={exportPdf}
+                title="Download a formatted PDF of the selected report and period"
+                disabled={!data || pdfExporting}
+              >
+                <Download size={14} aria-hidden="true" />
+                {pdfExporting ? "Preparing PDF..." : "Export PDF"}
               </Button>
             </div>
           </>

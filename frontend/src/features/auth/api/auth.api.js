@@ -224,7 +224,10 @@ export async function getCurrentUser() {
  */
 export async function changePassword(payload) {
   const request = changePasswordSchema.parse(payload);
-  const response = await apiClient.patch("/auth/change-password", request);
+  const response = await apiClient.patch("/auth/change-password", {
+    currentPassword: request.currentPassword,
+    newPassword: request.newPassword
+  });
 
   return getResponseData(response);
 }
@@ -274,7 +277,10 @@ export async function forgotPassword(payload) {
  */
 export async function resetPassword(payload) {
   const request = resetPasswordSchema.parse(payload);
-  const response = await apiClient.post("/auth/reset-password", request);
+  const response = await apiClient.post("/auth/reset-password", {
+    token: request.token,
+    newPassword: request.newPassword
+  });
 
   return getResponseData(response);
 }

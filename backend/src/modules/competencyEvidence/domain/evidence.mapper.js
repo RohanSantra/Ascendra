@@ -40,6 +40,8 @@ export const mapEvidenceDocumentToEngineInput = (evidence) => {
             status: evidence.verification?.status ?? null
         },
 
+        submissionStatus: evidence.submissionStatus ?? "submitted",
+
         isDeleted: evidence.isDeleted ?? false,
 
         supersededBy: evidence.supersededBy ?? null,

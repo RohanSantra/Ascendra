@@ -12,7 +12,9 @@ import {
     createEvidence,
     listMyEvidence,
     getMyEvidenceById,
-    deleteMyEvidence
+    deleteMyEvidence,
+    updateMyEvidenceDraft,
+    submitMyEvidenceDraft
 } from "./competencyEvidence.service.js";
 
 /**
@@ -84,4 +86,29 @@ export const deleteMyEvidenceHandler = asyncHandler(async (req, res) => {
     });
 
     return ApiResponse.ok(res, "Evidence deleted successfully.", evidence);
+});
+
+/** Save edits to an evidence draft owned by the authenticated trainer. */
+export const updateMyEvidenceDraftHandler = asyncHandler(async (req, res) => {
+    const evidence = await updateMyEvidenceDraft({
+        evidenceId: req.validated.params.id,
+        orgId: req.user.orgId,
+        userId: req.user.userId,
+        data: req.validated.body
+    });
+    return ApiResponse.ok(res, "Evidence draft saved.", evidence);
+});
+
+/** Validate and submit an owned evidence draft for administrator review. */
+export const submitMyEvidenceDraftHandler = asyncHandler(async (req, res) => {
+    const evidence = await submitMyEvidenceDraft({
+        evidenceId: req.validated.params.id,
+        orgId: req.user.orgId,
+        userId: req.user.userId
+    });
+    return ApiResponse.ok(
+        res,
+        "Evidence submitted for verification.",
+        evidence
+    );
 });

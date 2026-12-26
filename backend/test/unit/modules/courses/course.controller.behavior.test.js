@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import mongoose from "mongoose";
 
 process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:27017/ascendra_test";
@@ -11,6 +12,9 @@ const { default: Course } = await import(
 );
 const { default: TrainerAssignment } = await import(
     "../../../../src/modules/trainerAssignments/trainerAssignment.model.js"
+);
+const { default: AuditLog } = await import(
+    "../../../../src/modules/auditLogs/auditLog.model.js"
 );
 const {
     createCourseHandler,
@@ -48,6 +52,19 @@ const invoke = (handler, req) => new Promise((resolve, reject) => {
 const requestBase = {
     user: { orgId, userId },
     organizationMembership: { role: "admin" }
+};
+
+const mockLifecycleTransaction = (t) => {
+    t.mock.method(mongoose, "startSession", async () => ({
+        withTransaction: async (operation) => operation(),
+        endSession: async () => {}
+    }));
+    t.mock.method(AuditLog, "create", async (payload) => {
+        const document = Array.isArray(payload) ? payload[0] : payload;
+        const event = { ...document, _id: new mongoose.Types.ObjectId() };
+        const saved = { ...event, toObject: () => event };
+        return Array.isArray(payload) ? [saved] : saved;
+    });
 };
 
 
@@ -121,6 +138,7 @@ test("lists courses with pagination metadata", async (t) => {
 
 
 test("updates a draft course and publishes it through lifecycle transition", async (t) => {
+    mockLifecycleTransaction(t);
     const draft = {
         _id: courseId,
         trainer: userId,

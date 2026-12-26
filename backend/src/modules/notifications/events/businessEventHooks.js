@@ -738,8 +738,9 @@ export function installBusinessEventHooks(schema, config) {
         if (
             notificationEnabled &&
             config.domain === "competency_evidence" &&
-            ["created", "self_reported"].includes(state) &&
+            ["created", "self_reported", "updated"].includes(state) &&
             document.verification?.status === "self_reported" &&
+            document.submissionStatus !== "draft" &&
             !document.isDeleted
         ) {
             const evidenceTitle = truncateText(

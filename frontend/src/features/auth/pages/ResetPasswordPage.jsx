@@ -8,7 +8,10 @@ import { AuthExperience } from "../components/AuthExperience.jsx";
 import { AuthField } from "../components/AuthField.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { resetPassword } from "../api/auth.api.js";
-import { resetPasswordSchema } from "../schemas/auth.schema.js";
+import {
+  passwordResetTokenSchema,
+  resetPasswordSchema
+} from "../schemas/auth.schema.js";
 import { getAuthContext } from "../utils/authContext.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
@@ -21,7 +24,7 @@ export function ResetPasswordPage() {
   const context = getAuthContext(location);
   const navigate = useNavigate();
   const token = params.get("token") ?? "";
-  const valid = resetPasswordSchema.shape.token.safeParse(token).success;
+  const valid = passwordResetTokenSchema.safeParse(token).success;
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const {
@@ -30,7 +33,7 @@ export function ResetPasswordPage() {
     formState: { errors, isSubmitting }
   } = useForm({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { token, newPassword: "" }
+    defaultValues: { token, newPassword: "", confirmPassword: "" }
   });
   async function submit(values) {
     setError("");
@@ -100,6 +103,23 @@ export function ResetPasswordPage() {
                   {show ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+            )}
+          </AuthField>
+          <AuthField
+            id="confirmPassword"
+            label="Confirm new password"
+            error={errors.confirmPassword?.message}
+          >
+            {(accessibility) => (
+              <input
+                id="confirmPassword"
+                type={show ? "text" : "password"}
+                autoComplete="new-password"
+                maxLength={72}
+                className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
+                {...register("confirmPassword")}
+                {...accessibility}
+              />
             )}
           </AuthField>
           <Button

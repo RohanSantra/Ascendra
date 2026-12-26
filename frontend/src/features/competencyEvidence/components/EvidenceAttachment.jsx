@@ -2,9 +2,11 @@ import { DirectUploadField } from "@/components/shared/DirectUploadField.jsx";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button.jsx";
+import { confirmAction } from "@/lib/ui/confirmationQueue.js";
 import {
   getEvidenceAttachmentAccess,
-  createEvidenceAttachmentUploadTask
+  createEvidenceAttachmentUploadTask,
+  removeEvidenceAttachment
 } from "../api/evidence.api.js";
 import { evidenceKeys } from "../hooks/useEvidence.js";
 
@@ -34,6 +36,26 @@ export function EvidenceAttachment({
       setExpired(false);
     }
   });
+  const remove = useMutation({
+    mutationFn: () => removeEvidenceAttachment({ organizationId, evidenceId }),
+    onSuccess: () => {
+      setAccess(null);
+      client.invalidateQueries({
+        queryKey: evidenceKeys.organization(organizationId)
+      });
+    }
+  });
+  async function confirmRemove() {
+    if (
+      await confirmAction("Remove this supporting document from the draft?", {
+        title: "Remove attachment?",
+        confirmLabel: "Remove attachment",
+        destructive: true
+      })
+    ) {
+      remove.mutate();
+    }
+  }
   return (
     <section
       className={
@@ -96,6 +118,24 @@ export function EvidenceAttachment({
             <p className="text-muted-foreground text-sm">
               This older attachment is unavailable for secure download.
             </p>
+          )}
+          {editable && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="danger"
+                size={compact ? "sm" : "md"}
+                disabled={remove.isPending}
+                onClick={confirmRemove}
+              >
+                {remove.isPending ? "Removing..." : "Remove attachment"}
+              </Button>
+              {remove.isError && (
+                <p role="alert" className="text-destructive text-sm">
+                  {remove.error.message}
+                </p>
+              )}
+            </div>
           )}
         </>
       ) : (

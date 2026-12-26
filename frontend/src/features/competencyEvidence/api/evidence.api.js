@@ -89,6 +89,51 @@ export async function createEvidence({ organizationId, ...payload }) {
   );
 }
 
+export async function updateMyEvidenceDraft({
+  organizationId,
+  evidenceId,
+  ...payload
+}) {
+  const id = evidenceIdSchema.parse(evidenceId);
+  const request = createEvidenceSchema.parse({
+    ...payload,
+    submissionStatus: "draft"
+  });
+  const response = await apiClient.put(`/evidence/${id}`, request, {
+    organizationId
+  });
+  return readEvidence(
+    response.data?.data,
+    "The evidence draft response was invalid."
+  );
+}
+
+export async function submitMyEvidenceDraft({ organizationId, evidenceId }) {
+  const id = evidenceIdSchema.parse(evidenceId);
+  const response = await apiClient.post(
+    `/evidence/${id}/submit`,
+    {},
+    {
+      organizationId
+    }
+  );
+  return readEvidence(
+    response.data?.data,
+    "The submitted evidence response was invalid."
+  );
+}
+
+export async function removeEvidenceAttachment({ organizationId, evidenceId }) {
+  const id = evidenceIdSchema.parse(evidenceId);
+  const response = await apiClient.delete(`/evidence/${id}/attachment`, {
+    organizationId
+  });
+  return readEvidence(
+    response.data?.data,
+    "The evidence attachment response was invalid."
+  );
+}
+
 /**
  * Soft-deletes an evidence record owned by the authenticated trainer.
  * The backend prevents deletion of verified evidence.

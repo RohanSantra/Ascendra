@@ -70,7 +70,7 @@ const evidenceDetailsSchema = z
  * @name evidenceDetailFields
  * @description Defines the fields permitted for each evidence type.
  */
-const evidenceDetailFields = {
+export const evidenceDetailFields = {
     qualification: [
         "qualificationName",
         "institution",
@@ -108,7 +108,7 @@ const evidenceDetailFields = {
  * @param {Object} data - Evidence request data.
  * @param {Object} context - Zod refinement context.
  */
-const validateEvidenceDetails = (data, context) => {
+export const validateEvidenceDetails = (data, context) => {
     const details = data.details || {};
 
     const requiredFields = {
@@ -121,7 +121,9 @@ const validateEvidenceDetails = (data, context) => {
 
     const allowedFields = evidenceDetailFields[data.type];
 
-    for (const field of requiredFields[data.type]) {
+    for (const field of data.submissionStatus === "submitted"
+        ? requiredFields[data.type]
+        : []) {
         if (details[field] === undefined) {
             context.addIssue({
                 code: "custom",
@@ -152,7 +154,7 @@ const validateEvidenceDetails = (data, context) => {
             });
         }
 
-        if (!isOngoing && !endDate) {
+        if (data.submissionStatus === "submitted" && !isOngoing && !endDate) {
             context.addIssue({
                 code: "custom",
                 path: ["details", "endDate"],
@@ -181,7 +183,11 @@ const validateEvidenceDetails = (data, context) => {
             });
         }
 
-        if (!isTeachingOngoing && !teachingEndDate) {
+        if (
+            data.submissionStatus === "submitted" &&
+            !isTeachingOngoing &&
+            !teachingEndDate
+        ) {
             context.addIssue({
                 code: "custom",
                 path: ["details", "teachingEndDate"],
@@ -240,23 +246,44 @@ const evidenceReferencesSchema = z
  * fields are assigned by the server and cannot be supplied
  * by the client.
  */
+/** Validates evidence draft saves and complete evidence submissions. */
+export const evidenceSubmissionBodySchema = z
+    .object({
+        type: evidenceTypeSchema,
+        competencies: evidenceReferencesSchema,
+        skills: evidenceReferencesSchema,
+        title: z.string().trim().max(200).optional(),
+        description: z.string().trim().max(2000).optional(),
+        details: evidenceDetailsSchema.default({}),
+        submissionStatus: z.enum(["draft", "submitted"]).default("submitted")
+    })
+    .strict()
+    .superRefine((data, context) => {
+        if (
+            data.submissionStatus === "submitted" &&
+            (data.title || "").length < 2
+        ) {
+            context.addIssue({
+                code: "custom",
+                path: ["title"],
+                message: "Title must contain at least 2 characters."
+            });
+        }
+        validateEvidenceDetails(data, context);
+    });
+
+/** Validates a new evidence draft or submitted evidence request. */
 export const createEvidenceSchema = z.object({
-    body: z
-        .object({
-            type: evidenceTypeSchema,
+    body: evidenceSubmissionBodySchema
+});
 
-            competencies: evidenceReferencesSchema,
-
-            skills: evidenceReferencesSchema,
-
-            title: z.string().trim().min(2).max(200),
-
-            description: z.string().trim().max(2000).optional(),
-
-            details: evidenceDetailsSchema.default({})
-        })
-        .strict()
-        .superRefine(validateEvidenceDetails)
+/** Restricts evidence edits to draft state and validates the request ID. */
+export const updateEvidenceSchema = z.object({
+    params: z.object({ id: objectIdSchema }).strict(),
+    body: evidenceSubmissionBodySchema.refine(
+        (data) => data.submissionStatus === "draft",
+        "Evidence must remain a draft while it is being edited."
+    )
 });
 
 /**
@@ -285,7 +312,7 @@ export const evidenceListQuerySchema = z.object({
             type: evidenceTypeSchema.optional(),
 
             verificationStatus: z
-                .enum(["self_reported", "verified", "rejected", "all"])
+                .enum(["draft", "self_reported", "verified", "rejected", "all"])
                 .default("all"),
 
             search: z.string().trim().max(200).optional()

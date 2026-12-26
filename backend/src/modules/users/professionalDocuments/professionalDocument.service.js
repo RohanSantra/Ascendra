@@ -29,7 +29,8 @@ export { deleteProfessionalDocument } from "./professionalDocument.delete.servic
 export {
     initiateProfileImageUpload,
     confirmProfileImageUpload,
-    getProfileImageAccess
+    getProfileImageAccess,
+    removeProfileImage
 } from "./professionalDocument.profileImage.service.js";
 
 export { createPrivateCloudinaryFileAccess as createPrivateFileAccess } from "./professionalDocument.storage.service.js";

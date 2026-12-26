@@ -285,7 +285,7 @@ const competencyEvidenceSchema = new Schema(
         ],
         title: {
             type: String,
-            required: true,
+            required: false,
             trim: true,
             minlength: 2,
             maxlength: 200
@@ -298,6 +298,16 @@ const competencyEvidenceSchema = new Schema(
         details: {
             type: evidenceDetailsSchema,
             default: () => ({})
+        },
+        submissionStatus: {
+            type: String,
+            enum: ["draft", "submitted"],
+            default: "submitted",
+            required: true
+        },
+        submittedAt: {
+            type: Date,
+            default: null
         },
         file: {
             type: evidenceFileSchema,
@@ -392,6 +402,7 @@ competencyEvidenceSchema.index(
 installBusinessEventHooks(competencyEvidenceSchema, {
     domain: "competency_evidence",
     state: "verification.status",
+    watch: ["submissionStatus"],
     recipient: "user",
     category: "evidence",
     title: "Competency evidence",

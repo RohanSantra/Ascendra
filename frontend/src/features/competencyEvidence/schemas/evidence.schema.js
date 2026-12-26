@@ -106,7 +106,7 @@ export const evidenceListQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(20),
     type: z.enum(evidenceTypes).optional(),
     verificationStatus: z
-      .enum(["self_reported", "verified", "rejected", "all"])
+      .enum(["draft", "self_reported", "verified", "rejected", "all"])
       .default("all"),
     search: z.string().trim().max(200).optional()
   })
@@ -190,10 +190,12 @@ export const evidenceResponseSchema = z.object({
   skills: z.array(objectIdSchema),
   competencyNames: z.array(z.string()).optional(),
   skillNames: z.array(z.string()).optional(),
-  title: z.string(),
+  title: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   details: responseDetailsSchema,
   file: submissionFileResponseSchema.nullable(),
+  submissionStatus: z.enum(["draft", "submitted"]).default("submitted"),
+  submittedAt: nullableDateTimeSchema.optional(),
   verification: evidenceVerificationResponseSchema,
   isDeleted: z.boolean(),
   deletedAt: nullableDateTimeSchema,
@@ -267,7 +269,7 @@ export const pendingEvidenceListResultSchema = z.object({
 export const createEvidenceSchema = z
   .object({
     type: z.enum(evidenceTypes),
-    title: z.string().trim().min(2).max(200),
+    title: z.string().trim().max(200).optional(),
     description: z.string().trim().max(2000).optional(),
     competencies: z
       .array(z.string().regex(/^[a-fA-F0-9]{24}$/))
@@ -277,7 +279,8 @@ export const createEvidenceSchema = z
       .array(z.string().regex(/^[a-fA-F0-9]{24}$/))
       .max(50)
       .default([]),
-    details: evidenceDetailsSchema
+    details: evidenceDetailsSchema,
+    submissionStatus: z.enum(["draft", "submitted"]).default("submitted")
   })
   .strict()
   .superRefine((data, context) => {
@@ -296,8 +299,8 @@ export const createEvidenceSchema = z
       }
     }
 
-    // Require the fields needed to describe the selected evidence type.
-    for (const field of required) {
+    // Require complete details only when submitting the evidence for review.
+    for (const field of data.submissionStatus === "submitted" ? required : []) {
       if (details[field] === undefined) {
         context.addIssue({
           code: "custom",
@@ -316,7 +319,11 @@ export const createEvidenceSchema = z
         });
       }
 
-      if (!details.isOngoing && !details.endDate) {
+      if (
+        data.submissionStatus === "submitted" &&
+        !details.isOngoing &&
+        !details.endDate
+      ) {
         context.addIssue({
           code: "custom",
           path: ["details", "endDate"],
@@ -346,7 +353,11 @@ export const createEvidenceSchema = z
         });
       }
 
-      if (!details.isTeachingOngoing && !details.teachingEndDate) {
+      if (
+        data.submissionStatus === "submitted" &&
+        !details.isTeachingOngoing &&
+        !details.teachingEndDate
+      ) {
         context.addIssue({
           code: "custom",
           path: ["details", "teachingEndDate"],
@@ -365,6 +376,17 @@ export const createEvidenceSchema = z
           message: "Teaching end date cannot be earlier than start date."
         });
       }
+    }
+
+    if (
+      data.submissionStatus === "submitted" &&
+      (data.title ?? "").length < 2
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["title"],
+        message: "Title must contain at least 2 characters."
+      });
     }
 
     if (

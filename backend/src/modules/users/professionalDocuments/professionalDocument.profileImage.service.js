@@ -435,6 +435,58 @@ export const confirmProfileImageUpload = async (input) => {
     };
 };
 
+/** Removes the authenticated user's profile image and cleans up private storage after commit. */
+export const removeProfileImage = async (userId) => {
+    validateUserId(userId);
+
+    const result = await inIdentityTransaction(userId, async (session) => {
+        const user = await User.findById(userId)
+            .select("profileImage")
+            .session(session)
+            .lean();
+
+        if (!user) {
+            throw profileImageError(
+                "User account was not found.",
+                404,
+                "NOT_FOUND"
+            );
+        }
+
+        if (!user.profileImage?.storageKey) {
+            return { removed: false, asset: null };
+        }
+
+        const asset = parseStorageKey(user.profileImage.storageKey);
+        const update = await User.updateOne(
+            { _id: userId },
+            { $unset: { profileImage: 1 } },
+            { session }
+        );
+
+        if (update.matchedCount !== 1) {
+            throw profileImageError(
+                "User account was not found.",
+                404,
+                "NOT_FOUND"
+            );
+        }
+
+        return { removed: true, asset };
+    });
+
+    let cleanupPending = false;
+    if (result.asset) {
+        try {
+            await deletePrivateCloudinaryResource(result.asset);
+        } catch {
+            cleanupPending = true;
+        }
+    }
+
+    return { removed: result.removed, cleanupPending };
+};
+
 /**
  * Retrieves short-lived private access to the current profile image.
  *

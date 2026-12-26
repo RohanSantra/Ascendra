@@ -84,6 +84,62 @@ function getTransitionLabel(status) {
   return labels[status] ?? "Update course";
 }
 
+function getCourseActions(course, onEdit, onTransition, isBusy) {
+  const canEditCurriculum = ["draft", "published", "ongoing"].includes(
+    course.status
+  );
+  const lifecycleActions =
+    course.status === "archived" &&
+    ["completed", "cancelled"].includes(course.archivedFromStatus)
+      ? [course.archivedFromStatus]
+      : (courseTransitions[course.status] ?? []);
+
+  return [
+    { label: "View course details", to: `/workspace/courses/${course.id}` },
+    ...(canEditCurriculum
+      ? [
+          {
+            label: "Build or edit curriculum",
+            to: `/workspace/courses/${course.id}/curriculum`
+          }
+        ]
+      : []),
+    {
+      label: "Manage resources",
+      to: `/workspace/course-materials?courseId=${encodeURIComponent(course.id)}`
+    },
+    {
+      label: "Manage assessments",
+      to: `/workspace/assessments?courseId=${encodeURIComponent(course.id)}`
+    },
+    {
+      label: "View enrollments",
+      to: `/workspace/enrollments?courseId=${encodeURIComponent(course.id)}`
+    },
+    ...(course.status === "draft"
+      ? [{ label: "Edit course", onSelect: onEdit, disabled: isBusy }]
+      : []),
+    ...lifecycleActions.map((status) => ({
+      label:
+        course.status === "archived"
+          ? `Restore as ${status}`
+          : getTransitionLabel(status),
+      onSelect: () =>
+        onTransition(course.id, status, course.status === "archived"),
+      disabled: isBusy,
+      danger: status === "cancelled" || status === "archived"
+    })),
+    ...(course.status === "archived" && !course.archivedFromStatus
+      ? [
+          {
+            label: "Restore unavailable: previous state not recorded",
+            disabled: true
+          }
+        ]
+      : [])
+  ];
+}
+
 /** Formats a valid date for course metadata. */
 function formatDate(value) {
   if (!value) return "Not available";
@@ -643,28 +699,13 @@ function EditCourseForm({ course, onSave, onCancel, isPending }) {
  */
 function CourseActions({
   course,
-  allowedTransitions,
   onEdit,
   onTransition,
   isUpdating,
   isTransitioning
 }) {
   const isBusy = isUpdating || isTransitioning;
-  const actions = [
-    {
-      label: "View course details",
-      to: `/workspace/courses/${course.id}`
-    },
-    ...(course.status === "draft"
-      ? [{ label: "Edit course", onSelect: onEdit, disabled: isBusy }]
-      : []),
-    ...allowedTransitions.map((status) => ({
-      label: getTransitionLabel(status),
-      onSelect: () => onTransition(course.id, status),
-      disabled: isBusy,
-      danger: status === "cancelled"
-    }))
-  ];
+  const actions = getCourseActions(course, onEdit, onTransition, isBusy);
 
   return (
     <TableActionsMenu
@@ -684,13 +725,11 @@ function CourseRecordActions({
   isTransitioning
 }) {
   const [isEditing, setIsEditing] = useState(false);
-  const allowedTransitions = courseTransitions[course.status] ?? [];
 
   return (
     <>
       <CourseActions
         course={course}
-        allowedTransitions={allowedTransitions}
         onEdit={() => setIsEditing(true)}
         onTransition={onTransition}
         isUpdating={isUpdating}
@@ -862,7 +901,9 @@ export function CoursesPage() {
       });
 
       toast.success(
-        `Course ${courseStatusLabels[status]?.toLowerCase() ?? "updated"}.`
+        transition.restoring
+          ? `Course restored as ${courseStatusLabels[status]?.toLowerCase() ?? status}.`
+          : `Course ${courseStatusLabels[status]?.toLowerCase() ?? "updated"}.`
       );
 
       setTransition(null);
@@ -1120,7 +1161,11 @@ export function CoursesPage() {
                     course={course}
                     onUpdate={handleUpdate}
                     onTransition={(courseId, status) =>
-                      setTransition({ courseId, status })
+                      setTransition({
+                        courseId,
+                        status,
+                        restoring: course.status === "archived"
+                      })
                     }
                     isUpdating={
                       updateMutation.isPending &&
@@ -1207,7 +1252,11 @@ export function CoursesPage() {
                         course={course}
                         onUpdate={handleUpdate}
                         onTransition={(courseId, status) =>
-                          setTransition({ courseId, status })
+                          setTransition({
+                            courseId,
+                            status,
+                            restoring: course.status === "archived"
+                          })
                         }
                         isUpdating={
                           updateMutation.isPending &&
@@ -1271,11 +1320,28 @@ export function CoursesPage() {
         onOpenChange={(open) => {
           if (!open) setTransition(null);
         }}
-        title="Update course status?"
-        description={`Change this course to ${transition?.status ?? "the selected status"}? The backend validates publication and lifecycle requirements.`}
-        confirmLabel="Update status"
+        title={
+          transition?.restoring
+            ? "Restore this course?"
+            : transition?.status === "archived"
+              ? "Archive this course?"
+              : "Update course status?"
+        }
+        description={
+          transition?.restoring
+            ? `Restore the course to its recorded ${transition.status} state. This will not publish it or reactivate assignments.`
+            : transition?.status === "archived"
+              ? "The course will leave active management. Existing learner records and certificates remain intact. You can restore it to its previous completed or cancelled state."
+              : `Change this course to ${transition?.status ?? "the selected status"}? The backend validates publication and lifecycle requirements.`
+        }
+        confirmLabel={
+          transition?.restoring ? "Restore course" : "Update status"
+        }
         pending={statusMutation.isPending}
-        destructive={transition?.status === "cancelled"}
+        destructive={
+          !transition?.restoring &&
+          ["cancelled", "archived"].includes(transition?.status)
+        }
         onConfirm={confirmTransition}
       />
     </div>

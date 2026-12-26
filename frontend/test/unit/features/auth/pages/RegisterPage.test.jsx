@@ -32,7 +32,8 @@ function setup(entry = "/register") {
     "First name": "Sample",
     "Last name": "User",
     "Email address": "sample@example.com",
-    Password: "secure-long-passphrase"
+    Password: "secure-long-passphrase",
+    "Confirm password": "secure-long-passphrase"
   })) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }

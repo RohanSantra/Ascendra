@@ -1224,9 +1224,14 @@ test("direct evidence uploads verify provider ownership and file contents, remai
             type: "certification",
             title: "Interview certificate",
             description: "Supporting certificate",
+            details: {
+                certificateName: "Interview certificate",
+                issuer: "Ascendra test board"
+            },
             competencies: [],
             skills: [],
             file: null,
+            submissionStatus: "draft",
             verification: { status: "self_reported" },
             isDeleted: false,
             supersededBy: null
@@ -1298,6 +1303,16 @@ test("direct evidence uploads verify provider ownership and file contents, remai
                     .lean()
             ).status,
             "consumed"
+        );
+        expectStatus(
+            await api(
+                f.tokens.trainer,
+                "POST",
+                `/evidence/${evidence}/submit`,
+                {},
+                f.org
+            ),
+            200
         );
         await model("CompetencyEvidence").collection.updateOne(
             { _id: evidence },

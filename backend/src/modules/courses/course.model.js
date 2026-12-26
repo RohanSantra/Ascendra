@@ -205,6 +205,17 @@ const courseSchema = new Schema(
             required: true
         },
 
+        /**
+         * Lifecycle state captured when the course was archived. Restoring
+         * returns only to this state, so an archived course cannot silently
+         * become available for enrollment again.
+         */
+        archivedFromStatus: {
+            type: String,
+            enum: ["completed", "cancelled"],
+            default: null
+        },
+
         /** User who originally created the course record. */
         createdBy: {
             type: Schema.Types.ObjectId,

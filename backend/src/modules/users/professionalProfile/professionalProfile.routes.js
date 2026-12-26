@@ -27,7 +27,8 @@ import {
     confirmDocumentUpload,
     removeProfessionalDocument,
     initiateImageUpload,
-    confirmImageUpload
+    confirmImageUpload,
+    removeImage
 } from "./professionalProfile.controller.js";
 
 import {
@@ -107,6 +108,9 @@ router.post(
     validateRequest(confirmProfileImageUploadSchema, { body: true }),
     confirmImageUpload
 );
+
+/** @route DELETE /profile-image @description Removes the authenticated user's profile image. */
+router.delete("/profile-image", removeImage);
 
 /**
  * @route GET /documents

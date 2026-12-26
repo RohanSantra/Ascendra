@@ -49,7 +49,8 @@ export function RegisterPage() {
       lastName: "",
       email: location.state?.email ?? "",
       phone: "",
-      password: ""
+      password: "",
+      confirmPassword: ""
     }
   });
   const email = useWatch({ control, name: "email" });
@@ -102,9 +103,11 @@ export function RegisterPage() {
       return;
     }
     setError("");
+    const accountDetails = { ...values };
+    delete accountDetails.confirmPassword;
     try {
       const result = await beginRegistration({
-        ...values,
+        ...accountDetails,
         ...(captchaToken ? { captchaToken } : {})
       });
       setGoogleSignup(false);
@@ -157,12 +160,7 @@ export function RegisterPage() {
             setCaptchaToken(null);
             setCaptchaRevision((value) => value + 1);
           }}
-        >
-          {!googleSignup &&
-            textField("password", "Confirm your password", "password", {
-              autoComplete: "new-password"
-            })}
-        </SignupEmailVerification>
+        />
       ) : (
         <>
           {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
@@ -211,7 +209,7 @@ export function RegisterPage() {
             <AuthField
               id="password"
               label="Password"
-              hint="Use at least 15 characters for a strong passphrase. You will confirm it after verifying your email."
+              hint="Use at least 15 characters for a strong passphrase."
               error={errors.password?.message}
             >
               {(accessibility) => (
@@ -237,6 +235,23 @@ export function RegisterPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+              )}
+            </AuthField>
+            <AuthField
+              id="confirmPassword"
+              label="Confirm password"
+              error={errors.confirmPassword?.message}
+            >
+              {(accessibility) => (
+                <input
+                  id="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  maxLength={72}
+                  className={fieldClass}
+                  {...register("confirmPassword")}
+                  {...accessibility}
+                />
               )}
             </AuthField>
             <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaRevision} />

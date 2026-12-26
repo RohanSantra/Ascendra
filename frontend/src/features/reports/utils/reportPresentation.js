@@ -192,6 +192,8 @@ export function buildReportPresentation(data = {}, reportKey) {
 }
 const ID_FIELD =
   /^(?:_id|id|org|orgId|organizationId|courseId|trainerId|traineeId|assessmentId)$/;
+const isIdentifierField = (key) =>
+  ID_FIELD.test(key) || /(?:Id|Ids)$/.test(key);
 /** Names stay visible; identifiers belong on the linked detail pages. */
 export function reportRecord(row, index) {
   const nameKey = [
@@ -210,7 +212,7 @@ export function reportRecord(row, index) {
         : null;
   const fields = Object.entries(row ?? {}).filter(
     ([key, value]) =>
-      !ID_FIELD.test(key) &&
+      !isIdentifierField(key) &&
       key !== nameKey &&
       (value == null || typeof value !== "object")
   );
@@ -221,7 +223,9 @@ export function reportCsv(data) {
   const rows = [["Section", "Field", "Value"]];
   function walk(value, path = []) {
     if (value && typeof value === "object") {
-      const entries = Object.entries(value);
+      const entries = Object.entries(value).filter(
+        ([key]) => !isIdentifierField(key)
+      );
       if (!entries.length)
         rows.push([
           path.slice(0, -1).join(" / "),

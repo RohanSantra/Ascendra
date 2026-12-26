@@ -21,6 +21,10 @@ import { HTTP_STATUS, ERROR_CODES } from "../../../core/constants/index.js";
 import AppError from "../../../core/errors/AppError.js";
 
 import assertOrganizationReferences from "../../../core/utils/organizationReferences.js";
+import {
+    evidenceDetailFields,
+    evidenceSubmissionBodySchema
+} from "./competencyEvidence.validation.js";
 
 /**
  * @name createEvidenceError
@@ -83,6 +87,8 @@ const serializeEvidence = (evidence) => {
         title: evidence.title,
         description: evidence.description,
         details: evidence.details || {},
+        submissionStatus: evidence.submissionStatus || "submitted",
+        submittedAt: evidence.submittedAt || evidence.createdAt || null,
 
         file: file
             ? {
@@ -278,6 +284,7 @@ const validateEvidenceReferences = async ({
  * @returns {Promise<Object>} Created evidence.
  */
 export const createEvidence = async ({ orgId, userId, data }) => {
+    const submissionStatus = data.submissionStatus ?? "submitted";
     return executeEvidenceTransaction(async (session) => {
         // Step 1: Verify trainer membership and profile approval
         // using the transaction session.
@@ -309,9 +316,12 @@ export const createEvidence = async ({ orgId, userId, data }) => {
                     competencies: references.competencies,
                     skills: references.skills,
 
-                    title: data.title,
+                    title: data.title || undefined,
                     description: data.description,
                     details: data.details,
+                    submissionStatus,
+                    submittedAt:
+                        submissionStatus === "submitted" ? new Date() : null,
 
                     verification: {
                         status: "self_reported",
@@ -328,12 +338,129 @@ export const createEvidence = async ({ orgId, userId, data }) => {
 
         // Step 4: Recompute and persist the trainer's derived
         // competency and skill summaries in the same transaction.
+        if (submissionStatus === "submitted") {
+            await recomputeTrainerEvidenceSummary({
+                orgId,
+                trainerProfileId: trainerProfile._id,
+                session
+            });
+        }
+
+        return serializeEvidence(evidence);
+    });
+};
+
+/** Save changes to an owned evidence draft without affecting matching. */
+export const updateMyEvidenceDraft = async ({
+    evidenceId,
+    orgId,
+    userId,
+    data
+}) => {
+    return executeEvidenceTransaction(async (session) => {
+        const evidence = await CompetencyEvidence.findOne({
+            _id: evidenceId,
+            org: orgId,
+            user: userId,
+            isDeleted: false,
+            supersededBy: null,
+            submissionStatus: "draft"
+        }).session(session);
+
+        if (!evidence) {
+            throw createEvidenceError(
+                "Draft not found.",
+                HTTP_STATUS.NOT_FOUND,
+                ERROR_CODES.RESOURCE_NOT_FOUND
+            );
+        }
+
+        await getEvidenceIntakeProfile({ orgId, userId, session });
+        const references = await validateEvidenceReferences({
+            orgId,
+            competencyIds: data.competencies,
+            skillIds: data.skills,
+            session
+        });
+
+        evidence.type = data.type;
+        evidence.title = data.title || undefined;
+        evidence.description = data.description;
+        evidence.details = data.details;
+        evidence.competencies = references.competencies;
+        evidence.skills = references.skills;
+        await evidence.save({ session });
+
+        return serializeEvidence(evidence);
+    });
+};
+
+/** Validate and submit a saved draft for administrator verification. */
+export const submitMyEvidenceDraft = async ({ evidenceId, orgId, userId }) => {
+    return executeEvidenceTransaction(async (session) => {
+        const evidence = await CompetencyEvidence.findOne({
+            _id: evidenceId,
+            org: orgId,
+            user: userId,
+            isDeleted: false,
+            supersededBy: null,
+            submissionStatus: "draft"
+        }).session(session);
+
+        if (!evidence) {
+            throw createEvidenceError(
+                "Draft not found.",
+                HTTP_STATUS.NOT_FOUND,
+                ERROR_CODES.RESOURCE_NOT_FOUND
+            );
+        }
+
+        const rawDetails =
+            evidence.details?.toObject?.() ?? evidence.details ?? {};
+        const allowedDetails = new Set(evidenceDetailFields[evidence.type]);
+        const details = Object.fromEntries(
+            Object.entries(rawDetails).filter(([field]) =>
+                allowedDetails.has(field)
+            )
+        );
+        const parsed = evidenceSubmissionBodySchema.safeParse({
+            type: evidence.type,
+            title: evidence.title,
+            description: evidence.description,
+            details,
+            competencies: evidence.competencies.map(String),
+            skills: evidence.skills.map(String),
+            submissionStatus: "submitted"
+        });
+        if (!parsed.success) {
+            throw createEvidenceError(
+                "Complete the required evidence details before submitting.",
+                HTTP_STATUS.BAD_REQUEST,
+                ERROR_CODES.VALIDATION_ERROR
+            );
+        }
+
+        const trainerProfile = await getEvidenceIntakeProfile({
+            orgId,
+            userId,
+            session
+        });
+        evidence.submissionStatus = "submitted";
+        evidence.submittedAt = new Date();
+        evidence.verification = {
+            status: "self_reported",
+            verifiedBy: null,
+            verifiedAt: null,
+            rejectedBy: null,
+            rejectedAt: null,
+            rejectionReason: null
+        };
+        await evidence.save({ session });
         await recomputeTrainerEvidenceSummary({
             orgId,
             trainerProfileId: trainerProfile._id,
             session
         });
-
         return serializeEvidence(evidence);
     });
 };
@@ -373,7 +500,9 @@ export const listMyEvidence = async ({
         filter.type = type;
     }
 
-    if (verificationStatus !== "all") {
+    if (verificationStatus === "draft") {
+        filter.submissionStatus = "draft";
+    } else if (verificationStatus !== "all") {
         filter["verification.status"] = verificationStatus;
     }
 
@@ -481,9 +610,13 @@ export const deleteMyEvidence = async ({ evidenceId, orgId, userId }) => {
             );
         }
 
-        if (evidence.verification.status === "verified") {
+        if (
+            evidence.verification.status === "verified" ||
+            (evidence.submissionStatus !== "draft" &&
+                evidence.verification.status !== "rejected")
+        ) {
             throw createEvidenceError(
-                "Verified evidence cannot be deleted.",
+                "Submitted evidence cannot be removed while it is awaiting review.",
                 HTTP_STATUS.CONFLICT,
                 ERROR_CODES.RESOURCE_CONFLICT
             );

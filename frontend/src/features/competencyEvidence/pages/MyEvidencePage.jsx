@@ -52,7 +52,9 @@ import {
 import {
   useCreateEvidence,
   useDeleteMyEvidence,
-  useMyEvidence
+  useMyEvidence,
+  useSubmitMyEvidenceDraft,
+  useUpdateMyEvidenceDraft
 } from "@/features/competencyEvidence/hooks/useEvidence.js";
 
 import { useOrganizationStore } from "@/stores/organization.store.js";
@@ -128,12 +130,14 @@ function formatDetailValue(key, value) {
  */
 function EvidenceStatus({ status }) {
   const variants = {
+    draft: "neutral",
     self_reported: "warning",
     verified: "success",
     rejected: "danger"
   };
 
   const labels = {
+    draft: "Draft",
     self_reported: "Awaiting verification",
     verified: "Verified",
     rejected: "Rejected"
@@ -225,25 +229,76 @@ function EmptyEvidence({ hasFilters }) {
  * The form submits metadata and catalog associations first. Supporting files
  * are attached later through the existing EvidenceAttachment workflow.
  */
-function EvidenceSubmissionForm({ organizationId }) {
+function EvidenceSubmissionForm({
+  organizationId,
+  initialEvidence = null,
+  onClose
+}) {
   const createMutation = useCreateEvidence();
+  const updateDraftMutation = useUpdateMyEvidenceDraft();
+  const submitDraftMutation = useSubmitMyEvidenceDraft();
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [type, setType] = useState("qualification");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [details, setDetails] = useState({});
-  const [errors, setErrors] = useState({});
-  const [competencies, setCompetencies] = useState([]);
-  const [skills, setSkills] = useState([]);
-
-  const dirty = Boolean(
-    title ||
-    description ||
-    Object.values(details).some(Boolean) ||
-    competencies.length ||
-    skills.length
+  const [isOpen, setIsOpen] = useState(Boolean(initialEvidence));
+  const [type, setType] = useState(initialEvidence?.type ?? "qualification");
+  const [title, setTitle] = useState(initialEvidence?.title ?? "");
+  const [description, setDescription] = useState(
+    initialEvidence?.description ?? ""
   );
+  const [details, setDetails] = useState(initialEvidence?.details ?? {});
+  const [errors, setErrors] = useState({});
+  const [competencies, setCompetencies] = useState(() =>
+    (initialEvidence?.competencies ?? []).map((id, index) => ({
+      id,
+      name: initialEvidence?.competencyNames?.[index] ?? "Archived competency"
+    }))
+  );
+  const [skills, setSkills] = useState(() =>
+    (initialEvidence?.skills ?? []).map((id, index) => ({
+      id,
+      name: initialEvidence?.skillNames?.[index] ?? "Archived skill"
+    }))
+  );
+
+  const busy =
+    createMutation.isPending ||
+    updateDraftMutation.isPending ||
+    submitDraftMutation.isPending;
+  const currentDraft = {
+    type,
+    title,
+    description,
+    details,
+    competencies: competencies.map((item) => item.id),
+    skills: skills.map((item) => item.id)
+  };
+  const baseline = JSON.stringify(
+    initialEvidence
+      ? {
+          type: initialEvidence.type,
+          title: initialEvidence.title ?? "",
+          description: initialEvidence.description ?? "",
+          details: initialEvidence.details ?? {},
+          competencies: initialEvidence.competencies ?? [],
+          skills: initialEvidence.skills ?? []
+        }
+      : {
+          type: "qualification",
+          title: "",
+          description: "",
+          details: {},
+          competencies: [],
+          skills: []
+        }
+  );
+  const dirty =
+    JSON.stringify(currentDraft) !== baseline &&
+    Boolean(
+      title ||
+      description ||
+      Object.values(details).some(Boolean) ||
+      competencies.length ||
+      skills.length
+    );
 
   async function handleTypeChange(nextType) {
     if (
@@ -286,28 +341,20 @@ function EvidenceSubmissionForm({ organizationId }) {
     }));
   }
 
-  function resetForm() {
-    setType("qualification");
-    setTitle("");
-    setDescription("");
-    setDetails({});
-    setCompetencies([]);
-    setSkills([]);
-    setErrors({});
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    const result = createEvidenceSchema.safeParse({
+  function formPayload(submissionStatus) {
+    return createEvidenceSchema.safeParse({
       type,
       title,
       description,
       competencies: competencies.map((item) => item.id),
       skills: skills.map((item) => item.id),
-      details: cleanEvidenceDetails(details)
+      details: cleanEvidenceDetails(details),
+      submissionStatus
     });
+  }
 
+  async function handleSaveDraft() {
+    const result = formPayload("draft");
     if (!result.success) {
       setErrors(getFieldErrors(result.error));
       return;
@@ -316,14 +363,49 @@ function EvidenceSubmissionForm({ organizationId }) {
     setErrors({});
 
     try {
-      await createMutation.mutateAsync({
-        organizationId,
-        ...result.data
-      });
-
-      toast.success("Evidence submitted for verification.");
-      resetForm();
+      if (initialEvidence) {
+        await updateDraftMutation.mutateAsync({
+          organizationId,
+          evidenceId: initialEvidence.id,
+          ...result.data
+        });
+      } else {
+        await createMutation.mutateAsync({ organizationId, ...result.data });
+      }
+      toast.success("Evidence draft saved.");
       setIsOpen(false);
+      onClose?.();
+    } catch (error) {
+      toast.error(error?.message || "Unable to save evidence draft.");
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const result = formPayload("submitted");
+    if (!result.success) {
+      setErrors(getFieldErrors(result.error));
+      return;
+    }
+    setErrors({});
+    try {
+      if (initialEvidence) {
+        await updateDraftMutation.mutateAsync({
+          organizationId,
+          evidenceId: initialEvidence.id,
+          ...result.data,
+          submissionStatus: "draft"
+        });
+        await submitDraftMutation.mutateAsync({
+          organizationId,
+          evidenceId: initialEvidence.id
+        });
+      } else {
+        await createMutation.mutateAsync({ ...result.data, organizationId });
+      }
+      toast.success("Evidence submitted for verification.");
+      setIsOpen(false);
+      onClose?.();
     } catch (error) {
       toast.error(error?.message || "Unable to submit evidence.");
     }
@@ -349,7 +431,9 @@ function EvidenceSubmissionForm({ organizationId }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-foreground text-base font-semibold tracking-tight">
-                  Submit competency evidence
+                  {initialEvidence
+                    ? "Edit evidence draft"
+                    : "Submit competency evidence"}
                 </h2>
                 <Badge tone="neutral">Trainer workspace</Badge>
               </div>
@@ -380,11 +464,15 @@ function EvidenceSubmissionForm({ organizationId }) {
           <Button
             type="button"
             className="shrink-0"
-            disabled={createMutation.isPending}
+            disabled={busy && !isOpen}
             variant={isOpen ? "outline" : "primary"}
             onClick={() => setIsOpen((current) => !current)}
           >
-            {isOpen ? "Close form" : "Add evidence"}
+            {isOpen
+              ? "Close form"
+              : initialEvidence
+                ? "Edit draft"
+                : "Add evidence"}
           </Button>
         </div>
 
@@ -403,16 +491,17 @@ function EvidenceSubmissionForm({ organizationId }) {
           onOpenChange={(value) => {
             if (!value) setIsOpen(false);
           }}
-          title="Submit competency evidence"
-          busy={createMutation.isPending}
+          title={
+            initialEvidence
+              ? "Edit evidence draft"
+              : "Prepare competency evidence"
+          }
+          busy={busy}
           protectChanges
           size="lg"
         >
           <form className="mt-6" onSubmit={handleSubmit}>
-            <fieldset
-              className="min-w-0 space-y-6"
-              disabled={createMutation.isPending}
-            >
+            <fieldset className="min-w-0 space-y-6" disabled={busy}>
               <div className="space-y-2">
                 <label
                   htmlFor="evidence-type"
@@ -460,7 +549,6 @@ function EvidenceSubmissionForm({ organizationId }) {
                   }}
                   minLength={2}
                   maxLength={200}
-                  required
                   aria-invalid={Boolean(errors.title?.[0])}
                   className="border-input bg-background text-foreground placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-ring/30 w-full rounded-xl border px-3.5 py-3 text-sm transition outline-none focus-visible:ring-2"
                   placeholder="e.g. Bachelor of Computer Applications"
@@ -610,11 +698,28 @@ function EvidenceSubmissionForm({ organizationId }) {
                   aria-hidden="true"
                 />
                 <p className="text-muted-foreground text-xs leading-relaxed">
-                  Submit the evidence first, then attach an optional supporting
-                  document from its history card. Self-reported evidence remains
-                  provisional until an administrator verifies it.
+                  Save a draft to attach or replace a supporting document.
+                  Drafts stay private and do not affect matching until you
+                  submit them for administrator verification.
                 </p>
               </div>
+
+              <section
+                className="border-border/70 bg-muted/20 space-y-2 rounded-xl border p-4"
+                aria-label="Evidence submission preview"
+              >
+                <h3 className="text-sm font-semibold">Submission preview</h3>
+                <p className="text-muted-foreground text-sm">
+                  {title.trim() || "Untitled draft"} ·{" "}
+                  {evidenceTypeLabels[type]} · {competencies.length}{" "}
+                  competencies · {skills.length} skills
+                </p>
+                {description && (
+                  <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                    {description}
+                  </p>
+                )}
+              </section>
 
               <div className="border-border/70 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
                 <p className="text-muted-foreground text-xs">
@@ -623,11 +728,19 @@ function EvidenceSubmissionForm({ organizationId }) {
                     : "Complete the fields above to prepare your submission."}
                 </p>
 
-                <Button type="submit" disabled={createMutation.isPending}>
-                  {createMutation.isPending
-                    ? "Submitting evidence..."
-                    : "Submit evidence"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={handleSaveDraft}
+                  >
+                    {busy ? "Saving..." : "Save draft"}
+                  </Button>
+                  <Button type="submit" disabled={busy}>
+                    {busy ? "Submitting..." : "Review and submit"}
+                  </Button>
+                </div>
               </div>
             </fieldset>
           </form>
@@ -644,7 +757,13 @@ function EvidenceSubmissionForm({ organizationId }) {
 /**
  * Renders one evidence submission and its verification and attachment state.
  */
-function EvidenceCard({ evidence, organizationId, onDelete, isDeleting }) {
+function EvidenceCard({
+  evidence,
+  organizationId,
+  onDelete,
+  onEdit,
+  isDeleting
+}) {
   const status = evidence.verification?.status;
   const details = Object.entries(evidence.details ?? {}).filter(
     ([, value]) => value !== undefined && value !== null && value !== ""
@@ -685,12 +804,17 @@ function EvidenceCard({ evidence, organizationId, onDelete, isDeleting }) {
 
               <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                 <CalendarDays className="size-3.5" aria-hidden="true" />
-                Submitted {formatEvidenceDate(evidence.createdAt)}
+                {evidence.submissionStatus === "draft"
+                  ? "Draft saved"
+                  : "Submitted"}{" "}
+                {formatEvidenceDate(evidence.submittedAt || evidence.createdAt)}
               </p>
             </div>
           </div>
 
-          <EvidenceStatus status={status} />
+          <EvidenceStatus
+            status={evidence.submissionStatus === "draft" ? "draft" : status}
+          />
         </div>
 
         {evidence.description && (
@@ -811,29 +935,43 @@ function EvidenceCard({ evidence, organizationId, onDelete, isDeleting }) {
             organizationId={organizationId}
             evidenceId={evidence.id}
             file={evidence.file}
-            editable={status === "self_reported"}
+            editable={evidence.submissionStatus === "draft"}
           />
         </div>
       </div>
 
-      {status !== "verified" && (
+      {(evidence.submissionStatus === "draft" || status === "rejected") && (
         <div className="border-border/70 bg-muted/20 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:px-6">
           <p className="text-muted-foreground text-xs">
-            {status === "rejected"
-              ? "This submission has been rejected and may be removed."
-              : "This submission is awaiting verification."}
+            {evidence.submissionStatus === "draft"
+              ? "This draft stays private until you submit it for verification."
+              : status === "rejected"
+                ? "This submission has been rejected and may be removed."
+                : "This submission is awaiting verification."}
           </p>
 
-          <Button
-            type="button"
-            size="sm"
-            variant="danger"
-            disabled={isDeleting}
-            onClick={() => onDelete(evidence)}
-          >
-            <Trash2 className="mr-2 size-3.5" aria-hidden="true" />
-            {isDeleting ? "Deleting..." : "Delete submission"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {evidence.submissionStatus === "draft" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onEdit(evidence)}
+              >
+                Edit draft
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              disabled={isDeleting}
+              onClick={() => onDelete(evidence)}
+            >
+              <Trash2 className="mr-2 size-3.5" aria-hidden="true" />
+              {isDeleting ? "Deleting..." : "Delete submission"}
+            </Button>
+          </div>
         </div>
       )}
     </Card>
@@ -860,6 +998,7 @@ export function MyEvidencePage() {
   const [type, setType] = useState("");
   const [verificationStatus, setVerificationStatus] = useState("all");
   const [search, setSearch] = useState("");
+  const [editingEvidence, setEditingEvidence] = useState(null);
   const [view, setView] = useCollectionViewMode("my-evidence");
 
   const deferredSearch = useDeferredValue(search);
@@ -1016,8 +1155,10 @@ export function MyEvidencePage() {
       />
 
       <EvidenceSubmissionForm
-        key={organizationId}
+        key={`${organizationId}:${editingEvidence?.id ?? "new"}`}
         organizationId={organizationId}
+        initialEvidence={editingEvidence}
+        onClose={() => setEditingEvidence(null)}
       />
 
       <section className="space-y-4">
@@ -1082,6 +1223,7 @@ export function MyEvidencePage() {
                   className="border-input bg-background text-foreground min-h-11 w-full min-w-0 flex-1 rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
                 >
                   <option value="all">All statuses</option>
+                  <option value="draft">Drafts</option>
                   <option value="self_reported">Awaiting verification</option>
                   <option value="verified">Verified</option>
                   <option value="rejected">Rejected</option>
@@ -1159,6 +1301,7 @@ export function MyEvidencePage() {
                   evidence={item}
                   organizationId={organizationId}
                   onDelete={handleDelete}
+                  onEdit={setEditingEvidence}
                   isDeleting={
                     deleteMutation.isPending &&
                     deleteMutation.variables?.evidenceId === item.id
@@ -1195,13 +1338,20 @@ export function MyEvidencePage() {
                   key: "status",
                   label: "Verification",
                   render: (item) => (
-                    <EvidenceStatus status={item.verification?.status} />
+                    <EvidenceStatus
+                      status={
+                        item.submissionStatus === "draft"
+                          ? "draft"
+                          : item.verification?.status
+                      }
+                    />
                   )
                 },
                 {
                   key: "submittedAt",
                   label: "Submitted",
-                  render: (item) => formatEvidenceDate(item.createdAt)
+                  render: (item) =>
+                    formatEvidenceDate(item.submittedAt || item.createdAt)
                 },
                 {
                   key: "associations",
@@ -1244,7 +1394,7 @@ export function MyEvidencePage() {
                       organizationId={organizationId}
                       evidenceId={item.id}
                       file={item.file}
-                      editable={item.verification?.status === "self_reported"}
+                      editable={item.submissionStatus === "draft"}
                       compact
                     />
                   )
@@ -1253,25 +1403,42 @@ export function MyEvidencePage() {
                   key: "actions",
                   label: "Actions",
                   render: (item) =>
-                    item.verification?.status !== "verified" ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="danger"
-                        disabled={
-                          deleteMutation.isPending &&
+                    item.submissionStatus === "draft" ||
+                    item.verification?.status === "rejected" ? (
+                      <div className="flex flex-wrap gap-2">
+                        {item.submissionStatus === "draft" && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingEvidence(item)}
+                          >
+                            Edit draft
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          disabled={
+                            deleteMutation.isPending &&
+                            deleteMutation.variables?.evidenceId === item.id
+                          }
+                          onClick={() => handleDelete(item)}
+                        >
+                          {deleteMutation.isPending &&
                           deleteMutation.variables?.evidenceId === item.id
-                        }
-                        onClick={() => handleDelete(item)}
-                      >
-                        {deleteMutation.isPending &&
-                        deleteMutation.variables?.evidenceId === item.id
-                          ? "Deleting..."
-                          : "Delete"}
-                      </Button>
+                            ? "Deleting..."
+                            : "Delete"}
+                        </Button>
+                      </div>
                     ) : (
                       <span className="text-muted-foreground text-xs">
-                        Locked after verification
+                        {item.submissionStatus === "draft"
+                          ? "Draft"
+                          : item.verification?.status === "verified"
+                            ? "Locked after verification"
+                            : "Awaiting administrator review"}
                       </span>
                     )
                 }

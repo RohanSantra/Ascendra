@@ -45,6 +45,7 @@ describe("Authentication validation schemas", () => {
       lastName: "Morgan",
       email: "alex@example.com",
       password: "Long-Unique-Passphrase-2026",
+      confirmPassword: "Long-Unique-Passphrase-2026",
       phone: "9876543210"
     };
 
@@ -92,6 +93,14 @@ describe("Authentication validation schemas", () => {
       expect(result.success).toBe(false);
     });
 
+    it("rejects registration when the password confirmation differs", () => {
+      const result = registerSchema.safeParse({
+        ...validRegistration,
+        confirmPassword: "Another-Unique-Passphrase-2026"
+      });
+      expect(result.success).toBe(false);
+    });
+
     it("rejects a password that exceeds bcrypt's UTF-8 byte limit", () => {
       const result = registerSchema.safeParse({
         ...validRegistration,
@@ -117,7 +126,8 @@ describe("Authentication validation schemas", () => {
     it("accepts a valid reset token and password", () => {
       const result = resetPasswordSchema.safeParse({
         token: "a".repeat(64),
-        newPassword: "Long-Unique-Passphrase-2026"
+        newPassword: "Long-Unique-Passphrase-2026",
+        confirmPassword: "Long-Unique-Passphrase-2026"
       });
 
       expect(result.success).toBe(true);
@@ -126,7 +136,8 @@ describe("Authentication validation schemas", () => {
     it("rejects tokens that are not 64 hexadecimal characters", () => {
       const result = resetPasswordSchema.safeParse({
         token: "invalid-token",
-        newPassword: "Long-Unique-Passphrase-2026"
+        newPassword: "Long-Unique-Passphrase-2026",
+        confirmPassword: "Long-Unique-Passphrase-2026"
       });
 
       expect(result.success).toBe(false);
@@ -137,7 +148,8 @@ describe("Authentication validation schemas", () => {
     it("accepts valid current and new passwords", () => {
       const result = changePasswordSchema.safeParse({
         currentPassword: "oldpassword123",
-        newPassword: "Long-Unique-Passphrase-2026"
+        newPassword: "Long-Unique-Passphrase-2026",
+        confirmNewPassword: "Long-Unique-Passphrase-2026"
       });
 
       expect(result.success).toBe(true);
@@ -146,9 +158,19 @@ describe("Authentication validation schemas", () => {
     it("rejects a new password shorter than fifteen characters", () => {
       const result = changePasswordSchema.safeParse({
         currentPassword: "oldpassword123",
-        newPassword: "short"
+        newPassword: "short",
+        confirmNewPassword: "short"
       });
 
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects a mismatched password confirmation", () => {
+      const result = changePasswordSchema.safeParse({
+        currentPassword: "oldpassword123",
+        newPassword: "Long-Unique-Passphrase-2026",
+        confirmNewPassword: "Different-Unique-Passphrase-2026"
+      });
       expect(result.success).toBe(false);
     });
   });

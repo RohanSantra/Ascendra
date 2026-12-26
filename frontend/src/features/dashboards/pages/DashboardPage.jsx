@@ -7,6 +7,7 @@ import {
 import { StatCard } from "@/components/ui/StatCard.jsx";
 import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router";
+import { toast } from "sonner";
 import {
   Activity,
   AlertCircle,
@@ -1276,6 +1277,7 @@ function PeriodControl({ value, onChange }) {
  */
 export function DashboardPage() {
   const {
+    membership: currentMembership,
     organizationId,
     role,
     isPlatformAdmin,
@@ -1286,6 +1288,7 @@ export function DashboardPage() {
   } = useCurrentOrganizationMembership();
 
   const [periodMonths, setPeriodMonths] = useState("12");
+  const [activityPdfExporting, setActivityPdfExporting] = useState(false);
   const [selectedActivityMetric, setSelectedActivityMetric] =
     useState("memberships");
 
@@ -1411,6 +1414,44 @@ export function DashboardPage() {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function exportActivityPdf() {
+    const rows = buildMonthlyRows(activityData);
+    if (!rows.length || activityPdfExporting) return;
+    setActivityPdfExporting(true);
+    const activity = Object.fromEntries(
+      ACTIVITY_SERIES.map(({ key }) => [
+        key,
+        rows.map((row) => ({ period: row.period, count: row[key] ?? 0 }))
+      ])
+    );
+    try {
+      const { createOrganizationReportPdf } =
+        await import("@/features/reports/utils/reportPdf.js");
+      const { bytes, filename } = await createOrganizationReportPdf({
+        data: { generatedAt: new Date().toISOString(), activity },
+        reportKey: "activity",
+        reportTitle: "Organization activity",
+        organizationName: currentMembership?.organization?.name,
+        organizationLogo: currentMembership?.organization?.logo,
+        periodLabel: `Last ${periodMonths} months`
+      });
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/pdf" })
+      );
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error("Unable to export the activity report PDF.");
+    } finally {
+      setActivityPdfExporting(false);
+    }
   }
 
   if (membershipPending) {
@@ -2760,6 +2801,19 @@ export function DashboardPage() {
                   >
                     <Download className="size-3.5" />
                     Export CSV
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={exportActivityPdf}
+                    disabled={
+                      activityPdfExporting ||
+                      !activityData ||
+                      !Object.keys(activityData).length
+                    }
+                  >
+                    <Download className="size-3.5" />
+                    {activityPdfExporting ? "Preparing PDF..." : "Export PDF"}
                   </Button>
                 </div>
               }

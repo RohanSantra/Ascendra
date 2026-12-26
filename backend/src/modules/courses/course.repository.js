@@ -213,15 +213,18 @@ export const updateCourseStatus = async ({
     orgId,
     courseId,
     status,
+    archivedFromStatus = null,
+    expectedStatus,
     session = null
 }) => {
     return Course.findOneAndUpdate(
         {
             _id: courseId,
-            org: orgId
+            org: orgId,
+            ...(expectedStatus && { status: expectedStatus })
         },
         {
-            $set: { status }
+            $set: { status, archivedFromStatus }
         },
         {
             returnDocument: "after",

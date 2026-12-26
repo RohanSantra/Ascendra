@@ -7,6 +7,9 @@
 export {
   createEvidence,
   deleteMyEvidence,
+  updateMyEvidenceDraft,
+  submitMyEvidenceDraft,
+  removeEvidenceAttachment,
   getMyEvidence,
   getMyEvidenceById
 } from "./api/evidence.api.js";
@@ -24,6 +27,9 @@ export {
   useMyEvidenceDetail,
   useCreateEvidence,
   useDeleteMyEvidence,
+  useUpdateMyEvidenceDraft,
+  useSubmitMyEvidenceDraft,
+  useRemoveEvidenceAttachment,
   usePendingEvidence,
   usePendingEvidenceDetail,
   useApproveEvidence,

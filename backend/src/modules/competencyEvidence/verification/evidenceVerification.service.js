@@ -257,7 +257,10 @@ const assertPendingEvidenceExists = async ({ evidenceId, orgId, session }) => {
         );
     }
 
-    if (evidence.verification.status !== "self_reported") {
+    if (
+        evidence.submissionStatus === "draft" ||
+        evidence.verification.status !== "self_reported"
+    ) {
         throw createVerificationError(
             "This evidence has already been reviewed.",
             HTTP_STATUS.CONFLICT,
@@ -310,6 +313,7 @@ export const listPendingEvidence = async ({
         org: orgId,
         isDeleted: false,
         supersededBy: null,
+        submissionStatus: { $ne: "draft" },
         "verification.status": "self_reported"
     };
 
@@ -369,6 +373,7 @@ export const getPendingEvidenceById = async ({ evidenceId, orgId }) => {
             org: orgId,
             isDeleted: false,
             supersededBy: null,
+            submissionStatus: { $ne: "draft" },
             "verification.status": "self_reported"
         })
     ).lean();
@@ -416,6 +421,7 @@ export const approveEvidence = async ({ evidenceId, orgId, adminId }) => {
                     user: { $ne: adminId },
                     isDeleted: false,
                     supersededBy: null,
+                    submissionStatus: { $ne: "draft" },
                     "verification.status": "self_reported"
                 },
                 {
@@ -491,6 +497,7 @@ export const rejectEvidence = async ({
                     user: { $ne: adminId },
                     isDeleted: false,
                     supersededBy: null,
+                    submissionStatus: { $ne: "draft" },
                     "verification.status": "self_reported"
                 },
                 {

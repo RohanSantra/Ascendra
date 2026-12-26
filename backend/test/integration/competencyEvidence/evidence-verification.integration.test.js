@@ -4,7 +4,8 @@ import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 process.env.CLIENT_URL ||= "http://localhost:3000";
-process.env.MONGODB_URI ||= "mongodb://127.0.0.1:1/evidence_verification_test_only";
+process.env.MONGODB_URI ||=
+    "mongodb://127.0.0.1:1/evidence_verification_test_only";
 process.env.JWT_ACCESS_SECRET ||= randomBytes(32).toString("hex");
 process.env.JWT_REFRESH_SECRET ||= randomBytes(32).toString("hex");
 const { default: mongoose } = await import("mongoose");
@@ -212,6 +213,20 @@ async function submit(f, c) {
     return expect(
         await api(f, "/evidence", { method: "POST", body: evidenceBody(c) }),
         201
+    );
+}
+async function createDraft(f, c) {
+    return expect(
+        await api(f, "/evidence", {
+            method: "POST",
+            body: { ...evidenceBody(c), submissionStatus: "draft" }
+        }),
+        201
+    );
+}
+async function submitDraft(f, evidenceId) {
+    return expect(
+        await api(f, `/evidence/${evidenceId}/submit`, { method: "POST" })
     );
 }
 async function run(f, requirementId) {
@@ -571,7 +586,7 @@ function fakeStorage(t, { failure = false, beforeComplete } = {}) {
 test("Phase 6: real multipart attachment registration, idempotent retry, authorized expiring access and review lock (storage substituted)", async (t) => {
     const f = await fixture(),
         c = await catalog(f),
-        e = await submit(f, c);
+        e = await createDraft(f, c);
     const storage = fakeStorage(t);
     const path = `/evidence/${e.id}/attachment`;
     expect(
@@ -641,31 +656,35 @@ test("Phase 6: real multipart attachment registration, idempotent retry, authori
     expect(await api(f, path + "/access", { actor: "learner" }), 403);
     expect(await api(f, path + "/access", { actor: "platform" }), 403);
     expect(await api(f, path + "/access", { org: f.orgB }), 403);
+    await submitDraft(f, e.id);
     await approve(f, e.id);
     expect(await api(f, path, { method: "POST", body: documentForm() }), 409);
     expect(await api(f, `/evidence/${e.id}`, { method: "DELETE" }), 409);
     expect(await api(f, path + "/access", { actor: "admin" }));
 });
 
-test("Phase 6: attachment provider failures and approval-during-upload leave evidence intact; uploaded loser is cleaned up", async (t) => {
+test("Phase 6: attachment provider failures and submission-during-upload leave evidence intact; uploaded loser is cleaned up", async (t) => {
     const f = await fixture(),
         c = await catalog(f),
-        e = await submit(f, c);
+        e = await createDraft(f, c);
     const path = `/evidence/${e.id}/attachment`;
     const failing = fakeStorage(t, { failure: true });
     expect(await api(f, path, { method: "POST", body: documentForm() }), 502);
     assert.equal((await model("CompetencyEvidence").findById(e.id)).file, null);
     assert.equal(failing.uploaded.length, 1);
     t.mock.restoreAll();
-    const raced = fakeStorage(t, { beforeComplete: () => approve(f, e.id) });
+    const raced = fakeStorage(t, {
+        beforeComplete: () => submitDraft(f, e.id)
+    });
     expect(await api(f, path, { method: "POST", body: documentForm() }), 409);
     assert.deepEqual(raced.destroyed, raced.uploaded);
     const result = await model("CompetencyEvidence").findById(e.id);
-    assert.equal(result.verification.status, "verified");
+    assert.equal(result.submissionStatus, "submitted");
+    assert.equal(result.verification.status, "self_reported");
     assert.equal(result.file, null);
 });
 
-test("Phase 6: deletion invalidates a suitable provisional result without rewriting history; global self-reports cannot supply trust", async () => {
+test("Phase 6: submitted evidence cannot be deleted or silently alter match history", async () => {
     const f = await fixture(),
         c = await catalog(f);
     expect(
@@ -708,10 +727,13 @@ test("Phase 6: deletion invalidates a suitable provisional result without rewrit
         ).tier,
         "strong"
     );
-    expect(await api(f, `/evidence/${e.id}`, { method: "DELETE" }));
-    const denied = await assignment(f, rid, match._id);
+    const denied = await api(f, `/evidence/${e.id}`, { method: "DELETE" });
     expect(denied, 409);
-    assert.equal(denied.body.error.code, "MATCH_NOT_SUITABLE");
+    assert.equal(denied.body.error.code, "RESOURCE_CONFLICT");
+    assert.equal(
+        (await model("CompetencyEvidence").findById(e.id)).isDeleted,
+        false
+    );
     assert.equal(
         (await model("MatchRun").findById(match._id)).results.find(
             (r) => String(r.trainerProfile) === String(f.profile)
@@ -772,22 +794,17 @@ test("Phase 7: evidence review is tenant-authorized, not self-reviewable, and re
     const approvedEvidence = await submit(f, c),
         rejectedEvidence = await submit(f, c);
     expect(
-        await api(
-            f,
-            `/evidence/verification/${approvedEvidence.id}/approve`,
-            { actor: "admin", method: "PATCH" }
-        )
+        await api(f, `/evidence/verification/${approvedEvidence.id}/approve`, {
+            actor: "admin",
+            method: "PATCH"
+        })
     );
     expect(
-        await api(
-            f,
-            `/evidence/verification/${rejectedEvidence.id}/reject`,
-            {
-                actor: "admin",
-                method: "PATCH",
-                body: { reason: "Issuer could not validate the credential." }
-            }
-        )
+        await api(f, `/evidence/verification/${rejectedEvidence.id}/reject`, {
+            actor: "admin",
+            method: "PATCH",
+            body: { reason: "Issuer could not validate the credential." }
+        })
     );
 
     const history = await model("AuditLog")
@@ -801,12 +818,10 @@ test("Phase 7: evidence review is tenant-authorized, not self-reviewable, and re
         })
         .lean();
     assert.equal(history.length, 2);
-    assert.deepEqual(
-        history
-            .map((entry) => entry.action)
-            .sort(),
-        ["competency_evidence.rejected", "competency_evidence.verified"]
-    );
+    assert.deepEqual(history.map((entry) => entry.action).sort(), [
+        "competency_evidence.rejected",
+        "competency_evidence.verified"
+    ]);
     for (const event of history) {
         assert.equal(String(event.organizationId), String(f.org));
         assert.equal(String(event.actorId), String(f.admin));

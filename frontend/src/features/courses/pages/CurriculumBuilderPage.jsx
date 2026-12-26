@@ -67,6 +67,7 @@ import {
 } from "@/features/courses/hooks/useCurriculum.js";
 import { useCourseMaterials } from "@/features/courseMaterials/hooks/useCourseMaterials.js";
 import { useAssessments } from "@/features/assessments/hooks/useAssessments.js";
+import { CourseResourceDialog } from "@/features/courses/components/CourseResourceDialog.jsx";
 
 import { updateCourse } from "../api/courses.api.js";
 import { refreshVideoMetadata } from "../api/curriculum.api.js";
@@ -2539,6 +2540,7 @@ function LessonEditorPanel({
   organizationId,
   courseId
 }) {
+  const [resourceDialogOpen, setResourceDialogOpen] = useState(false);
   const assignedCount = lesson.materials?.length ?? 0;
 
   const selectedMaterialIds = new Set(lesson.materials ?? []);
@@ -2551,6 +2553,11 @@ function LessonEditorPanel({
     onChange({
       materials: [...new Set(next)]
     });
+  };
+
+  const attachMaterial = (materialId) => {
+    if (selectedMaterialIds.has(materialId)) return;
+    onChange({ materials: [...(lesson.materials ?? []), materialId] });
   };
 
   return (
@@ -2668,11 +2675,15 @@ function LessonEditorPanel({
               </p>
             </div>
 
-            <Button asChild size="sm" variant="outline">
-              <Link to={`/workspace/course-materials?courseId=${courseId}`}>
-                <Plus size={14} />
-                Upload resources
-              </Link>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!editable}
+              onClick={() => setResourceDialogOpen(true)}
+            >
+              <Plus size={14} />
+              Add or upload resource
             </Button>
           </div>
 
@@ -2776,18 +2787,15 @@ function LessonEditorPanel({
                       : "Upload learning resources to make them available here."}
                   </p>
 
-                  {!materialSearch && (
+                  {!materialSearch && editable && (
                     <Button
-                      asChild
+                      type="button"
                       className="mt-3"
                       size="sm"
                       variant="outline"
+                      onClick={() => setResourceDialogOpen(true)}
                     >
-                      <Link
-                        to={`/workspace/course-materials?courseId=${courseId}`}
-                      >
-                        Upload resources
-                      </Link>
+                      Add or upload resource
                     </Button>
                   )}
                 </div>
@@ -2812,6 +2820,14 @@ function LessonEditorPanel({
           organizationId={organizationId}
           courseId={courseId}
           materials={materials.data?.items ?? []}
+        />
+        <CourseResourceDialog
+          open={resourceDialogOpen}
+          onOpenChange={setResourceDialogOpen}
+          organizationId={organizationId}
+          courseId={courseId}
+          selectedMaterialIds={selectedMaterialIds}
+          onSelectMaterial={attachMaterial}
         />
       </div>
     </Card>

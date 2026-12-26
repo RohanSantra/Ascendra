@@ -31,6 +31,7 @@ import {
     initiateProfileImageUpload,
     confirmProfileImageUpload,
     getProfileImageAccess,
+    removeProfileImage,
     getProfessionalDocumentAccess
 } from "../professionalDocuments/professionalDocument.service.js";
 
@@ -199,4 +200,10 @@ export const confirmImageUpload = async (req, res) => {
     });
 
     return ApiResponse.ok(res, "Profile image updated.", result);
+};
+
+/** Removes the authenticated user's profile image. */
+export const removeImage = async (req, res) => {
+    const result = await removeProfileImage(req.user.userId);
+    return ApiResponse.ok(res, "Profile image removed.", result);
 };

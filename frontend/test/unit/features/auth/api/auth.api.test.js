@@ -45,7 +45,8 @@ describe("Authentication API adapter", () => {
       firstName: "Alex",
       lastName: "Morgan",
       email: "user@example.com",
-      password: "Long-Unique-Passphrase-2026"
+      password: "Long-Unique-Passphrase-2026",
+      confirmPassword: "Long-Unique-Passphrase-2026"
     });
 
     expect(apiClient.post).toHaveBeenCalledWith(
@@ -161,13 +162,14 @@ describe("Authentication API adapter", () => {
 
     await changePassword({
       currentPassword: "oldpassword123",
-      newPassword: "Long-Unique-Passphrase-2026"
+      newPassword: "Long-Unique-Passphrase-2026",
+      confirmNewPassword: "Long-Unique-Passphrase-2026"
     });
 
-    expect(apiClient.patch).toHaveBeenCalledWith(
-      "/auth/change-password",
-      expect.any(Object)
-    );
+    expect(apiClient.patch).toHaveBeenCalledWith("/auth/change-password", {
+      currentPassword: "oldpassword123",
+      newPassword: "Long-Unique-Passphrase-2026"
+    });
   });
 
   it("requests a password-reset email", async () => {
@@ -192,13 +194,14 @@ describe("Authentication API adapter", () => {
 
     await resetPassword({
       token: "a".repeat(64),
-      newPassword: "Long-Unique-Passphrase-2026"
+      newPassword: "Long-Unique-Passphrase-2026",
+      confirmPassword: "Long-Unique-Passphrase-2026"
     });
 
-    expect(apiClient.post).toHaveBeenCalledWith(
-      "/auth/reset-password",
-      expect.any(Object)
-    );
+    expect(apiClient.post).toHaveBeenCalledWith("/auth/reset-password", {
+      token: "a".repeat(64),
+      newPassword: "Long-Unique-Passphrase-2026"
+    });
   });
 
   it("verifies registration with the code and returns an authenticated session", async () => {

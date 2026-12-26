@@ -94,8 +94,8 @@ export async function findEvidence(context, evidenceId, session = null) {
 /**
  * Verify that an evidence record can receive or change an attachment.
  *
- * Attachment changes are permitted only while evidence remains
- * self-reported and the associated trainer profile is pending or approved.
+ * Attachment changes are permitted only while evidence remains a draft
+ * and the associated trainer profile is pending or approved.
  *
  * The trainer profile must belong to the authenticated user and the
  * active organization.
@@ -114,9 +114,9 @@ export async function requireEditableEvidence(
 ) {
     const evidence = await findEvidence(context, evidenceId, session);
 
-    if (evidence.verification.status !== "self_reported") {
+    if (evidence.submissionStatus !== "draft") {
         throw new AppError(
-            "Reviewed evidence attachments cannot be changed.",
+            "Only draft evidence attachments can be changed.",
             409,
             "EVIDENCE_REVIEWED"
         );
@@ -146,6 +146,48 @@ export async function requireEditableEvidence(
     }
 
     return evidence;
+}
+
+/** Remove a draft attachment and delete its private storage object. */
+export async function removeEvidenceAttachment(context, evidenceId) {
+    let removedFile = null;
+    const session = await mongoose.startSession();
+    try {
+        await session.withTransaction(async () => {
+            const evidence = await requireEditableEvidence(
+                context,
+                evidenceId,
+                session
+            );
+            if (!evidence.file) {
+                throw new AppError(
+                    "No attachment is registered.",
+                    404,
+                    "RESOURCE_NOT_FOUND"
+                );
+            }
+            removedFile = evidence.file.toObject?.() ?? evidence.file;
+            evidence.file = null;
+            await evidence.save({ session });
+        });
+    } finally {
+        await session.endSession();
+    }
+
+    if (removedFile?.storageProvider === "cloudinary") {
+        try {
+            await deleteEvidenceFile(removedFile.storageKey);
+        } catch {
+            // The private object is detached from the evidence record. A
+            // storage cleanup failure must not restore a stale attachment.
+        }
+    }
+
+    return getMyEvidenceById({
+        evidenceId,
+        orgId: context.orgId,
+        userId: context.userId
+    });
 }
 
 /**

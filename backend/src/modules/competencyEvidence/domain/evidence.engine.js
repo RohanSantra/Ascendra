@@ -145,6 +145,10 @@ export const isEvidenceEligible = (evidence) => {
         return false;
     }
 
+    if (evidence.submissionStatus === "draft") {
+        return false;
+    }
+
     if (evidence.supersededBy) {
         return false;
     }

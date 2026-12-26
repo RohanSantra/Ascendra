@@ -14,6 +14,7 @@ import {
     updateCourse,
     updateCourseStatus
 } from "./course.repository.js";
+import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
 
 import { getTrainerAssignmentById } from "../trainerAssignments/trainerAssignment.repository.js";
 
@@ -884,8 +885,8 @@ export const editCourse = async ({
  * draft      -> published, cancelled
  * published  -> ongoing, cancelled
  * ongoing    -> completed, cancelled
- * completed  -> archived
- * cancelled  -> archived
+ * completed  -> archived -> completed
+ * cancelled  -> archived -> cancelled
  *
  * @name COURSE_TRANSITIONS
  */
@@ -919,59 +920,113 @@ export const transitionCourseStatus = async ({
     role,
     status
 }) => {
-    const course = await getCourseById({
-        orgId,
-        courseId
-    });
+    const session = await mongoose.startSession();
 
-    if (!course) {
-        throw createCourseError(
-            "Course not found.",
-            HTTP_STATUS.NOT_FOUND,
-            ERROR_CODES.RESOURCE_NOT_FOUND
-        );
+    try {
+        let updatedCourse;
+        await session.withTransaction(async () => {
+            const course = await getCourseById({ orgId, courseId, session });
+            if (!course) {
+                throw createCourseError(
+                    "Course not found.",
+                    HTTP_STATUS.NOT_FOUND,
+                    ERROR_CODES.RESOURCE_NOT_FOUND
+                );
+            }
+
+            ensureCourseOwnership({ course, userId, role });
+            const allowedTransitions = COURSE_TRANSITIONS[course.status] || [];
+            const restoring =
+                course.status === "archived" &&
+                course.archivedFromStatus &&
+                status === course.archivedFromStatus;
+
+            if (
+                status === "published" &&
+                course.requiresCurriculum &&
+                !course.curriculumEnabled
+            ) {
+                throw createCourseError(
+                    "Build and publish a curriculum before publishing this course.",
+                    409,
+                    "CURRICULUM_REQUIRED"
+                );
+            }
+
+            if (
+                !restoring &&
+                (course.status === "archived" ||
+                    !allowedTransitions.includes(status))
+            ) {
+                throw createCourseError(
+                    `Cannot change course status from '${course.status}' to '${status}'.`,
+                    HTTP_STATUS.CONFLICT,
+                    ERROR_CODES.RESOURCE_CONFLICT
+                );
+            }
+
+            updatedCourse = await updateCourseStatus({
+                orgId,
+                courseId,
+                status,
+                expectedStatus: course.status,
+                archivedFromStatus:
+                    status === "archived"
+                        ? course.status
+                        : restoring
+                          ? null
+                          : (course.archivedFromStatus ?? null),
+                session
+            });
+
+            if (!updatedCourse) {
+                throw createCourseError(
+                    "Course status changed before this update could be saved. Reload and try again.",
+                    HTTP_STATUS.CONFLICT,
+                    ERROR_CODES.RESOURCE_CONFLICT
+                );
+            }
+
+            await recordAuditEvent({
+                scope: "organization",
+                organizationId: orgId,
+                actor: { id: userId, type: "user", role },
+                action: restoring ? "course.restored" : `course.${status}`,
+                category: "courses",
+                description: restoring
+                    ? `Course restored to ${status} status.`
+                    : `Course status changed to ${status}.`,
+                resource: {
+                    type: "course",
+                    id: courseId,
+                    name: course.title
+                },
+                status: "success",
+                severity:
+                    status === "cancelled" || status === "archived"
+                        ? "warning"
+                        : "info",
+                changes: [
+                    {
+                        field: "status",
+                        before: course.status,
+                        after: status
+                    }
+                ],
+                metadata: {
+                    archivedFromStatus:
+                        status === "archived"
+                            ? course.status
+                            : restoring
+                              ? course.archivedFromStatus
+                              : null
+                },
+                session
+            });
+        });
+
+        return updatedCourse;
+    } finally {
+        await session.endSession();
     }
-
-    ensureCourseOwnership({
-        course,
-        userId,
-        role
-    });
-    const allowedTransitions = COURSE_TRANSITIONS[course.status] || [];
-
-    if (
-        status === "published" &&
-        course.requiresCurriculum &&
-        !course.curriculumEnabled
-    ) {
-        throw createCourseError(
-            "Build and publish a curriculum before publishing this course.",
-            409,
-            "CURRICULUM_REQUIRED"
-        );
-    }
-
-    if (!allowedTransitions.includes(status)) {
-        throw createCourseError(
-            `Cannot change course status from '${course.status}' to '${status}'.`,
-            HTTP_STATUS.CONFLICT,
-            ERROR_CODES.RESOURCE_CONFLICT
-        );
-    }
-
-    const updatedCourse = await updateCourseStatus({
-        orgId,
-        courseId,
-        status
-    });
-
-    if (!updatedCourse) {
-        throw createCourseError(
-            "Course status could not be updated.",
-            HTTP_STATUS.NOT_FOUND,
-            ERROR_CODES.RESOURCE_NOT_FOUND
-        );
-    }
-
-    return updatedCourse;
 };

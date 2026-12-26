@@ -102,7 +102,8 @@ const submitQualificationEvidence = async ({
     title = "Bachelor of Computer Science",
     description = "Undergraduate qualification",
     competencies = [competency._id.toString()],
-    skills = [skill._id.toString()]
+    skills = [skill._id.toString()],
+    submissionStatus
 } = {}) => {
     return createEvidence({
         orgId: organization._id,
@@ -113,6 +114,7 @@ const submitQualificationEvidence = async ({
             skills,
             title,
             description,
+            submissionStatus,
             details: {
                 qualificationName: title,
                 institution: "Example University",
@@ -352,9 +354,11 @@ test(
 /* -------------------------------------------------------------------------- */
 
 test(
-    "soft-deletes pending evidence and recomputes the trainer profile",
+    "soft-deletes draft evidence without adding it to the trainer profile",
     async () => {
-        const evidence = await submitQualificationEvidence();
+        const evidence = await submitQualificationEvidence({
+            submissionStatus: "draft"
+        });
 
         const result = await deleteMyEvidence({
             evidenceId: evidence.id,
@@ -432,9 +436,11 @@ test(
 );
 
 test(
-    "rolls back evidence deletion when trainer profile recomputation fails",
+    "rolls back draft deletion when trainer profile recomputation fails",
     async () => {
-        const evidence = await submitQualificationEvidence();
+        const evidence = await submitQualificationEvidence({
+            submissionStatus: "draft"
+        });
 
         const originalProfile = await TrainerProfile.findById(
             trainerProfile._id

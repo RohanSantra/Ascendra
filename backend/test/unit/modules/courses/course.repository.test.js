@@ -8,7 +8,6 @@ import {
     updateCourseStatus
 } from "../../../../src/modules/courses/course.repository.js";
 
-
 const createQuery = (result) => ({
     session(value) {
         this.sessionValue = value;
@@ -34,7 +33,6 @@ const createQuery = (result) => ({
     }
 });
 
-
 test("retrieves a course within its organisation and applies requested population", async (t) => {
     const orgId = "org-1";
     const courseId = "course-1";
@@ -58,7 +56,6 @@ test("retrieves a course within its organisation and applies requested populatio
     assert.equal(query.sessionValue, "db-session");
     assert.equal(result, expected);
 });
-
 
 test("filters and paginates course lists with an allowlisted sort", async (t) => {
     let capturedFilter;
@@ -96,7 +93,6 @@ test("filters and paginates course lists with an allowlisted sort", async (t) =>
     });
 });
 
-
 test("updates a course status only within the organization and enables validation", async (t) => {
     const expected = { status: "published" };
     let captured;
@@ -115,7 +111,7 @@ test("updates a course status only within the organization and enables validatio
     assert.equal(result, expected);
     assert.deepEqual(captured, [
         { _id: "course-1", org: "org-1" },
-        { $set: { status: "published" } },
+        { $set: { status: "published", archivedFromStatus: null } },
         {
             returnDocument: "after",
             runValidators: true,

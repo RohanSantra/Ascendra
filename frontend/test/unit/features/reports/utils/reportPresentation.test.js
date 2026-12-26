@@ -5,6 +5,7 @@ import {
   reportRecord,
   reportValue
 } from "@/features/reports/utils/reportPresentation.js";
+import { createOrganizationReportPdf } from "@/features/reports/utils/reportPdf.js";
 
 describe("report presentation contracts", () => {
   it("preserves zero, unavailable values and percentage units", () => {
@@ -149,7 +150,12 @@ describe("report presentation contracts", () => {
   it("exports every record and protects formula-prefixed and quoted fields", () => {
     const csv = reportCsv({
       records: [
-        { title: '  =HYPERLINK("unsafe")', score: 0 },
+        {
+          title: '  =HYPERLINK("unsafe")',
+          score: 0,
+          courseId: "course-internal-001",
+          trainerAssignmentId: "assignment-internal-001"
+        },
         { title: "Safe, named course", score: null }
       ]
     });
@@ -157,6 +163,36 @@ describe("report presentation contracts", () => {
     expect(csv).toContain('"Safe, named course"');
     expect(csv).toContain('"score","0"');
     expect(csv).toContain('"score",""');
+    expect(csv).not.toContain("course-internal-001");
+    expect(csv).not.toContain("assignment-internal-001");
     expect(csv.split("\r\n")).toHaveLength(5);
+  });
+});
+
+describe("organization report PDF", () => {
+  it("generates a multi-section report using the supplied reporting scope", async () => {
+    const result = await createOrganizationReportPdf({
+      data: {
+        generatedAt: "2026-12-26T09:00:00.000Z",
+        period: { startDate: "2026-12-01", endDate: "2027-01-01" },
+        overview: { totalCourses: 2, completedEnrollments: 5 },
+        courses: [
+          {
+            courseTitle: "Data Foundations",
+            enrollmentCount: 8,
+            completionRate: 62.5
+          }
+        ]
+      },
+      reportKey: "coursePerformance",
+      reportTitle: "Course performance",
+      organizationName: "Example Institute",
+      periodLabel: "Dec 2026"
+    });
+
+    expect(result.filename).toMatch(/^ascendra-courseperformance-dec-2026-/);
+    expect(new TextDecoder().decode(result.bytes.slice(0, 8))).toContain(
+      "%PDF-"
+    );
   });
 });

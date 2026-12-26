@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createEvidence,
   deleteMyEvidence,
+  removeEvidenceAttachment,
+  submitMyEvidenceDraft,
+  updateMyEvidenceDraft,
   getMyEvidence,
   getMyEvidenceById
 } from "@/features/competencyEvidence/api/evidence.api.js";
@@ -129,6 +132,33 @@ export function useDeleteMyEvidence() {
       });
     }
   });
+}
+
+function useEvidenceDraftMutation(mutationFn) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (_result, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: evidenceKeys.organization(variables.organizationId)
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["trainer-profile", variables.organizationId]
+      });
+    }
+  });
+}
+
+export function useUpdateMyEvidenceDraft() {
+  return useEvidenceDraftMutation(updateMyEvidenceDraft);
+}
+
+export function useSubmitMyEvidenceDraft() {
+  return useEvidenceDraftMutation(submitMyEvidenceDraft);
+}
+
+export function useRemoveEvidenceAttachment() {
+  return useEvidenceDraftMutation(removeEvidenceAttachment);
 }
 
 /**

@@ -65,6 +65,7 @@ test("should map all calculation-relevant evidence fields", () => {
         verification: {
             status: "verified"
         },
+        submissionStatus: "submitted",
         isDeleted: false,
         supersededBy: null,
         createdAt: NOW
@@ -126,6 +127,7 @@ test("should apply defaults for missing optional fields", () => {
         verification: {
             status: null
         },
+        submissionStatus: "submitted",
         isDeleted: false,
         supersededBy: null,
         createdAt: null

@@ -104,7 +104,8 @@ export function ChangePasswordPage() {
     resolver: zodResolver(changePasswordSchema),
     defaultValues: {
       currentPassword: "",
-      newPassword: ""
+      newPassword: "",
+      confirmNewPassword: ""
     }
   });
 
@@ -112,7 +113,7 @@ export function ChangePasswordPage() {
    * Sends the validated password payload to the authenticated API.
    * The auth action handles session revocation and post-update navigation.
    *
-   * @param {{ currentPassword: string, newPassword: string }} values
+   * @param {{ currentPassword: string, newPassword: string, confirmNewPassword: string }} values
    */
   async function onSubmit(values) {
     setSubmissionError("");
@@ -386,6 +387,25 @@ export function ChangePasswordPage() {
                         label="new password"
                       />
                     </div>
+                  )}
+                </AuthField>
+
+                <AuthField
+                  id="confirmNewPassword"
+                  label="Confirm new password"
+                  error={errors.confirmNewPassword?.message}
+                >
+                  {(accessibilityProps) => (
+                    <input
+                      {...register("confirmNewPassword")}
+                      {...accessibilityProps}
+                      id="confirmNewPassword"
+                      type={showNewPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      maxLength={72}
+                      placeholder="Re-enter your new password"
+                      className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5 min-h-12 w-full rounded-xl border px-3 text-sm shadow-sm transition-colors outline-none focus-visible:ring-2"
+                    />
                   )}
                 </AuthField>
 

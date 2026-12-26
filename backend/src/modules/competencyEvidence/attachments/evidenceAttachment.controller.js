@@ -26,7 +26,8 @@ import {
     initiateEvidenceAttachmentUpload,
     confirmEvidenceAttachmentUpload,
     registerEvidenceAttachment,
-    getEvidenceAttachmentAccess
+    getEvidenceAttachmentAccess,
+    removeEvidenceAttachment
 } from "./evidenceAttachment.service.js";
 
 /**
@@ -129,5 +130,16 @@ export const getEvidenceAttachmentAccessController = asyncHandler(
             "Evidence attachment access granted.",
             result
         );
+    }
+);
+
+/** Remove an attachment from the authenticated trainer's draft. */
+export const removeEvidenceAttachmentController = asyncHandler(
+    async (req, res) => {
+        const result = await removeEvidenceAttachment(
+            getEvidenceAttachmentContext(req),
+            req.validated.params.id
+        );
+        return ApiResponse.ok(res, "Draft attachment removed.", result);
     }
 );

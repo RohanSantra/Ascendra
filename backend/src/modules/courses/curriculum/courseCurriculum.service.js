@@ -24,6 +24,7 @@ import { getCourse } from "../course.service.js";
 import { curriculumContentSchema } from "./courseCurriculum.validation.js";
 import AppError from "../../../core/errors/AppError.js";
 import { recordAuditEvent } from "../../auditLogs/auditLog.service.js";
+import { queueBusinessNotification } from "../../notifications/delivery/notificationDelivery.service.js";
 
 /**
  * Flattens the nested curriculum structure into a single lesson collection.
@@ -86,7 +87,14 @@ const manager = (role) => {
  * @param {number} version - Curriculum revision or published version.
  * @returns {Promise<Object>} Result from the audit service.
  */
-const audit = (context, action, version, session = null) =>
+const audit = (
+    context,
+    action,
+    version,
+    session = null,
+    description = "Course curriculum updated.",
+    metadata = {}
+) =>
     recordAuditEvent({
         scope: "organization",
         organizationId: context.orgId,
@@ -97,14 +105,14 @@ const audit = (context, action, version, session = null) =>
         },
         action,
         category: "courses",
-        description: "Course curriculum updated.",
+        description,
         resource: {
             type: "course",
             id: context.courseId
         },
         status: "success",
         severity: "info",
-        metadata: { version },
+        metadata: { version, ...metadata },
         session
     });
 
@@ -524,12 +532,36 @@ export async function publishCurriculum(context, expectedRevision) {
                 { session }
             );
 
+            const lessonCount = flattenLessons(draft.sections).length;
+            const requiredAssessmentCount = draft.requiredAssessments.length;
+            const changeSummary = `Curriculum version ${result.version} published with ${lessonCount} lessons and ${requiredAssessmentCount} required assessments.`;
             await audit(
                 context,
                 "course.curriculum.published",
                 result.version,
-                session
+                session,
+                changeSummary,
+                { lessonCount, requiredAssessmentCount }
             );
+
+            if (
+                course.trainer &&
+                String(course.trainer) !== String(context.userId)
+            ) {
+                await queueBusinessNotification(
+                    {
+                        eventKey: `course.curriculum.published:${course._id}:${result.version}`,
+                        recipient: course.trainer,
+                        org: context.orgId,
+                        category: "learning",
+                        title: `Course content updated: ${course.title}`,
+                        message: `${changeSummary} Open the course workspace to review the published content. Existing enrollment snapshots and assessment attempts remain pinned to their original versions.`,
+                        path: `/workspace/courses/${course._id}`,
+                        sendEmail: true
+                    },
+                    { session }
+                );
+            }
         });
     } finally {
         // Release the transaction session whether publication succeeds or fails.

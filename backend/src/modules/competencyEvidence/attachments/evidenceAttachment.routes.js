@@ -49,7 +49,8 @@ import {
     initiateEvidenceAttachmentController,
     confirmEvidenceAttachmentController,
     uploadEvidenceAttachmentController,
-    getEvidenceAttachmentAccessController
+    getEvidenceAttachmentAccessController,
+    removeEvidenceAttachmentController
 } from "./evidenceAttachment.controller.js";
 
 const router = Router();
@@ -143,6 +144,14 @@ router.get(
     ...readers,
     validateEvidenceParams,
     getEvidenceAttachmentAccessController
+);
+
+router.delete(
+    "/:id/attachment",
+    ...readers,
+    authorizeRoles("trainer"),
+    validateEvidenceParams,
+    removeEvidenceAttachmentController
 );
 
 export default router;
