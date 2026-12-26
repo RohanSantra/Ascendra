@@ -3,7 +3,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
-  registerSchema,
+  registerRequestSchema,
   verifyRegistrationSchema,
   resetPasswordSchema,
   signInSchema
@@ -30,7 +30,7 @@ function getResponseData(response) {
  * @returns {Promise<object>} Email verification challenge.
  */
 export async function register(payload) {
-  const request = registerSchema.parse(payload);
+  const request = registerRequestSchema.parse(payload);
   const publicDetails = {
     firstName: request.firstName,
     lastName: request.lastName,

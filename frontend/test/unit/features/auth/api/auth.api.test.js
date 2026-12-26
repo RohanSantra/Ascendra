@@ -45,8 +45,7 @@ describe("Authentication API adapter", () => {
       firstName: "Alex",
       lastName: "Morgan",
       email: "user@example.com",
-      password: "Long-Unique-Passphrase-2026",
-      confirmPassword: "Long-Unique-Passphrase-2026"
+      phone: ""
     });
 
     expect(apiClient.post).toHaveBeenCalledWith(
@@ -56,6 +55,9 @@ describe("Authentication API adapter", () => {
       })
     );
     expect(apiClient.post.mock.calls[0][1]).not.toHaveProperty("password");
+    expect(apiClient.post.mock.calls[0][1]).not.toHaveProperty(
+      "confirmPassword"
+    );
 
     expect(result).toEqual(challenge);
   });

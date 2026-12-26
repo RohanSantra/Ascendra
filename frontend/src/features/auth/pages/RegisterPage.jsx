@@ -103,8 +103,12 @@ export function RegisterPage() {
       return;
     }
     setError("");
-    const accountDetails = { ...values };
-    delete accountDetails.confirmPassword;
+    const accountDetails = {
+      firstName: values.firstName,
+      lastName: values.lastName,
+      email: values.email,
+      phone: values.phone
+    };
     try {
       const result = await beginRegistration({
         ...accountDetails,

@@ -77,7 +77,6 @@ describe("RegisterPage account handoff", () => {
       firstName: "Sample",
       lastName: "User",
       email: "sample@example.com",
-      password: "secure-long-passphrase",
       phone: ""
     });
     expect(verifyRegistration).toHaveBeenCalledExactlyOnceWith({

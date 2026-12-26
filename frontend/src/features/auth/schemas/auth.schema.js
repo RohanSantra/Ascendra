@@ -43,33 +43,36 @@ export const signInSchema = z
  * Password complexity beyond the backend's length requirements is
  * deliberately not invented here.
  */
+const registrationDetailsShape = {
+  firstName: z
+    .string()
+    .trim()
+    .min(2, "First name must contain at least 2 characters.")
+    .max(60, "First name must not exceed 60 characters."),
+  lastName: z
+    .string()
+    .trim()
+    .min(1, "Last name is required.")
+    .max(60, "Last name must not exceed 60 characters."),
+  email: emailSchema,
+  captchaToken: z.string().min(1).max(4096).optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(20, "Phone number must not exceed 20 characters.")
+    .optional()
+    .or(z.literal(""))
+};
+
+export const registerRequestSchema = z
+  .object(registrationDetailsShape)
+  .strict();
+
 export const registerSchema = z
   .object({
-    firstName: z
-      .string()
-      .trim()
-      .min(2, "First name must contain at least 2 characters.")
-      .max(60, "First name must not exceed 60 characters."),
-
-    lastName: z
-      .string()
-      .trim()
-      .min(1, "Last name is required.")
-      .max(60, "Last name must not exceed 60 characters."),
-
-    email: emailSchema,
-
+    ...registrationDetailsShape,
     password: newPasswordSchema,
-    confirmPassword: z.string().min(1, "Confirm your password."),
-
-    captchaToken: z.string().min(1).max(4096).optional(),
-
-    phone: z
-      .string()
-      .trim()
-      .max(20, "Phone number must not exceed 20 characters.")
-      .optional()
-      .or(z.literal(""))
+    confirmPassword: z.string().min(1, "Confirm your password.")
   })
   .strict()
   .refine(({ password, confirmPassword }) => password === confirmPassword, {
