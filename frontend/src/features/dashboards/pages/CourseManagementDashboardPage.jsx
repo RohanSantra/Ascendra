@@ -16,7 +16,10 @@ import {
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { Card } from "@/components/ui/Card.jsx";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
-import { useCourses } from "@/features/courses/hooks/useCourses.js";
+import {
+  useCourses,
+  useCourseStatusCounts
+} from "@/features/courses/hooks/useCourses.js";
 
 /**
  * Course lifecycle states displayed in the operational overview.
@@ -156,21 +159,17 @@ export function CourseManagementDashboardPage() {
   const coursesQuery = useCourses({
     organizationId,
     page: 1,
-    limit: 100,
+    limit: 5,
+    enabled: Boolean(organizationId)
+  });
+  const courseStatusQueries = useCourseStatusCounts({
+    organizationId,
+    statuses: COURSE_STATUSES.map(({ key }) => key),
     enabled: Boolean(organizationId)
   });
 
   const courses = coursesQuery.data?.items ?? [];
-
-  // Calculate lifecycle totals from the currently retrieved course records.
-  const counts = COURSE_STATUSES.reduce(
-    (result, status) => ({
-      ...result,
-      [status.key]: courses.filter((course) => course.status === status.key)
-        .length
-    }),
-    {}
-  );
+  const totalCourses = coursesQuery.data?.pagination?.total ?? courses.length;
 
   const managementTools = isAdmin
     ? [
@@ -276,15 +275,18 @@ export function CourseManagementDashboardPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-2 min-[480px]:gap-3 lg:grid-cols-4 lg:gap-4">
-              {COURSE_STATUSES.map((status) => (
-                <CourseStatCard
-                  key={status.key}
-                  {...status}
-                  count={counts[status.key] ?? 0}
-                  loading={coursesQuery.isPending}
-                  error={coursesQuery.isError}
-                />
-              ))}
+              {COURSE_STATUSES.map(({ key, ...status }) => {
+                const query = courseStatusQueries[key];
+                return (
+                  <CourseStatCard
+                    key={key}
+                    {...status}
+                    count={query?.data?.pagination?.total ?? 0}
+                    loading={query?.isPending}
+                    error={query?.isError}
+                  />
+                );
+              })}
             </div>
           </section>
 
@@ -399,13 +401,13 @@ export function CourseManagementDashboardPage() {
               {/* Footer */}
               {!coursesQuery.isPending &&
               !coursesQuery.isError &&
-              courses.length > 5 ? (
+              totalCourses > courses.length ? (
                 <div className="border-border border-t px-5 py-3 sm:px-6">
                   <Link
                     to="/workspace/courses"
                     className="text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
                   >
-                    View all {courses.length} loaded courses
+                    View all {totalCourses} courses
                     <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </div>

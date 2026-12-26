@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 
 import {
   createCourse,
@@ -88,6 +93,45 @@ export function useCourses({
     },
     enabled: Boolean(organizationId && enabled)
   });
+}
+
+/** Loads server-counted course totals without fetching every course record. */
+export function useCourseStatusCounts({
+  organizationId,
+  statuses,
+  enabled = true
+}) {
+  const viewerId = useAuthStore(
+    (state) => state.user?.id ?? state.user?._id ?? state.user?.userId ?? null
+  );
+  const { role: viewerRole } = useCurrentOrganizationMembership();
+
+  const queries = useQueries({
+    queries: statuses.map((status) => {
+      const filters = {
+        page: 1,
+        limit: 1,
+        status,
+        sortBy: "createdAt",
+        sortOrder: "desc"
+      };
+
+      return {
+        queryKey: courseKeys.list(
+          organizationId,
+          filters,
+          viewerId,
+          viewerRole
+        ),
+        queryFn: () => getCourses({ organizationId, ...filters }),
+        enabled: Boolean(organizationId && enabled)
+      };
+    })
+  });
+
+  return Object.fromEntries(
+    statuses.map((status, index) => [status, queries[index]])
+  );
 }
 
 /**
