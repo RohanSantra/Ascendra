@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   Award,
@@ -28,7 +27,6 @@ import { EmptyState } from "@/components/shared/EmptyState.jsx";
 import { ResponsivePanel } from "@/components/shared/ResponsivePanel.jsx";
 import { Pagination } from "@/components/shared/Pagination.jsx";
 
-import { completeAndCertify } from "@/features/courses/api/curriculum.api.js";
 import { StudyResource } from "../components/StudyResource.jsx";
 import { StudyNavigationGuard } from "../components/StudyNavigationGuard.jsx";
 import { CurriculumOutline } from "@/features/courses/components/CurriculumOutline.jsx";
@@ -36,7 +34,8 @@ import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/u
 import { useCourse } from "@/features/courses/hooks/useCourses.js";
 import {
   useCurriculum,
-  useCompletion
+  useCompletion,
+  useCompleteCourse
 } from "@/features/courses/hooks/useCurriculum.js";
 import {
   useCourseMaterials,
@@ -395,18 +394,7 @@ function CourseStudy({ organizationId, courseId }) {
     document.getElementById("lesson-heading")?.focus();
   };
 
-  const client = useQueryClient();
-
-  const finish = useMutation({
-    mutationFn: () => completeAndCertify({ organizationId, courseId }),
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: ["enrollments"] });
-      client.invalidateQueries({ queryKey: ["certificates"] });
-      client.invalidateQueries({
-        queryKey: ["learning-home", organizationId]
-      });
-    }
-  });
+  const finish = useCompleteCourse(organizationId, courseId);
 
   const lessonButton = (lesson) => (
     <LessonNavigationItem

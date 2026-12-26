@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCurriculum,
   getCompletion,
-  writeCurriculum
+  writeCurriculum,
+  completeAndCertify
 } from "../api/curriculum.api.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
@@ -40,6 +41,25 @@ export function useCurriculumMutation(organizationId, courseId) {
         queryKey: ["curriculum", organizationId]
       });
       await client.invalidateQueries({ queryKey: ["courses"] });
+    }
+  });
+}
+
+/** Completes a course and refreshes derived enrollment, certificate, and feedback state. */
+export function useCompleteCourse(organizationId, courseId) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => completeAndCertify({ organizationId, courseId }),
+    onSettled: async () => {
+      await Promise.all(
+        [
+          ["enrollments", organizationId],
+          ["certificates", organizationId],
+          ["learning-home", organizationId],
+          ["course-completion", organizationId],
+          ["feedback", organizationId]
+        ].map((queryKey) => client.invalidateQueries({ queryKey }))
+      );
     }
   });
 }
