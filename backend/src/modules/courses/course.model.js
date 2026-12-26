@@ -106,6 +106,13 @@ const courseSchema = new Schema(
             default: true
         },
 
+        /** Controls whether enrollment is open, request-based, or invitation-only. */
+        enrollmentMode: {
+            type: String,
+            enum: ["open", "approval_required", "invitation_only"],
+            default: "open"
+        },
+
         /**
          * Public enrollment policy revision.
          *

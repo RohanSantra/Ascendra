@@ -32,7 +32,109 @@ import {
     transitionCourseStatusHandler
 } from "./course.controller.js";
 
+import {
+    courseAdmissionCourseParamsSchema,
+    createCourseInvitationSchema,
+    decideCourseEnrollmentRequestSchema,
+    respondToCourseInvitationSchema,
+    revokeCourseInvitationSchema
+} from "../enrollments/courseAdmission.validation.js";
+import {
+    createCourseEnrollmentRequestController,
+    getMyCourseEnrollmentRequestsController,
+    getCourseEnrollmentRequestsController,
+    decideCourseEnrollmentRequestController,
+    createCourseInvitationController,
+    getMyCourseInvitationsController,
+    getCourseInvitationsController,
+    respondToCourseInvitationController,
+    revokeCourseInvitationController
+} from "../enrollments/courseAdmission.controller.js";
+
 const router = Router();
+
+router.get(
+    "/enrollment-requests/me",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("trainee"),
+    getMyCourseEnrollmentRequestsController
+);
+router.get(
+    "/enrollment-invitations/me",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("trainee"),
+    getMyCourseInvitationsController
+);
+router.get(
+    "/:id/enrollment-requests",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(courseAdmissionCourseParamsSchema, { params: true }),
+    getCourseEnrollmentRequestsController
+);
+router.post(
+    "/:id/enrollment-requests",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("trainee"),
+    validateRequest(courseAdmissionCourseParamsSchema, { params: true }),
+    createCourseEnrollmentRequestController
+);
+router.patch(
+    "/enrollment-requests/:requestId/decision",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(decideCourseEnrollmentRequestSchema, {
+        params: true,
+        body: true
+    }),
+    decideCourseEnrollmentRequestController
+);
+router.get(
+    "/:id/enrollment-invitations",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(courseAdmissionCourseParamsSchema, { params: true }),
+    getCourseInvitationsController
+);
+router.post(
+    "/:id/enrollment-invitations",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(createCourseInvitationSchema, {
+        params: true,
+        body: true
+    }),
+    createCourseInvitationController
+);
+router.patch(
+    "/enrollment-invitations/:invitationId/respond",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("trainee"),
+    validateRequest(respondToCourseInvitationSchema, {
+        params: true,
+        body: true
+    }),
+    respondToCourseInvitationController
+);
+router.patch(
+    "/enrollment-invitations/:invitationId/revoke",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(revokeCourseInvitationSchema, {
+        params: true,
+        body: true
+    }),
+    revokeCourseInvitationController
+);
 /**
  * @route GET /:id/preview
  * @description Retrieves the course preview available to an eligible learner.

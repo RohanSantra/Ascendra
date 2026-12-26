@@ -22,6 +22,10 @@ import { Pagination } from "@/components/shared/Pagination.jsx";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 import { useCourses } from "@/features/courses/hooks/useCourses.js";
 import { useCreateEnrollment } from "@/features/enrollments/hooks/useEnrollments.js";
+import {
+  useCreateCourseEnrollmentRequest,
+  useRespondToCourseInvitation
+} from "@/features/enrollments/hooks/useCourseAdmissions.js";
 import { useCollectionViewMode } from "@/hooks/useCollectionViewMode.js";
 
 /**
@@ -54,6 +58,22 @@ function formatCourseDate(value) {
 function getEnrollmentLabel(course) {
   if (course.enrollmentStatus) {
     return `Enrollment ${course.enrollmentStatus.replaceAll("_", " ")}`;
+  }
+
+  if (course.enrollmentRequestStatus === "pending") {
+    return "Request pending";
+  }
+
+  if (course.enrollmentInvitationId) {
+    return "Accept invitation";
+  }
+
+  if (course.enrollmentMode === "invitation_only") {
+    return "Invitation required";
+  }
+
+  if (course.enrollmentMode === "approval_required") {
+    return "Request to enroll";
   }
 
   if (course.enrollmentAvailability?.state === "full") {
@@ -132,14 +152,18 @@ function CourseDetails({ course }) {
  * @param {{ course: object, enroll: object, rowError?: string, onJoin: Function }} props
  * @returns {JSX.Element}
  */
-function CourseEnrollmentAction({ course, enroll, rowError, onJoin }) {
+function CourseEnrollmentAction({ course, actionPending, rowError, onJoin }) {
   const alreadyEnrolled = ["enrolled", "in_progress", "completed"].includes(
     course.enrollmentStatus
   );
 
+  const canRequestWhenFull =
+    course.enrollmentMode === "approval_required" &&
+    course.enrollmentAvailability?.state === "full";
   const unavailable = Boolean(
     course.enrollmentAvailability &&
-    course.enrollmentAvailability.state !== "open"
+    course.enrollmentAvailability.state !== "open" &&
+    !canRequestWhenFull
   );
 
   return (
@@ -152,7 +176,10 @@ function CourseEnrollmentAction({ course, enroll, rowError, onJoin }) {
         <Button
           className="w-full"
           disabled={
-            enroll.isPending || Boolean(course.enrollmentStatus) || unavailable
+            actionPending ||
+            Boolean(course.enrollmentStatus) ||
+            course.enrollmentRequestStatus === "pending" ||
+            unavailable
           }
           onClick={() => onJoin(course.id)}
         >
@@ -169,7 +196,13 @@ function CourseEnrollmentAction({ course, enroll, rowError, onJoin }) {
   );
 }
 
-function CourseGridItem({ course, cataloguePath, enroll, rowError, onJoin }) {
+function CourseGridItem({
+  course,
+  cataloguePath,
+  actionPending,
+  rowError,
+  onJoin
+}) {
   const trainerName = [course.trainer?.firstName, course.trainer?.lastName]
     .filter(Boolean)
     .join(" ");
@@ -194,7 +227,7 @@ function CourseGridItem({ course, cataloguePath, enroll, rowError, onJoin }) {
         <div className="grid w-full min-w-0 gap-2">
           <CourseEnrollmentAction
             course={course}
-            enroll={enroll}
+            actionPending={actionPending}
             onJoin={onJoin}
             rowError={rowError}
           />
@@ -262,6 +295,12 @@ function Discovery({ organizationId }) {
   });
 
   const enroll = useCreateEnrollment();
+  const requestEnrollment = useCreateCourseEnrollmentRequest();
+  const respondInvitation = useRespondToCourseInvitation();
+  const actionPending =
+    enroll.isPending ||
+    requestEnrollment.isPending ||
+    respondInvitation.isPending;
 
   /**
    * Creates an enrollment and keeps any course-specific failure visible.
@@ -270,19 +309,37 @@ function Discovery({ organizationId }) {
    * @returns {Promise<void>}
    */
   async function join(courseId) {
+    const course = query.data?.items?.find((item) => item.id === courseId);
     try {
-      await enroll.mutateAsync({
-        organizationId,
-        courseId,
-        payload: {}
-      });
+      if (course?.enrollmentMode === "approval_required") {
+        await requestEnrollment.mutateAsync({ organizationId, courseId });
+      } else if (course?.enrollmentMode === "invitation_only") {
+        if (!course.enrollmentInvitationId) {
+          throw new Error("A course invitation is required to join.");
+        }
+        await respondInvitation.mutateAsync({
+          organizationId,
+          invitationId: course.enrollmentInvitationId,
+          response: "accept"
+        });
+      } else {
+        await enroll.mutateAsync({
+          organizationId,
+          courseId,
+          payload: {}
+        });
+      }
 
       setRowErrors((errors) => ({
         ...errors,
         [courseId]: null
       }));
 
-      toast.success("You are enrolled. Open My courses to begin.");
+      toast.success(
+        course?.enrollmentMode === "approval_required"
+          ? "Your enrollment request was sent."
+          : "You are enrolled. Open My courses to begin."
+      );
     } catch (error) {
       setRowErrors((errors) => ({
         ...errors,
@@ -415,7 +472,7 @@ function Discovery({ organizationId }) {
                   <CourseGridItem
                     cataloguePath={cataloguePath}
                     course={course}
-                    enroll={enroll}
+                    actionPending={actionPending}
                     key={course.id}
                     onJoin={join}
                     rowError={rowErrors[course.id]}
@@ -516,7 +573,7 @@ function Discovery({ organizationId }) {
                         primary={
                           <CourseEnrollmentAction
                             course={course}
-                            enroll={enroll}
+                            actionPending={actionPending}
                             onJoin={join}
                             rowError={rowErrors[course.id]}
                           />

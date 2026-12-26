@@ -13,6 +13,10 @@ import { getCoursePreview } from "../api/curriculum.api.js";
 import { PublishedCurriculumPreview } from "../components/PublishedCurriculumPreview.jsx";
 import { curriculumTotals } from "../utils/curriculumPreview.js";
 import { useCreateEnrollment } from "@/features/enrollments/hooks/useEnrollments.js";
+import {
+  useCreateCourseEnrollmentRequest,
+  useRespondToCourseInvitation
+} from "@/features/enrollments/hooks/useCourseAdmissions.js";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { Badge } from "@/components/ui/Badge.jsx";
@@ -72,6 +76,12 @@ function Preview({ organizationId, courseId }) {
     enabled: Boolean(organizationId && courseId)
   });
   const enroll = useCreateEnrollment();
+  const requestEnrollment = useCreateCourseEnrollmentRequest();
+  const respondInvitation = useRespondToCourseInvitation();
+  const actionPending =
+    enroll.isPending ||
+    requestEnrollment.isPending ||
+    respondInvitation.isPending;
   const course = query.data;
   const canStudy =
     enroll.isSuccess ||
@@ -86,6 +96,25 @@ function Preview({ organizationId, courseId }) {
       : ["Required lessons", totals.required]
   ];
   const availability = course?.enrollmentAvailability;
+  const canRequestWhenFull =
+    course?.enrollmentMode === "approval_required" &&
+    availability?.state === "full";
+  const actionError =
+    enroll.error ?? requestEnrollment.error ?? respondInvitation.error;
+
+  async function joinCourse() {
+    if (course?.enrollmentMode === "approval_required") {
+      await requestEnrollment.mutateAsync({ organizationId, courseId });
+    } else if (course?.enrollmentMode === "invitation_only") {
+      await respondInvitation.mutateAsync({
+        organizationId,
+        invitationId: course.enrollmentInvitationId,
+        response: "accept"
+      });
+    } else {
+      await enroll.mutateAsync({ organizationId, courseId, payload: {} });
+    }
+  }
   const versionDiffers =
     course?.enrollmentCurriculumVersion > 0 &&
     course?.curriculumVersion > 0 &&
@@ -162,25 +191,42 @@ function Preview({ organizationId, courseId }) {
                           {course.enrollmentStatus.replaceAll("_", " ")}.
                           Contact your organisation to review access.
                         </p>
+                      ) : course.enrollmentRequestStatus === "pending" ? (
+                        <p
+                          role="status"
+                          className="text-muted-foreground text-sm"
+                        >
+                          Your request is awaiting organization approval.
+                        </p>
                       ) : (
                         <Button
                           className="w-full"
-                          loading={enroll.isPending}
+                          loading={actionPending}
                           disabled={Boolean(
-                            availability && availability.state !== "open"
+                            (availability &&
+                              availability.state !== "open" &&
+                              !canRequestWhenFull) ||
+                            (course.enrollmentMode === "invitation_only" &&
+                              !course.enrollmentInvitationId)
                           )}
                           onClick={() =>
-                            enroll.mutate(
-                              { organizationId, courseId, payload: {} },
-                              { onError: () => query.refetch() }
-                            )
+                            joinCourse().catch(() => query.refetch())
                           }
                         >
-                          {availability?.state === "full"
-                            ? "Course full"
-                            : availability?.state === "closed"
-                              ? "Enrollment closed"
-                              : "Enroll in course"}
+                          {course.enrollmentMode === "approval_required"
+                            ? "Request to enroll"
+                            : availability?.state === "full"
+                              ? "Course full"
+                              : availability?.state === "closed"
+                                ? "Enrollment closed"
+                                : course.enrollmentInvitationId
+                                  ? "Accept invitation"
+                                  : course.enrollmentMode === "invitation_only"
+                                    ? "Invitation required"
+                                    : course.enrollmentMode ===
+                                        "approval_required"
+                                      ? "Request to enroll"
+                                      : "Enroll in course"}
                         </Button>
                       )}
                       <p className="text-muted-foreground text-xs leading-5">
@@ -188,7 +234,7 @@ function Preview({ organizationId, courseId }) {
                           ? "Continue your lessons and saved learning progress."
                           : "Explore the plan below. Enrol to access lesson files and assessments."}
                       </p>
-                      {enroll.isError && (
+                      {actionError && (
                         <div
                           role="alert"
                           className="border-destructive/20 bg-destructive/5 text-destructive flex items-start gap-2.5 rounded-xl border p-3 text-sm leading-6"
@@ -199,7 +245,7 @@ function Preview({ organizationId, courseId }) {
                             aria-hidden="true"
                           />
                           <p className="min-w-0 break-words">
-                            {enroll.error.message}
+                            {actionError.message}
                           </p>
                         </div>
                       )}

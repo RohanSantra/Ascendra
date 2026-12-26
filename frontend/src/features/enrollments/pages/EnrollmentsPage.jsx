@@ -37,6 +37,7 @@ import { useCollectionViewMode } from "@/hooks/useCollectionViewMode.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 import { useEnrollmentCourses } from "@/features/enrollments/hooks/useEnrollmentCourses.js";
+import { CourseAdmissionManager } from "@/features/enrollments/components/CourseAdmissionManager.jsx";
 
 import {
   useEnrollments,
@@ -862,6 +863,16 @@ function EnrollmentWorkspace() {
               </p>
             </div>
           </Card>
+        )}
+
+      {canManage &&
+        !coursesLoading &&
+        !coursesQuery.isError &&
+        courseOptions.length > 0 && (
+          <CourseAdmissionManager
+            organizationId={organizationId}
+            courses={coursesQuery.data?.items ?? []}
+          />
         )}
 
       {isTrainer &&

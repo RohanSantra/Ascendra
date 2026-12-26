@@ -26,6 +26,7 @@ import { useCollectionViewMode } from "@/hooks/useCollectionViewMode.js";
 
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 import { useEnrollments } from "@/features/enrollments/hooks/useEnrollments.js";
+import { CourseAdmissionsPanel } from "@/features/enrollments/components/CourseAdmissionsPanel.jsx";
 
 const ENROLLMENT_STATUSES = [
   "enrolled",
@@ -180,6 +181,7 @@ function LearningContent({ organizationId }) {
       />
 
       <UpcomingActivities />
+      <CourseAdmissionsPanel organizationId={organizationId} />
 
       <section className="min-w-0 space-y-3">
         {/* Catalogue heading */}

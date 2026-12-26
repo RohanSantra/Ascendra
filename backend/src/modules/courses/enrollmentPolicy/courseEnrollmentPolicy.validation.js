@@ -41,6 +41,9 @@ export const updateEnrollmentPolicySchema = enrollmentPolicyParamsSchema.extend(
             .object({
                 capacity: z.number().int().min(1).max(100000).nullable(),
                 enrollmentOpen: z.boolean(),
+                enrollmentMode: z
+                    .enum(["open", "approval_required", "invitation_only"])
+                    .optional(),
                 expectedRevision: z.number().int().min(0),
                 reason: z.string().trim().min(10).max(1000)
             })

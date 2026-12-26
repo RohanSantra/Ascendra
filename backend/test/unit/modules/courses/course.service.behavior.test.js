@@ -6,27 +6,24 @@ process.env.MONGODB_URI ||= "mongodb://127.0.0.1:27017/ascendra_test";
 process.env.JWT_ACCESS_SECRET ||= "test-access-secret-for-course-service";
 process.env.JWT_REFRESH_SECRET ||= "test-refresh-secret-for-course-service";
 
-const { default: Course } = await import(
-    "../../../../src/modules/courses/course.model.js"
-);
-const { default: User } = await import(
-    "../../../../src/modules/auth/user.model.js"
-);
-const { default: TrainerAssignment } = await import(
-    "../../../../src/modules/trainerAssignments/trainerAssignment.model.js"
-);
-const { default: OrganizationMembership } = await import(
-    "../../../../src/modules/organizationMemberships/organizationMembership.model.js"
-);
-const { default: TrainerProfile } = await import(
-    "../../../../src/modules/trainerProfiles/trainerProfile.model.js"
-);
-const { default: Enrollment } = await import(
-    "../../../../src/modules/enrollments/enrollment.model.js"
-);
-const { default: AuditLog } = await import(
-    "../../../../src/modules/auditLogs/auditLog.model.js"
-);
+const { default: Course } =
+    await import("../../../../src/modules/courses/course.model.js");
+const { default: User } =
+    await import("../../../../src/modules/auth/user.model.js");
+const { default: TrainerAssignment } =
+    await import("../../../../src/modules/trainerAssignments/trainerAssignment.model.js");
+const { default: OrganizationMembership } =
+    await import("../../../../src/modules/organizationMemberships/organizationMembership.model.js");
+const { default: TrainerProfile } =
+    await import("../../../../src/modules/trainerProfiles/trainerProfile.model.js");
+const { default: Enrollment } =
+    await import("../../../../src/modules/enrollments/enrollment.model.js");
+const { default: CourseEnrollmentInvitation } =
+    await import("../../../../src/modules/enrollments/courseEnrollmentInvitation.model.js");
+const { default: CourseEnrollmentRequest } =
+    await import("../../../../src/modules/enrollments/courseEnrollmentRequest.model.js");
+const { default: AuditLog } =
+    await import("../../../../src/modules/auditLogs/auditLog.model.js");
 const {
     createCourse,
     getCourse,
@@ -41,10 +38,18 @@ const courseId = "507f1f77bcf86cd799439013";
 const assignmentId = "507f1f77bcf86cd799439014";
 
 const query = (result) => ({
-    select() { return this; },
-    session() { return this; },
-    populate() { return this; },
-    lean() { return Promise.resolve(result); }
+    select() {
+        return this;
+    },
+    session() {
+        return this;
+    },
+    populate() {
+        return this;
+    },
+    lean() {
+        return Promise.resolve(result);
+    }
 });
 
 const mockApprovedTrainerContext = (t, { approvedProfile = true } = {}) => {
@@ -80,7 +85,6 @@ const mockLifecycleTransaction = (t) => {
         return Array.isArray(payload) ? [saved] : saved;
     });
 };
-
 
 test("creates a draft course from the requester's active trainer assignment", async (t) => {
     const assignment = {
@@ -138,53 +142,54 @@ test("revalidates the trainer profile before course creation", async (t) => {
                 createdBy: userId
             }),
         (error) =>
-            error.statusCode === 403 &&
-            error.code === "RESOURCE_ACCESS_DENIED"
+            error.statusCode === 403 && error.code === "RESOURCE_ACCESS_DENIED"
     );
     assert.equal(checkedForDuplicate, false);
 });
 
-
 test("rejects duplicate or inactive assignment courses with controlled conflicts", async (t) => {
-    t.mock.method(TrainerAssignment, "findOne", () => query({
-        _id: assignmentId,
-        trainer: userId,
-        status: "completed"
-    }));
+    t.mock.method(TrainerAssignment, "findOne", () =>
+        query({
+            _id: assignmentId,
+            trainer: userId,
+            status: "completed"
+        })
+    );
 
     await assert.rejects(
-        () => createCourse({
-            orgId,
-            trainerAssignmentId: assignmentId,
-            title: "Workplace Safety",
-            startDate: "2026-06-01",
-            endDate: "2026-06-03",
-            createdBy: userId
-        }),
+        () =>
+            createCourse({
+                orgId,
+                trainerAssignmentId: assignmentId,
+                title: "Workplace Safety",
+                startDate: "2026-06-01",
+                endDate: "2026-06-03",
+                createdBy: userId
+            }),
         (error) => error.statusCode === 409
     );
 });
-
 
 test("allows an owner to retrieve a course and rejects another trainer", async (t) => {
     t.mock.method(Course, "findOne", () => query(courseRecord()));
 
     assert.equal(
-        await getCourse({ orgId, courseId, userId, role: "trainer" })
-            .then((result) => result._id),
+        await getCourse({ orgId, courseId, userId, role: "trainer" }).then(
+            (result) => result._id
+        ),
         courseId
     );
     await assert.rejects(
-        () => getCourse({
-            orgId,
-            courseId,
-            userId: "507f1f77bcf86cd799439099",
-            role: "trainer"
-        }),
+        () =>
+            getCourse({
+                orgId,
+                courseId,
+                userId: "507f1f77bcf86cd799439099",
+                role: "trainer"
+            }),
         (error) => error.statusCode === 403
     );
 });
-
 
 test("checks trainee membership and enrollment before returning available courses", async (t) => {
     const publishedCourse = courseRecord({ status: "published" });
@@ -193,11 +198,9 @@ test("checks trainee membership and enrollment before returning available course
         "findOne",
         () => ({ lean: async () => ({ status: "approved" }) })
     );
-    const enrollmentFind = t.mock.method(
-        Enrollment,
-        "findOne",
-        () => ({ lean: async () => ({ status: "enrolled" }) })
-    );
+    const enrollmentFind = t.mock.method(Enrollment, "findOne", () => ({
+        lean: async () => ({ status: "enrolled" })
+    }));
     t.mock.method(Course, "findOne", () => query(publishedCourse));
 
     const result = await getCourse({
@@ -222,23 +225,33 @@ test("checks trainee membership and enrollment before returning available course
     ]);
 });
 
-
 test("applies role-specific course listing filters and rejects unsupported roles", async (t) => {
     let capturedFilter;
     t.mock.method(Course, "find", (filter) => {
         capturedFilter = filter;
         return {
-            sort() { return this; },
-            skip() { return this; },
-            limit() { return this; },
-            populate() { return this; },
+            sort() {
+                return this;
+            },
+            skip() {
+                return this;
+            },
+            limit() {
+                return this;
+            },
+            populate() {
+                return this;
+            },
             lean: async () => []
         };
     });
     t.mock.method(Course, "countDocuments", async () => 0);
 
     await listCourses({
-        orgId, userId, role: "trainer", filters: { status: "ongoing" }
+        orgId,
+        userId,
+        role: "trainer",
+        filters: { status: "ongoing" }
     });
     assert.deepEqual(capturedFilter, {
         org: orgId,
@@ -247,7 +260,10 @@ test("applies role-specific course listing filters and rejects unsupported roles
     });
 
     await listCourses({
-        orgId, userId, role: "admin", filters: { status: "draft" }
+        orgId,
+        userId,
+        role: "admin",
+        filters: { status: "draft" }
     });
     assert.deepEqual(capturedFilter, { org: orgId, status: "draft" });
 
@@ -257,36 +273,65 @@ test("applies role-specific course listing filters and rejects unsupported roles
     );
 });
 
-
 test("restricts trainee course listings to published courses", async (t) => {
     let capturedFilter;
-    t.mock.method(
-        OrganizationMembership,
-        "findOne",
-        () => ({ lean: async () => ({ status: "approved" }) })
-    );
+    t.mock.method(OrganizationMembership, "findOne", () => ({
+        lean: async () => ({ status: "approved" })
+    }));
+    t.mock.method(CourseEnrollmentInvitation, "find", () => ({
+        select() {
+            return this;
+        },
+        lean: async () => []
+    }));
+    t.mock.method(CourseEnrollmentRequest, "find", () => ({
+        select() {
+            return this;
+        },
+        lean: async () => []
+    }));
+    t.mock.method(Enrollment, "find", () => ({
+        select() {
+            return this;
+        },
+        lean: async () => []
+    }));
     t.mock.method(Course, "find", (filter) => {
         capturedFilter = filter;
         return {
-            sort() { return this; },
-            skip() { return this; },
-            limit() { return this; },
-            populate() { return this; },
+            sort() {
+                return this;
+            },
+            skip() {
+                return this;
+            },
+            limit() {
+                return this;
+            },
+            populate() {
+                return this;
+            },
             lean: async () => []
         };
     });
     t.mock.method(Course, "countDocuments", async () => 0);
 
     await listCourses({
-        orgId, userId, role: "trainee", filters: { status: "cancelled" }
+        orgId,
+        userId,
+        role: "trainee",
+        filters: { status: "cancelled" }
     });
 
     assert.deepEqual(capturedFilter, {
         org: orgId,
-        status: "published"
+        status: "published",
+        $or: [
+            { enrollmentMode: { $ne: "invitation_only" } },
+            { _id: { $in: [] } }
+        ]
     });
 });
-
 
 test("edits draft course metadata and rejects invalid date ranges", async (t) => {
     t.mock.method(Course, "findOne", () => query(courseRecord()));
@@ -309,17 +354,17 @@ test("edits draft course metadata and rejects invalid date ranges", async (t) =>
     assert.ok(captured[1].$set.startDate instanceof Date);
 
     await assert.rejects(
-        () => editCourse({
-            orgId,
-            courseId,
-            userId,
-            role: "trainer",
-            updates: { startDate: "2026-06-04" }
-        }),
+        () =>
+            editCourse({
+                orgId,
+                courseId,
+                userId,
+                role: "trainer",
+                updates: { startDate: "2026-06-04" }
+            }),
         (error) => error.statusCode === 400
     );
 });
-
 
 test("transitions course lifecycle and rejects unsupported transitions", async (t) => {
     mockLifecycleTransaction(t);
@@ -330,14 +375,23 @@ test("transitions course lifecycle and rejects unsupported transitions", async (
     }));
 
     const published = await transitionCourseStatus({
-        orgId, courseId, userId, role: "trainer", status: "published"
+        orgId,
+        courseId,
+        userId,
+        role: "trainer",
+        status: "published"
     });
     assert.equal(published.status, "published");
 
     await assert.rejects(
-        () => transitionCourseStatus({
-            orgId, courseId, userId, role: "trainer", status: "completed"
-        }),
+        () =>
+            transitionCourseStatus({
+                orgId,
+                courseId,
+                userId,
+                role: "trainer",
+                status: "completed"
+            }),
         (error) => error.statusCode === 409
     );
 });

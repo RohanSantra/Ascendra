@@ -9,13 +9,11 @@ import mongoose from "mongoose";
 import {
     createEnrollment as insertEnrollment,
     getEnrollmentById,
-    getEnrollmentByCourseAndTrainee,
     getEnrollments,
     updateEnrollment
 } from "./enrollment.repository.js";
 
 import { getCourseById } from "../courses/course.repository.js";
-
 import OrganizationMembership from "../organizationMemberships/organizationMembership.model.js";
 
 import { HTTP_STATUS, ERROR_CODES } from "../../core/constants/index.js";
@@ -23,6 +21,7 @@ import { HTTP_STATUS, ERROR_CODES } from "../../core/constants/index.js";
 import AppError from "../../core/errors/AppError.js";
 import Course from "../courses/course.model.js";
 import Enrollment from "./enrollment.model.js";
+import CourseEnrollmentRequest from "./courseEnrollmentRequest.model.js";
 import { requireTenantIdentityForWrite } from "../auth/identityAuthorization.service.js";
 import { OCCUPIED_ENROLLMENT_STATUSES } from "../courses/enrollmentPolicy/enrollmentAvailability.js";
 
@@ -137,43 +136,6 @@ const getApprovedTraineeMembership = async ({
 };
 
 /**
- * Retrieves a course and verifies that it belongs to
- * the requested organisation.
- *
- * Only published courses accept new enrollments.
- *
- * @param {Object} params - Course lookup parameters.
- * @param {string} params.orgId - Organisation ID.
- * @param {string} params.courseId - Course ID.
- * @returns {Promise<Object>} Verified course document.
- * @throws {AppError} When the course does not exist or is unavailable.
- */
-const getAvailableCourse = async ({ orgId, courseId }) => {
-    const course = await getCourseById({
-        orgId,
-        courseId
-    });
-
-    if (!course) {
-        throw createEnrollmentError(
-            "Course not found.",
-            HTTP_STATUS.NOT_FOUND,
-            ERROR_CODES.RESOURCE_NOT_FOUND
-        );
-    }
-
-    if (course.status !== "published") {
-        throw createEnrollmentError(
-            "Enrollments are only available for published courses.",
-            HTTP_STATUS.CONFLICT,
-            ERROR_CODES.RESOURCE_CONFLICT
-        );
-    }
-
-    return course;
-};
-
-/**
  * Verifies whether the requesting user can manage
  * enrollments for a particular course.
  *
@@ -253,118 +215,55 @@ export const createCourseEnrollment = async ({
     courseId = validateObjectId(courseId, "course ID");
     traineeId = validateObjectId(traineeId, "trainee ID");
     requestedBy = validateObjectId(requestedBy, "requesting user ID");
-
     ensureSupportedEnrollmentRole(role);
-
-    const isSelfEnrollment =
+    const selfEnrollment =
         role === "trainee" && String(requestedBy) === String(traineeId);
-
-    const isAdminEnrollment = role === "admin";
-
-    if (!isSelfEnrollment && !isAdminEnrollment) {
+    if (!selfEnrollment && role !== "admin") {
         throw createEnrollmentError(
-            "Only trainees can enroll themselves, and organisation administrators can enroll trainees on their behalf.",
+            "Only trainees can enroll themselves, and organization administrators can enroll trainees on their behalf.",
             HTTP_STATUS.FORBIDDEN,
             ERROR_CODES.RESOURCE_ACCESS_DENIED
         );
     }
-
-    /**
-     * Verify the requesting administrator when enrollment
-     * is being created on behalf of a trainee.
-     */
-    if (isAdminEnrollment) {
-        await ensureApprovedMembership({
-            orgId,
-            userId: requestedBy,
-            role: "admin"
-        });
-    }
-
-    const course = await getAvailableCourse({
-        orgId,
-        courseId
-    });
-
-    await getApprovedTraineeMembership({
-        orgId,
-        traineeId
-    });
-
-    const existingEnrollment = await getEnrollmentByCourseAndTrainee({
-        orgId,
-        courseId,
-        traineeId
-    });
-
-    if (existingEnrollment) {
-        throw createEnrollmentError(
-            "This trainee already has an enrollment record for the course.",
-            HTTP_STATUS.CONFLICT,
-            ERROR_CODES.RESOURCE_CONFLICT
-        );
-    }
+    const isAdminEnrollment = role === "admin";
 
     const session = await mongoose.startSession();
     try {
         return await session.withTransaction(async () => {
-            if (isAdminEnrollment) {
-                await requireTenantIdentityForWrite(requestedBy, session);
-                await ensureApprovedMembership({
-                    orgId,
-                    userId: requestedBy,
-                    role: "admin",
-                    session
-                });
-            }
-
-            await requireTenantIdentityForWrite(traineeId, session);
-            await getApprovedTraineeMembership({
-                orgId,
-                traineeId,
-                session
-            });
-
-            const current = await Course.findOneAndUpdate(
-                { _id: course._id, org: orgId },
-                { $inc: { enrollmentRevision: 1 } },
-                { session, returnDocument: "after", timestamps: false }
-            ).lean();
-            if (!current || current.status !== "published")
-                throw createEnrollmentError(
-                    "This course is unavailable for enrollment.",
-                    409,
-                    "COURSE_ENROLLMENT_UNAVAILABLE"
-                );
-            if (current.enrollmentOpen === false)
-                throw createEnrollmentError(
-                    "Enrollment is closed for this course.",
-                    409,
-                    "COURSE_ENROLLMENT_CLOSED"
-                );
-            if (current.capacity != null) {
-                const used = await Enrollment.countDocuments({
-                    org: orgId,
-                    course: current._id,
-                    status: { $in: OCCUPIED_ENROLLMENT_STATUSES }
-                }).session(session);
-                if (used >= current.capacity)
-                    throw createEnrollmentError(
-                        "This course has no remaining seats.",
-                        409,
-                        "COURSE_FULL"
-                    );
-            }
-            return insertEnrollment(
+            const enrollment = await createCourseEnrollmentInTransaction(
                 {
-                    org: orgId,
-                    course: course._id,
-                    trainee: traineeId,
-                    status: "enrolled",
-                    enrolledAt: new Date()
+                    orgId,
+                    courseId,
+                    traineeId,
+                    requestedBy,
+                    role,
+                    admissionSource: "direct"
                 },
-                { session }
+                session
             );
+
+            if (isAdminEnrollment) {
+                await CourseEnrollmentRequest.updateMany(
+                    {
+                        org: orgId,
+                        course: courseId,
+                        trainee: traineeId,
+                        status: "pending"
+                    },
+                    {
+                        $set: {
+                            status: "resolved",
+                            decidedBy: requestedBy,
+                            decidedAt: new Date(),
+                            decisionReason:
+                                "The trainee was enrolled by an organization administrator."
+                        }
+                    },
+                    { session }
+                );
+            }
+
+            return enrollment;
         });
     } catch (error) {
         if (error?.code === 11000) {
@@ -379,6 +278,157 @@ export const createCourseEnrollment = async ({
     } finally {
         await session.endSession();
     }
+};
+
+/**
+ * Creates an enrollment inside a caller-owned transaction after rechecking
+ * tenant identity, membership, policy, capacity, and duplicate history.
+ */
+export const createCourseEnrollmentInTransaction = async (
+    {
+        orgId,
+        courseId,
+        traineeId,
+        requestedBy,
+        role,
+        admissionSource = "direct"
+    },
+    session
+) => {
+    orgId = validateObjectId(orgId, "organisation ID");
+    courseId = validateObjectId(courseId, "course ID");
+    traineeId = validateObjectId(traineeId, "trainee ID");
+    requestedBy = validateObjectId(requestedBy, "requesting user ID");
+    ensureSupportedEnrollmentRole(role);
+
+    const isSelfEnrollment =
+        role === "trainee" && String(requestedBy) === String(traineeId);
+    const isAdminEnrollment = role === "admin";
+    const isTrainerApproval =
+        admissionSource === "approval" && role === "trainer";
+    if (
+        admissionSource === "approval"
+            ? !isAdminEnrollment && !isTrainerApproval
+            : admissionSource === "invitation"
+              ? !isSelfEnrollment
+              : !isSelfEnrollment && !isAdminEnrollment
+    ) {
+        throw createEnrollmentError(
+            "Only trainees can enroll themselves, and organization administrators can enroll trainees on their behalf.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
+
+    await requireTenantIdentityForWrite(requestedBy, session);
+    if (isAdminEnrollment) {
+        await ensureApprovedMembership({
+            orgId,
+            userId: requestedBy,
+            role: "admin",
+            session
+        });
+    } else if (isTrainerApproval) {
+        await ensureApprovedMembership({
+            orgId,
+            userId: requestedBy,
+            role: "trainer",
+            session
+        });
+    }
+
+    await requireTenantIdentityForWrite(traineeId, session);
+    await getApprovedTraineeMembership({ orgId, traineeId, session });
+
+    const current = await Course.findOneAndUpdate(
+        { _id: courseId, org: orgId },
+        { $inc: { enrollmentRevision: 1 } },
+        { session, returnDocument: "after", timestamps: false }
+    ).lean();
+    if (!current || current.status !== "published") {
+        throw createEnrollmentError(
+            "This course is unavailable for enrollment.",
+            HTTP_STATUS.CONFLICT,
+            "COURSE_ENROLLMENT_UNAVAILABLE"
+        );
+    }
+    if (
+        isTrainerApproval &&
+        getReferenceId(current.trainer) !== String(requestedBy)
+    ) {
+        throw createEnrollmentError(
+            "You are not authorized to manage enrollments for this course.",
+            HTTP_STATUS.FORBIDDEN,
+            ERROR_CODES.RESOURCE_ACCESS_DENIED
+        );
+    }
+    if (current.enrollmentOpen === false) {
+        throw createEnrollmentError(
+            "Enrollment is closed for this course.",
+            HTTP_STATUS.CONFLICT,
+            "COURSE_ENROLLMENT_CLOSED"
+        );
+    }
+
+    const enrollmentMode = current.enrollmentMode ?? "open";
+    if (
+        (enrollmentMode === "approval_required" &&
+            admissionSource !== "approval" &&
+            !isAdminEnrollment) ||
+        (enrollmentMode === "invitation_only" &&
+            admissionSource !== "invitation") ||
+        (admissionSource === "approval" &&
+            enrollmentMode !== "approval_required") ||
+        (admissionSource === "invitation" &&
+            enrollmentMode !== "invitation_only")
+    ) {
+        throw createEnrollmentError(
+            "This course requires a valid enrollment request or invitation.",
+            HTTP_STATUS.CONFLICT,
+            "COURSE_ADMISSION_REQUIRED"
+        );
+    }
+
+    const existingEnrollment = await Enrollment.findOne({
+        org: orgId,
+        course: courseId,
+        trainee: traineeId
+    })
+        .session(session)
+        .lean();
+    if (existingEnrollment) {
+        throw createEnrollmentError(
+            "This trainee already has an enrollment record for the course.",
+            HTTP_STATUS.CONFLICT,
+            ERROR_CODES.RESOURCE_CONFLICT
+        );
+    }
+
+    if (current.capacity != null) {
+        const used = await Enrollment.countDocuments({
+            org: orgId,
+            course: current._id,
+            status: { $in: OCCUPIED_ENROLLMENT_STATUSES }
+        }).session(session);
+        if (used >= current.capacity) {
+            throw createEnrollmentError(
+                "This course has no remaining seats.",
+                HTTP_STATUS.CONFLICT,
+                "COURSE_FULL"
+            );
+        }
+    }
+
+    return insertEnrollment(
+        {
+            org: orgId,
+            course: current._id,
+            trainee: traineeId,
+            status: "enrolled",
+            enrolledAt: new Date()
+        },
+        { session }
+    );
 };
 
 /**

@@ -119,6 +119,16 @@ export const getCourses = async ({
         };
     }
     if (filters.category) query.category = filters.category;
+    if (filters.eligibleCourseIds) {
+        query.$or = [
+            { enrollmentMode: { $ne: "invitation_only" } },
+            {
+                _id: {
+                    $in: filters.eligibleCourseIds
+                }
+            }
+        ];
+    }
 
     const allowedSortFields = [
         "createdAt",

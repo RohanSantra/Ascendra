@@ -46,6 +46,9 @@ function PolicyForm({ organizationId, courseId, status, queryKey, query }) {
   const [enrollmentOpen, setEnrollmentOpen] = useState(
     query.data.enrollmentOpen
   );
+  const [enrollmentMode, setEnrollmentMode] = useState(
+    query.data.enrollmentMode ?? "open"
+  );
   const [revision, setRevision] = useState(query.data.revision);
   const [reason, setReason] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -59,6 +62,7 @@ function PolicyForm({ organizationId, courseId, status, queryKey, query }) {
         payload: {
           capacity: capacity === "" ? null : Number(capacity),
           enrollmentOpen,
+          enrollmentMode,
           expectedRevision: revision,
           reason: reason.trim()
         }
@@ -84,6 +88,7 @@ function PolicyForm({ organizationId, courseId, status, queryKey, query }) {
     }
     setCapacity(result.data.capacity ?? "");
     setEnrollmentOpen(result.data.enrollmentOpen);
+    setEnrollmentMode(result.data.enrollmentMode ?? "open");
     setRevision(result.data.revision);
     setReason("");
     setDirty(false);
@@ -131,6 +136,23 @@ function PolicyForm({ organizationId, courseId, status, queryKey, query }) {
               onChange={(event) => setEnrollmentOpen(event.target.checked)}
             />
             Accept new enrollments when published
+          </label>
+          <label className="block text-sm">
+            Enrollment access
+            <select
+              aria-label="Enrollment access mode"
+              value={enrollmentMode}
+              onChange={(event) => setEnrollmentMode(event.target.value)}
+              className="border-input bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/20 mt-2 block min-h-11 w-full rounded-xl border px-3.5 py-2.5 text-sm transition outline-none focus-visible:ring-2"
+            >
+              <option value="open">Open — learners enroll directly</option>
+              <option value="approval_required">
+                Approval required — learners request access
+              </option>
+              <option value="invitation_only">
+                Invitation only — managers invite learners
+              </option>
+            </select>
           </label>
           <label className="block text-sm">
             Reason for changing enrollment policy

@@ -17,6 +17,8 @@ import mongoose from "mongoose";
 
 import Course from "../course.model.js";
 import Enrollment from "../../enrollments/enrollment.model.js";
+import CourseEnrollmentRequest from "../../enrollments/courseEnrollmentRequest.model.js";
+import CourseEnrollmentInvitation from "../../enrollments/courseEnrollmentInvitation.model.js";
 import { getCourse } from "../course.service.js";
 import {
     describeEnrollmentAvailability,
@@ -25,6 +27,7 @@ import {
 
 import AppError from "../../../core/errors/AppError.js";
 import { recordAuditEvent } from "../../auditLogs/auditLog.service.js";
+import { queueBusinessNotification } from "../../notifications/delivery/notificationDelivery.service.js";
 
 /**
  * Retrieves the enrollment policy and current seat availability for a course.
@@ -64,6 +67,7 @@ export async function getEnrollmentPolicy(context) {
 
     return {
         ...describeEnrollmentAvailability(course, occupied),
+        enrollmentMode: course.enrollmentMode ?? "open",
         revision: course.enrollmentPolicyRevision ?? 0
     };
 }
@@ -97,7 +101,7 @@ export async function getEnrollmentPolicy(context) {
  */
 export async function updateEnrollmentPolicy(
     context,
-    { capacity, enrollmentOpen, expectedRevision, reason }
+    { capacity, enrollmentOpen, enrollmentMode, expectedRevision, reason }
 ) {
     // Validate course access before beginning the write transaction.
     await getCourse(context);
@@ -182,6 +186,9 @@ export async function updateEnrollmentPolicy(
                 );
             }
 
+            const nextEnrollmentMode =
+                enrollmentMode ?? course.enrollmentMode ?? "open";
+
             // Persist the requested policy and advance its public revision.
             await Course.updateOne(
                 {
@@ -192,6 +199,7 @@ export async function updateEnrollmentPolicy(
                     $set: {
                         capacity,
                         enrollmentOpen,
+                        enrollmentMode: nextEnrollmentMode,
                         enrollmentPolicyRevision: expectedRevision + 1
                     }
                 },
@@ -200,6 +208,92 @@ export async function updateEnrollmentPolicy(
                     runValidators: true
                 }
             );
+
+            if (
+                (course.enrollmentMode ?? "open") === "approval_required" &&
+                nextEnrollmentMode !== "approval_required"
+            ) {
+                const pendingRequests = await CourseEnrollmentRequest.find({
+                    org: context.orgId,
+                    course: context.courseId,
+                    status: "pending"
+                })
+                    .select("_id trainee")
+                    .session(session)
+                    .lean();
+
+                for (const request of pendingRequests) {
+                    await CourseEnrollmentRequest.updateOne(
+                        { _id: request._id, status: "pending" },
+                        {
+                            $set: {
+                                status: "cancelled",
+                                decidedBy: context.userId,
+                                decidedAt: new Date(),
+                                decisionReason: reason
+                            }
+                        },
+                        { session }
+                    );
+                    await queueBusinessNotification(
+                        {
+                            eventKey: `course-enrollment-request:${request._id}:cancelled`,
+                            recipient: request.trainee,
+                            org: context.orgId,
+                            category: "learning",
+                            title: "Enrollment request closed",
+                            message:
+                                "The enrollment policy for this course changed, so the pending request was closed.",
+                            path: `/workspace/courses/${context.courseId}`,
+                            sendEmail: true
+                        },
+                        { session }
+                    );
+                }
+            }
+
+            if (
+                (course.enrollmentMode ?? "open") === "invitation_only" &&
+                nextEnrollmentMode !== "invitation_only"
+            ) {
+                const pendingInvitations =
+                    await CourseEnrollmentInvitation.find({
+                        org: context.orgId,
+                        course: context.courseId,
+                        status: "pending"
+                    })
+                        .select("_id trainee")
+                        .session(session)
+                        .lean();
+
+                for (const invitation of pendingInvitations) {
+                    await CourseEnrollmentInvitation.updateOne(
+                        { _id: invitation._id, status: "pending" },
+                        {
+                            $set: {
+                                status: "cancelled",
+                                resolvedBy: context.userId,
+                                resolutionReason: reason
+                            }
+                        },
+                        { session }
+                    );
+                    await queueBusinessNotification(
+                        {
+                            eventKey: `course-enrollment-invitation:${invitation._id}:cancelled`,
+                            recipient: invitation.trainee,
+                            org: context.orgId,
+                            category: "learning",
+                            title: "Course invitation closed",
+                            message:
+                                "The enrollment policy for this course changed, so the pending invitation was closed.",
+                            path: `/workspace/courses/${context.courseId}`,
+                            sendEmail: true
+                        },
+                        { session }
+                    );
+                }
+            }
 
             /*
              * Record the policy change in the same transaction.
@@ -226,7 +320,8 @@ export async function updateEnrollmentPolicy(
                 metadata: {
                     reason,
                     capacity,
-                    enrollmentOpen
+                    enrollmentOpen,
+                    enrollmentMode: nextEnrollmentMode
                 },
                 session
             });
@@ -236,10 +331,12 @@ export async function updateEnrollmentPolicy(
                     {
                         ...course,
                         capacity,
-                        enrollmentOpen
+                        enrollmentOpen,
+                        enrollmentMode: nextEnrollmentMode
                     },
                     occupiedSeats
                 ),
+                enrollmentMode: nextEnrollmentMode,
                 revision: expectedRevision + 1
             };
         });

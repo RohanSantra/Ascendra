@@ -19,6 +19,8 @@ import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
 import { getTrainerAssignmentById } from "../trainerAssignments/trainerAssignment.repository.js";
 
 import Enrollment from "../enrollments/enrollment.model.js";
+import CourseEnrollmentRequest from "../enrollments/courseEnrollmentRequest.model.js";
+import CourseEnrollmentInvitation from "../enrollments/courseEnrollmentInvitation.model.js";
 
 import OrganizationMembership from "../organizationMemberships/organizationMembership.model.js";
 import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
@@ -34,6 +36,7 @@ import {
     occupiedCourseSeats
 } from "./enrollmentPolicy/enrollmentAvailability.js";
 import User from "../auth/user.model.js";
+import { queueBusinessNotification } from "../notifications/delivery/notificationDelivery.service.js";
 
 /**
  * Retrieves a published course preview for an approved trainee.
@@ -109,13 +112,48 @@ export async function getCoursePreview({ orgId, courseId, userId }) {
      * This is a minimal projection: private enrollment and learning-progress
      * information is not included in the discovery response.
      */
-    const enrollment = await Enrollment.findOne({
-        org: orgId,
-        course: courseId,
-        trainee: userId
-    })
-        .select("status curriculumVersion")
-        .lean();
+    const [enrollment, pendingRequest, pendingInvitation] = await Promise.all([
+        Enrollment.findOne({
+            org: orgId,
+            course: courseId,
+            trainee: userId
+        })
+            .select("status curriculumVersion")
+            .lean(),
+        CourseEnrollmentRequest.findOne({
+            org: orgId,
+            course: courseId,
+            trainee: userId,
+            status: "pending"
+        })
+            .select("status")
+            .lean(),
+        CourseEnrollmentInvitation.findOne({
+            org: orgId,
+            course: courseId,
+            trainee: userId,
+            status: "pending"
+        })
+            .select("_id status")
+            .lean()
+    ]);
+
+    const hasActiveEnrollment = [
+        "enrolled",
+        "in_progress",
+        "completed"
+    ].includes(enrollment?.status);
+    if (
+        (course.enrollmentMode ?? "open") === "invitation_only" &&
+        !hasActiveEnrollment &&
+        !pendingInvitation
+    ) {
+        throw new AppError(
+            "Published course not found.",
+            404,
+            "RESOURCE_NOT_FOUND"
+        );
+    }
 
     // Aggregate occupied seats for this course using the shared policy rules.
     const seats = await occupiedCourseSeats(orgId, [course]);
@@ -167,6 +205,12 @@ export async function getCoursePreview({ orgId, courseId, userId }) {
 
         enrollmentStatus: enrollment?.status ?? null,
         enrollmentCurriculumVersion: enrollment?.curriculumVersion ?? null,
+        enrollmentMode: course.enrollmentMode ?? "open",
+        enrollmentRequestStatus: pendingRequest?.status ?? null,
+        enrollmentInvitationStatus: pendingInvitation?.status ?? null,
+        enrollmentInvitationId: pendingInvitation
+            ? String(pendingInvitation._id)
+            : null,
 
         sections: (snapshot?.sections ?? []).map((section) => ({
             title: section.title,
@@ -728,6 +772,29 @@ export const listCourses = async ({
         });
 
         safeFilters.status = "published";
+        const [pendingInvitations, ownEnrollments] = await Promise.all([
+            CourseEnrollmentInvitation.find({
+                org: orgId,
+                trainee: userId,
+                status: "pending"
+            })
+                .select("course")
+                .lean(),
+            Enrollment.find({
+                org: orgId,
+                trainee: userId,
+                status: { $in: ["enrolled", "in_progress", "completed"] }
+            })
+                .select("course")
+                .lean()
+        ]);
+        safeFilters.eligibleCourseIds = [
+            ...new Set(
+                [...pendingInvitations, ...ownEnrollments].map((record) =>
+                    String(record.course)
+                )
+            )
+        ];
     } else if (role !== "admin") {
         throw createCourseError(
             "You are not authorized to list courses.",
@@ -745,7 +812,7 @@ export const listCourses = async ({
     if (role === "trainee") {
         const courses = result.courses ?? [];
         if (!courses.length) return result;
-        const [seats, own] = await Promise.all([
+        const [seats, own, requests, invitations] = await Promise.all([
             occupiedCourseSeats(orgId, courses),
             Enrollment.find({
                 org: orgId,
@@ -753,10 +820,27 @@ export const listCourses = async ({
                 course: { $in: courses.map((course) => course._id) }
             })
                 .select("course status")
+                .lean(),
+            CourseEnrollmentRequest.find({
+                org: orgId,
+                trainee: userId,
+                course: { $in: courses.map((course) => course._id) },
+                status: "pending"
+            })
+                .select("course status")
+                .lean(),
+            CourseEnrollmentInvitation.find({
+                org: orgId,
+                trainee: userId,
+                course: { $in: courses.map((course) => course._id) },
+                status: "pending"
+            })
+                .select("course status _id")
                 .lean()
         ]);
         result.courses = courses.map((course) => ({
             ...course,
+            enrollmentMode: course.enrollmentMode ?? "open",
             enrollmentAvailability: describeEnrollmentAvailability(
                 course,
                 seats.get(String(course._id)) ?? 0
@@ -764,7 +848,21 @@ export const listCourses = async ({
             enrollmentStatus:
                 own.find(
                     (record) => String(record.course) === String(course._id)
-                )?.status ?? null
+                )?.status ?? null,
+            enrollmentRequestStatus:
+                requests.find(
+                    (record) => String(record.course) === String(course._id)
+                )?.status ?? null,
+            enrollmentInvitationStatus:
+                invitations.find(
+                    (record) => String(record.course) === String(course._id)
+                )?.status ?? null,
+            enrollmentInvitationId:
+                invitations
+                    .find(
+                        (record) => String(record.course) === String(course._id)
+                    )
+                    ?._id?.toString() ?? null
         }));
     }
     return result;
@@ -985,6 +1083,80 @@ export const transitionCourseStatus = async ({
                     HTTP_STATUS.CONFLICT,
                     ERROR_CODES.RESOURCE_CONFLICT
                 );
+            }
+
+            if (course.status === "published" && status !== "published") {
+                const pendingRequests = await CourseEnrollmentRequest.find({
+                    org: orgId,
+                    course: courseId,
+                    status: "pending"
+                })
+                    .select("_id trainee")
+                    .session(session)
+                    .lean();
+                for (const request of pendingRequests) {
+                    await CourseEnrollmentRequest.updateOne(
+                        { _id: request._id, status: "pending" },
+                        {
+                            $set: {
+                                status: "cancelled",
+                                decidedBy: userId,
+                                decidedAt: new Date(),
+                                decisionReason: `Course status changed to ${status}.`
+                            }
+                        },
+                        { session }
+                    );
+                    await queueBusinessNotification(
+                        {
+                            eventKey: `course-enrollment-request:${request._id}:course-${status}`,
+                            recipient: request.trainee,
+                            org: orgId,
+                            category: "learning",
+                            title: "Enrollment request closed",
+                            message: `The course is no longer accepting enrollment requests because its status changed to ${status}.`,
+                            path: `/workspace/courses/${courseId}`,
+                            sendEmail: true
+                        },
+                        { session }
+                    );
+                }
+
+                const pendingInvitations =
+                    await CourseEnrollmentInvitation.find({
+                        org: orgId,
+                        course: courseId,
+                        status: "pending"
+                    })
+                        .select("_id trainee")
+                        .session(session)
+                        .lean();
+                for (const invitation of pendingInvitations) {
+                    await CourseEnrollmentInvitation.updateOne(
+                        { _id: invitation._id, status: "pending" },
+                        {
+                            $set: {
+                                status: "cancelled",
+                                resolvedBy: userId,
+                                resolutionReason: `Course status changed to ${status}.`
+                            }
+                        },
+                        { session }
+                    );
+                    await queueBusinessNotification(
+                        {
+                            eventKey: `course-enrollment-invitation:${invitation._id}:course-${status}`,
+                            recipient: invitation.trainee,
+                            org: orgId,
+                            category: "learning",
+                            title: "Course invitation closed",
+                            message: `The course invitation was closed because the course status changed to ${status}.`,
+                            path: `/workspace/courses/${courseId}`,
+                            sendEmail: true
+                        },
+                        { session }
+                    );
+                }
             }
 
             await recordAuditEvent({
