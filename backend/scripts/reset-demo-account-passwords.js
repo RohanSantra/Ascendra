@@ -238,7 +238,10 @@ async function main() {
     );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+    process.argv[1] &&
+    import.meta.url === pathToFileURL(process.argv[1]).href
+) {
     main().catch((error) => {
         console.error("Demo password reset failed:", error?.message ?? error);
         process.exitCode = 1;
