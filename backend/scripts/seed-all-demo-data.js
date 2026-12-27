@@ -104,6 +104,13 @@ const STAGES = [
         script: "audit-demo-dataset.js",
         args: ["--json"],
         estimateMinutes: 10
+    },
+    {
+        id: "manual-guide",
+        title: "Generated local manual-testing guide",
+        script: "generate-manual-test-guide.js",
+        args: [],
+        estimateMinutes: 1
     }
 ];
 
@@ -280,18 +287,28 @@ async function loadCheckpoint(checkpointPath, dataset) {
             "waiting-for-provider",
             "completed"
         ]);
+        const legacyStages = STAGES.filter(
+            (stage) => stage.id !== "manual-guide"
+        );
+        const missingManualGuide = !checkpoint.stages?.["manual-guide"];
         if (
             checkpoint.version !== CHECKPOINT_VERSION ||
             checkpoint.dataset !== dataset ||
             checkpoint.database !== TARGET_DATABASE ||
             !checkpoint.stages ||
-            !STAGES.every((stage) =>
+            !legacyStages.every((stage) =>
                 validStatuses.has(checkpoint.stages[stage.id]?.status)
-            )
+            ) ||
+            (!missingManualGuide &&
+                !validStatuses.has(checkpoint.stages["manual-guide"].status))
         ) {
             throw new Error(
                 "Checkpoint does not match this seed namespace, stage layout, or script version. Use --fresh to create a new checkpoint."
             );
+        }
+        if (missingManualGuide) {
+            checkpoint.stages["manual-guide"] =
+                createInitialCheckpoint(dataset).stages["manual-guide"];
         }
         return checkpoint;
     } catch (error) {

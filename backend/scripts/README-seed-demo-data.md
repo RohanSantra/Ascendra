@@ -18,6 +18,10 @@ The reset preserves MongoDB collections and indexes, but deletes every document 
 
 The complete non-destructive pipeline runs bootstrap, core demo records, extended records, member documents/profile images, private organization/evidence documents, course materials/progress/curriculum snapshots, and a read-only audit in dependency order. It is sequential, uses deterministic records and reused source files, limits upload concurrency, and uses one paginated Cloudinary inventory per asset stage instead of a provider lookup for every file.
 
+Core seed profiles are `manual`, `small`, `standard`, and `large`. For a focused manual fixture set, seed a new namespace with `npm run seed:demo:core -- --profile manual --apply --confirm-db ascendra_dev`, then use the same `--dataset ascendra-manual-v1` for subsequent extended/document/content stages. Applying either core or extended records requires a locally configured `DEMO_SEED_PASSWORD` (15-72 UTF-8 bytes); it is never printed or written to generated guide files. The manual profile includes named open, approval-required, invitation-only, capacity-full, closed, and assessment-retry courses.
+
+The extended stage adds policy-appropriate request and invitation history for seeded courses. Certificate records are issued later by the course-content stage only after the application's completion service confirms the published curriculum, required material progress, and passing evaluated attempts. A completed enrollment status alone is not certificate eligibility.
+
 From `backend/`, preview the workload and saved progress:
 
     npm run seed:demo:plan
@@ -50,8 +54,13 @@ Cloudinary inventory reads retry transient errors, honor `Retry-After` and Cloud
 - `npm run seed:demo:all` — complete additive ordered pipeline.
 - `npm run seed:demo:resume` — explicitly resume the full pipeline checkpoint.
 - `npm run seed:demo:plan` — read-only full-pipeline estimate.
+- `npm run seed:demo:manual-guide -- --dataset ascendra-demo-v1` — generate ignored local `manual-testing` guide and JSON manifest from seeded users, courses, and enrollments.
 - `npm run audit:demo` — read-only database audit.
 - `npm run seed:demo:reset` — guarded destructive reset and full rebuild.
+- `npm run email:setup:ethereal` — create a local Ethereal test account and store credentials only in ignored `backend/.env`.
+- `npm run email:verify` — verify configured SMTP transport without sending a message; `--send-test` sends a synthetic message, with an explicit `--to` required for real SMTP.
+
+Set `EMAIL_PROVIDER=ethereal` for safe Ethereal previews, `EMAIL_PROVIDER=gmail` with `GMAIL_USER` and a Gmail app password for Gmail, or retain `EMAIL_PROVIDER=smtp` for an existing SMTP relay. Ethereal preview links are printed by `npm run email:verify -- --send-test`. Never place credentials in source control or share a real test recipient when using a live provider.
 
 ## Full reset and reseed
 
@@ -75,6 +84,8 @@ The final read-only audit reported zero curriculum issues, zero materials withou
 
 The read-only Cloudinary preview reported 4,938 Ascendra-managed resources: 2,791 authenticated raw files, 1,607 authenticated images, and 540 authenticated videos. The preview completed without changing database records or Cloudinary assets. Private resources remain scoped to their owner/course folders; source files cycle through the checked-in asset library.
 
+The rebuild counts above are a historical snapshot. In particular, the certificate count was not revalidated against completion evidence; additive seed runs do not rewrite or revoke existing certificates. The current pipeline only issues new certificates through the application's authoritative completion checks.
+
 If an external provider rejects the request or a seeder stops, the verified database backup remains in place. Fix the provider configuration or wait for its quota reset, then resume the relevant documented seeder. Do not run the reset again unless you intend to clear the target again.
 
 ## Individual seeders
@@ -83,10 +94,10 @@ Run these from the backend directory:
 
 - npm run bootstrap — create or verify the initial platform administrator.
 - node scripts/seed-demo-data.js --orgs 20 --min-trainees 50 --max-trainees 50 --min-trainers 3 --max-trainers 3 --requirements-per-org 60 --dataset ascendra-demo-v1 --apply --confirm-db ascendra_dev — core tenant users, organizations, skills, courses, requirements, assignments, assessments, progress, and feedback.
-- node scripts/seed-extended-demo-data.js --support-cases-per-org 40 --dataset ascendra-demo-v1 --apply --confirm-db ascendra_dev — applications, 30-chapter curricula, certificates, events, support, notifications, and audit fixtures.
+- node scripts/seed-extended-demo-data.js --support-cases-per-org 40 --dataset ascendra-demo-v1 --apply --confirm-db ascendra_dev — applications, 30-chapter curricula, events, support, notifications, admission requests/invitations, and audit fixtures.
 - npm run seed:demo:users -- --max-users 0 --upload --apply --confirm-db ascendra_dev — authenticated member resumes, supporting documents, trainer certificates, and profile images.
 - node scripts/seed-demo-documents.js --max-trainers 0 --max-applications 0 --upload --apply --confirm-db ascendra_dev — trainer membership documents, organization application documents, and competency-evidence attachments.
-- npm run seed:demo:content -- --documents-per-course 1 --videos-per-course 1 --max-courses 0 --upload --apply --confirm-db ascendra_dev — authenticated course materials, progress rows, curriculum references, immutable snapshots, and enrollment version pins.
+- npm run seed:demo:content -- --documents-per-course 1 --videos-per-course 1 --max-courses 0 --upload --apply --confirm-db ascendra_dev — authenticated course materials, progress rows, curriculum references, immutable snapshots, enrollment version pins, and certificates issued through authoritative completion checks.
 - node scripts/audit-demo-dataset.js --json — read-only record and relationship audit.
 
 The old --pdfs-per-course option remains supported as an alias for --documents-per-course. Asset uploads require both --apply and --upload. User, evidence, application, and course assets are uploaded into resource-owner-specific folders; source files are reused, but private Cloudinary objects are never shared between owners.

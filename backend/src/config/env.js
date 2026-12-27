@@ -63,6 +63,26 @@ const getNumberEnv = (name, defaultValue) => {
     return parsedValue;
 };
 
+const emailProvider = getOptionalEnv("EMAIL_PROVIDER", "smtp").toLowerCase();
+if (!["smtp", "gmail", "ethereal"].includes(emailProvider)) {
+    throw new Error("EMAIL_PROVIDER must be smtp, gmail, or ethereal.");
+}
+const emailUser =
+    emailProvider === "ethereal"
+        ? getOptionalEnv("ETHEREAL_USER")
+        : emailProvider === "gmail"
+          ? getOptionalEnv("GMAIL_USER", getOptionalEnv("SMTP_USER"))
+          : getOptionalEnv("SMTP_USER");
+const emailPassword =
+    emailProvider === "ethereal"
+        ? getOptionalEnv("ETHEREAL_PASSWORD")
+        : emailProvider === "gmail"
+          ? getOptionalEnv(
+                "GMAIL_APP_PASSWORD",
+                getOptionalEnv("SMTP_PASSWORD")
+            )
+          : getOptionalEnv("SMTP_PASSWORD");
+
 /**
  * Application environment configuration.
  *
@@ -120,12 +140,13 @@ const env = Object.freeze({
     },
 
     email: {
+        provider: emailProvider,
         host: getOptionalEnv("SMTP_HOST"),
         port: getNumberEnv("SMTP_PORT", 587),
         secure: getOptionalEnv("SMTP_SECURE", "false").toLowerCase() === "true",
-        user: getOptionalEnv("SMTP_USER"),
-        password: getOptionalEnv("SMTP_PASSWORD"),
-        from: getOptionalEnv("EMAIL_FROM")
+        user: emailUser,
+        password: emailPassword,
+        from: getOptionalEnv("EMAIL_FROM", emailUser)
     },
 
     bootstrap: {

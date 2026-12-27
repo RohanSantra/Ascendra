@@ -121,15 +121,30 @@ const CATEGORY_META = {
  * @returns {import("nodemailer").Transporter} Configured SMTP transporter.
  * @throws {Error} If the email service is not configured correctly.
  */
-const createEmailTransport = ({ bounded = false } = {}) => {
+export const createEmailTransport = ({ bounded = false } = {}) => {
     const emailConfig = env.email;
+    const host =
+        emailConfig.provider === "gmail"
+            ? "smtp.gmail.com"
+            : emailConfig.provider === "ethereal"
+              ? "smtp.ethereal.email"
+              : emailConfig.host;
+    const from = emailConfig.from || emailConfig.user;
 
-    if (!emailConfig?.host || !emailConfig?.port || !emailConfig?.from) {
+    if (!host || !emailConfig?.port || !from) {
         throw new Error("Email service is not configured correctly.");
+    }
+    if (
+        emailConfig.provider !== "smtp" &&
+        (!emailConfig.user || !emailConfig.password)
+    ) {
+        throw new Error(
+            `Email credentials are required for the ${emailConfig.provider} provider.`
+        );
     }
 
     const transportOptions = {
-        host: emailConfig.host,
+        host,
         port: emailConfig.port,
         secure: emailConfig.secure,
         ...(bounded && {
