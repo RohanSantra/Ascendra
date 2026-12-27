@@ -414,6 +414,30 @@ test("approval and invitation admission enforce policy, tenant membership, histo
         201
     );
     assert.equal(submitted.status, "pending");
+    const duplicateRequest = await request(
+        f,
+        `/courses/${f.course}/enrollment-requests`,
+        { actor: "learner", method: "POST", body: {} }
+    );
+    expect(duplicateRequest, 409);
+    assert.equal(duplicateRequest.body.error.code, "RESOURCE_CONFLICT");
+    assert.equal(
+        await model("CourseEnrollmentRequest").countDocuments({
+            org: f.org,
+            course: f.course,
+            trainee: f.learner,
+            status: "pending"
+        }),
+        1
+    );
+    assert.equal(
+        await model("NotificationDelivery").countDocuments({
+            org: f.org,
+            recipient: f.admin,
+            title: "Course enrollment request"
+        }),
+        1
+    );
     const pendingForManager = expect(
         await request(f, `/courses/${f.course}/enrollment-requests`, {
             actor: "trainer"
@@ -478,6 +502,34 @@ test("approval and invitation admission enforce policy, tenant membership, histo
             body: { traineeId: String(f.third) }
         }),
         201
+    );
+    const duplicateInvitation = await request(
+        f,
+        `/courses/${f.course}/enrollment-invitations`,
+        {
+            actor: "admin",
+            method: "POST",
+            body: { traineeId: String(f.third) }
+        }
+    );
+    expect(duplicateInvitation, 409);
+    assert.equal(duplicateInvitation.body.error.code, "RESOURCE_CONFLICT");
+    assert.equal(
+        await model("CourseEnrollmentInvitation").countDocuments({
+            org: f.org,
+            course: f.course,
+            trainee: f.third,
+            status: "pending"
+        }),
+        1
+    );
+    assert.equal(
+        await model("NotificationDelivery").countDocuments({
+            org: f.org,
+            recipient: f.third,
+            title: "Course invitation"
+        }),
+        1
     );
     const visibleCourse = expect(
         await request(f, "/courses", { actor: "third" })
