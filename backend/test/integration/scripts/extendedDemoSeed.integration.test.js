@@ -27,6 +27,7 @@ before(async () => {
         replSet: { count: 1, storageEngine: "wiredTiger" }
     });
     await mongoose.connect(replicaSet.getUri(database));
+    await model("Course").init();
 });
 
 after(async () => {
@@ -63,6 +64,16 @@ async function runSeeder(platformEmail, apply = false) {
 }
 
 test("extended seed scopes owned courses, creates admission fixtures and does not certify status-only completions", async () => {
+    const courseIndexes = await model("Course").collection.indexes();
+    assert.ok(
+        courseIndexes.some(
+            (index) =>
+                index.name === "course_trainer_assignment_unique" &&
+                index.unique &&
+                index.key.trainerAssignment === 1
+        ),
+        "course fixture setup must retain the unique trainer assignment index"
+    );
     const ids = Object.fromEntries(
         [
             "platform",
@@ -166,6 +177,7 @@ test("extended seed scopes owned courses, creates admission fixtures and does no
         _id: ids.course,
         org: ids.org,
         trainer: ids.trainer,
+        trainerAssignment: oid(),
         title: "Seed Regression Course",
         status: "published",
         enrollmentMode: "approval_required",
@@ -179,6 +191,7 @@ test("extended seed scopes owned courses, creates admission fixtures and does no
             _id: ids.invitationCourse,
             org: ids.org,
             trainer: ids.trainer,
+            trainerAssignment: oid(),
             title: "Seed Invitation Course",
             status: "published",
             enrollmentMode: "invitation_only",
@@ -191,6 +204,7 @@ test("extended seed scopes owned courses, creates admission fixtures and does no
             _id: oid(),
             org: ids.org,
             trainer: ids.trainer,
+            trainerAssignment: oid(),
             title: "Manually created course in demo tenant",
             status: "published",
             enrollmentMode: "approval_required",
