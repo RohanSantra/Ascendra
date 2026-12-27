@@ -42,5 +42,3 @@ The backend supports identity and tenant membership, trainer evidence/scoring an
 ## Operational notes
 
 No production migration or deployment is required for the source-folder changes. Live SMTP/Cloudinary credentials remain an environment validation item; mocked tests do not certify providers. See [OPERATIONS.md](docs/OPERATIONS.md).
-
-`LICENSE` contains MIT text while `package.json` declares ISC. The owner must resolve this existing mismatch before redistribution.

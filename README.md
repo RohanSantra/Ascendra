@@ -14,7 +14,7 @@ Ascendra is a multi-tenant MERN application (`frontend/` + `backend/`) designed 
 ## Tech Stack
 
 - **Backend**: Node.js `>=22.22.0`, Express 5, MongoDB / Mongoose 9 (replica set required for transactions), Zod, JWT + HTTP-only refresh cookies, Cloudinary (private uploads), Nodemailer (SMTP).
-- **Frontend**: React 19, Vite 8, React Router 8, Tailwind CSS v4, Radix UI, TanStack Query 5, Zustand 5, React Hook Form + Zod, Recharts, Video.js, `pdf-lib` + `qrcode`.
+- **Frontend**: React 19, Vite 8, React Router 8, Tailwind CSS v4, Radix UI, TanStack Query 5, Zustand 5, React Hook Form + Zod, Recharts, Video.js, PDF.js (`pdfjs-dist`) for private document reading, and `pdf-lib` + `qrcode` for certificate generation.
 
 ## Quick Start
 
@@ -69,7 +69,3 @@ Start at the **[Documentation Index](docs/README.md)**:
 - [Architecture Overview](docs/architecture/overview.md) · [API Overview](docs/api/overview.md) · [Database Overview](docs/database/overview.md) · [Security Overview](docs/security/overview.md)
 - [Current Status & Known Gaps](docs/development/status-and-gaps.md) · [Deployment Checklist](docs/deployment/checklist.md)
 - [Backend Documentation](backend/docs/README.md) · [Frontend Architecture](frontend/docs/architecture/overview.md)
-
-## Operational Note
-
-`backend/LICENSE` contains MIT license text while `backend/package.json` declares `ISC`. Resolve this mismatch before redistribution.

@@ -46,4 +46,4 @@ Preserve append-only audit and membership history, curriculum snapshots and issu
 
 The repository does not configure a shared rate-limit store, centralized log aggregation, production backup automation or a full tracing/alerting stack. Readiness covers the database rather than all optional dependencies. Raw professional-document metadata verification is not content scanning. OpenAPI currently documents registered operations and selected contracts, not complete request/response schemas.
 
-`LICENSE` contains MIT text while `package.json` declares ISC; the owner must resolve that metadata mismatch before redistribution. No deployment or production-data certification is implied by passing local tests.
+No deployment or production-data certification is implied by passing local tests.

@@ -7,6 +7,7 @@ import {
   organizationId,
   userId
 } from "../fixtures/auth.fixture.js";
+import { createReaderPdf } from "../fixtures/pdf.fixture.js";
 const courseId = "111111111111111111111111",
   materialId = "222222222222222222222222",
   attemptId = "333333333333333333333333";
@@ -130,6 +131,9 @@ for (const width of [390, 1440]) {
 test("course material opens the existing private document viewer with scoped access", async ({
   page
 }) => {
+  const pdfBytes = await createReaderPdf([
+    "Study guide private reader content"
+  ]);
   await mockWorkspace(page);
   await page.route("**/api/v1/courses?*", (route) =>
     route.fulfill({ json: envelope([course], pagination) })
@@ -159,7 +163,11 @@ test("course material opens the existing private document viewer with scoped acc
     }
   );
   await page.route("https://media.example.test/guide.pdf", (route) =>
-    route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n%%EOF" })
+    route.fulfill({
+      contentType: "application/pdf",
+      headers: { "access-control-allow-origin": "*" },
+      body: pdfBytes
+    })
   );
   await page.goto(`/workspace/course-materials?courseId=${courseId}`);
   const materialRow = page.getByRole("row").filter({ hasText: material.title });
@@ -172,7 +180,13 @@ test("course material opens the existing private document viewer with scoped acc
   await expect(page).toHaveURL(
     new RegExp(`/documents/${materialId}\\?courseId=${courseId}`)
   );
-  await expect(page.getByTitle("Study guide")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Study guide", exact: true })
+  ).toBeVisible();
+  await expect(page.getByLabel("Page number")).toBeEnabled();
+  await expect(page.locator(".pdfViewer .textLayer")).toContainText(
+    "Study guide private reader content"
+  );
   expect(scope).toBe(organizationId);
 });
 

@@ -8,6 +8,7 @@ import {
   organizationId,
   userId
 } from "../fixtures/auth.fixture.js";
+import { createReaderPdf } from "../fixtures/pdf.fixture.js";
 
 const courseId = "111111111111111111111111",
   fileId = "222222222222222222222222",
@@ -248,6 +249,9 @@ for (const width of [390, 1440]) {
       fullPage: true,
       animations: "disabled"
     });
+    const pdfBytes = await createReaderPdf([
+      "Qualification certificate authorized preview"
+    ]);
     await page.route(
       `**/api/v1/users/me/professional-profile/documents/${fileId}`,
       (route) =>
@@ -261,8 +265,21 @@ for (const width of [390, 1440]) {
           })
         })
     );
+    await page.route("https://media.example.test/doc.pdf", (route) =>
+      route.fulfill({
+        contentType: "application/pdf",
+        headers: { "access-control-allow-origin": "*" },
+        body: pdfBytes
+      })
+    );
     await page.goto(`/workspace/documents/${fileId}`);
-    await expect(page.getByTitle("Qualification certificate")).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: "Qualification certificate",
+        exact: true
+      })
+    ).toBeVisible();
+    await expect(page.getByLabel("Page number")).toBeEnabled();
     await expect(
       page.getByText(/Uploaded documents are self-reported/)
     ).toHaveCount(0);

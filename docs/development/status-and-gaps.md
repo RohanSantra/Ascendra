@@ -8,6 +8,7 @@ This document consolidates the current project state, deliberate scope decisions
 - Organization applications, invitations, membership review, formal membership ending with immutable history snapshots, and rejoining with fresh approval.
 - Trainer profiles, mandatory application documents, competency/skill catalogs, evidence submission & verification, explainable trainer matching, immutable match history, and capacity-checked trainer assignments.
 - Course studio, private materials, versioned curricula, enrollment policies, assessments, question bank, questionnaires, feedback, and protected learning console with resume/playback/progress checkpoints.
+- Private PDFs use a lazy-loaded PDF.js reader with page navigation, search, thumbnails, outline, zoom and fullscreen controls; authorized images have a responsive zoomable reader, and unsupported formats retain authorized open/download actions.
 - Client-side Unicode certificate PDF generation (lazy-loaded `pdf-lib` + `@pdf-lib/fontkit` + `qrcode`, including Devanagari vector outlines) and public certificate verification.
 - Organization/platform dashboards, learning analytics, deadline calendars, notification preferences/fanout/outbox delivery, confidential support routing, settings, and scoped audit logs.
 
@@ -19,8 +20,7 @@ This document consolidates the current project state, deliberate scope decisions
 
 ## Known issues & repository findings
 
-1. **License metadata mismatch (owner decision required)**: `backend/LICENSE` contains MIT license text, while `backend/package.json` declares `"license": "ISC"`. Resolve before redistribution.
-2. **Node.js version alignment**: Both `.nvmrc` and `package.json` `engines` require Node.js **`>=22.22.0`**. Older Node 22.x runtimes should be upgraded to match.
-3. **OpenAPI coverage**: `backend/docs/openapi.yaml` lists registered operations and selected contracts, not full request/response schemas.
-4. **Process-local rate limiting**: The Express rate limiter (`300 req / 15 min`) is in-memory per process; multi-instance deployments require a shared gateway/ingress limiter.
-5. **File content scanning**: Raw document metadata checks do not perform malware/antivirus scanning.
+1. **Node.js version alignment**: Both `.nvmrc` and `package.json` `engines` require Node.js **`>=22.22.0`**. Older Node 22.x runtimes should be upgraded to match.
+2. **OpenAPI coverage**: `backend/docs/openapi.yaml` lists registered operations and selected contracts, not full request/response schemas.
+3. **Process-local rate limiting**: The Express rate limiter (`300 req / 15 min`) is in-memory per process; multi-instance deployments require a shared gateway/ingress limiter.
+4. **File content scanning**: Raw document metadata checks do not perform malware/antivirus scanning.

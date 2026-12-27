@@ -10,7 +10,6 @@ import {
 import { JourneyRouteRedirect } from "@/features/onboarding/components/JourneyRouteRedirect.jsx";
 import { CurriculumHubPage } from "@/features/courses/pages/CurriculumHubPage.jsx";
 import { AuditLogDetailPage } from "@/features/auditLogs/pages/AuditLogDetailPage.jsx";
-import { DocumentViewerPage } from "@/features/users/pages/DocumentViewerPage.jsx";
 import { lazy, Suspense } from "react";
 import { SessionLoading } from "@/app/guards/SessionLoading.jsx";
 import { RouteErrorPage } from "@/app/guards/RouteErrorPage.jsx";
@@ -37,6 +36,10 @@ import { NotFoundPage } from "@/app/pages/NotFoundPage.jsx";
 const VideoViewerPage = lazy(async () => ({
   default: (await import("@/features/users/pages/VideoViewerPage.jsx"))
     .VideoViewerPage
+}));
+const DocumentViewerPage = lazy(async () => ({
+  default: (await import("@/features/users/pages/DocumentViewerPage.jsx"))
+    .DocumentViewerPage
 }));
 const ApplyPage = lazy(async () => ({
   default: (await import("@/features/onboarding/pages/ApplyPage.jsx")).ApplyPage

@@ -1,0 +1,107 @@
+.document-reader-viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 56dvh;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.document-reader-shell {
+  --pdfViewer-padding-bottom: 1.5rem;
+  --page-margin: 1.25rem auto 1.75rem;
+  --page-border: 1px solid var(--border);
+  --page-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  --page-bg-color: #fff;
+}
+
+.document-reader-scroll {
+  position: absolute;
+  inset: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.document-reader-scroll:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.document-reader-shell .pdfViewer .page {
+  border-radius: 2px;
+}
+
+.document-reader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  background: color-mix(in oklab, var(--card) 90%, transparent);
+  color: var(--foreground);
+  text-align: center;
+}
+
+.document-reader-progress {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-reader-tab {
+  min-height: 2.5rem;
+  border-radius: 0.5rem;
+  padding-inline: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.document-reader-tab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.document-reader-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.pdf-reader-thumbnail[aria-current="page"] {
+  background: color-mix(in oklab, var(--primary) 10%, var(--card));
+  color: var(--foreground);
+  outline: 1px solid color-mix(in oklab, var(--primary) 40%, var(--border));
+}
+
+.pdf-reader-thumbnail:focus-visible {
+  outline-color: var(--ring);
+}
+
+.pdf-reader-thumbnail-page canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.document-reader-shell:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+
+.document-reader-shell:fullscreen .document-reader-scroll {
+  min-height: 0;
+}
+
+.document-reader-shell:fullscreen .document-reader-viewport {
+  min-height: 0;
+}
+
+@media (max-width: 639px) {
+  .document-reader-shell {
+    --page-margin: 0.75rem auto 1.25rem;
+  }
+}
