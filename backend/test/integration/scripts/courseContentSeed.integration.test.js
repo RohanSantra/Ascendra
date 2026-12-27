@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { v2 as cloudinary } from "cloudinary";
-import { Writable } from "node:stream";
 
 test("course content seeding preserves existing BSON material references, published history and rerun counts", async (t) => {
     const replicaSet = await MongoMemoryReplSet.create({
@@ -195,7 +194,7 @@ test("course content seeding preserves existing BSON material references, publis
     const read = t.mock.method(cloudinary.api, "resource", () =>
         assert.fail("Existing material rows must bypass provider reads.")
     );
-    const upload = t.mock.method(cloudinary.uploader, "upload_stream", () =>
+    const upload = t.mock.method(cloudinary.uploader, "upload", () =>
         assert.fail("No upload expected.")
     );
     const args = [
@@ -325,28 +324,23 @@ test("course content seeding preserves existing BSON material references, publis
         if (!assets.has(id)) throw { http_code: 404 };
         return assets.get(id);
     });
-    t.mock.method(cloudinary.uploader, "upload_stream", (options, callback) => {
-        const chunks = [];
-        return new Writable({
-            write(chunk, _encoding, done) {
-                chunks.push(chunk);
-                done();
-            },
-            final(done) {
-                const provider = {
-                    public_id: options.public_id,
-                    resource_type: "raw",
-                    type: "authenticated",
-                    asset_folder: options.asset_folder,
-                    bytes: Buffer.concat(chunks).length,
-                    format: "pdf",
-                    asset_id: options.public_id
-                };
-                assets.set(options.public_id, provider);
-                callback(null, provider);
-                done();
-            }
-        });
+    t.mock.method(cloudinary.uploader, "upload", async (dataUri, options) => {
+        const commaIndex = dataUri.indexOf(",");
+        const bytes = Buffer.from(
+            dataUri.slice(commaIndex + 1),
+            "base64"
+        ).length;
+        const provider = {
+            public_id: options.public_id,
+            resource_type: "raw",
+            type: "authenticated",
+            asset_folder: options.asset_folder,
+            bytes,
+            format: "pdf",
+            asset_id: options.public_id
+        };
+        assets.set(options.public_id, provider);
+        return provider;
     });
     const expanded = [...args];
     expanded[expanded.indexOf("--pdfs-per-course") + 1] = "2";

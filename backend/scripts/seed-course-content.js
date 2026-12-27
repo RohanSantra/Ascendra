@@ -30,7 +30,6 @@ import {
 import { formatSeedError } from "./lib/seed-error.js";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Readable } from "node:stream";
 import { readdir, stat } from "node:fs/promises";
 import mongoose from "mongoose";
 import { v2 as cloudinary } from "cloudinary";
@@ -366,17 +365,14 @@ function stableUuid(dataset, key) {
  * @returns {Promise<object>} Cloudinary upload response.
  */
 function uploadBuffer(buffer, options) {
-    return new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-            options,
-            (error, result) => {
-                if (error) reject(error);
-                else resolve(result);
-            }
-        );
-
-        Readable.from([buffer]).pipe(stream);
-    });
+    const mimeType =
+        typeof options?.mimeType === "string"
+            ? options.mimeType
+            : "application/pdf";
+    return cloudinary.uploader.upload(
+        `data:${mimeType};base64,${buffer.toString("base64")}`,
+        options
+    );
 }
 
 /**
@@ -606,6 +602,7 @@ async function uploadMissingAsset(expected) {
         resource = await uploadBuffer(expected.buffer, {
             resource_type: "raw",
             type: "authenticated",
+            mimeType: expected.mimeType,
             asset_folder: assetFolder,
             public_id: expected.publicId,
             timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
