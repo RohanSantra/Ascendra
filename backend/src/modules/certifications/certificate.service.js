@@ -90,11 +90,17 @@ import AppError from "../../core/errors/AppError.js";
  * @param {Object} options - Certificate issuance options.
  * @param {string} options.courseId - Course identifier.
  * @param {string} options.traineeId - Target trainee identifier.
+ * @param {Object} [deliveryOptions] - Internal notification delivery options.
+ * @param {boolean} [deliveryOptions.sendEmail=true] - Whether to queue email delivery.
  * @returns {Promise<Object>} Issued or previously existing certificate.
  * @throws {AppError} When the caller is unauthorized, the trainee is
  * invalid, or completion requirements have not been satisfied.
  */
-export async function issueCertificate(context, { courseId, traineeId }) {
+export async function issueCertificate(
+    context,
+    { courseId, traineeId },
+    { sendEmail = true } = {}
+) {
     /*
      * Certificate issuance is restricted to organization administrators
      * and trainees.
@@ -306,7 +312,7 @@ export async function issueCertificate(context, { courseId, traineeId }) {
                         .join("\n")
                         .slice(0, 980),
                     path: "/workspace/certificates",
-                    sendEmail: true
+                    sendEmail
                 },
                 {
                     session

@@ -25,11 +25,12 @@
  *   node scripts/seed-demo-data.js --apply --confirm-db ascendra_dev --upload-files
  *
  * Optional environment variable:
- *   DEMO_SEED_PASSWORD (default: Demo@Ascendra2026!)
+ *   DEMO_SEED_PASSWORD (required for apply mode)
  */
 
 import crypto from "node:crypto";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import mongoose from "mongoose";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -71,8 +72,41 @@ import {
 } from "./lib/seed-assets.js";
 
 const DATASET_VERSION = "ascendra-demo-v1";
-const DEFAULT_PASSWORD = process.env.DEMO_SEED_PASSWORD || "Demo@Ascendra2026!";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const PROFILE_PRESETS = {
+    manual: {
+        orgs: 1,
+        minTrainees: 40,
+        maxTrainees: 40,
+        minTrainers: 3,
+        maxTrainers: 3,
+        requirementsPerOrg: 24
+    },
+    small: {
+        orgs: 10,
+        minTrainees: 50,
+        maxTrainees: 50,
+        minTrainers: 3,
+        maxTrainers: 3,
+        requirementsPerOrg: 12
+    },
+    standard: {
+        orgs: 20,
+        minTrainees: 50,
+        maxTrainees: 200,
+        minTrainers: 6,
+        maxTrainers: 12,
+        requirementsPerOrg: 60
+    },
+    large: {
+        orgs: 20,
+        minTrainees: 200,
+        maxTrainees: 200,
+        minTrainers: 12,
+        maxTrainers: 12,
+        requirementsPerOrg: 60
+    }
+};
 
 const FIRST_NAMES = [
     "Aarav",
@@ -354,10 +388,11 @@ const INSTITUTIONS = [
 ];
 
 /** Parse command-line options without introducing another dependency. */
-function parseArgs(argv) {
+export function parseArgs(argv) {
     const options = {
         apply: false,
         uploadFiles: false,
+        profile: "standard",
         orgs: 20,
         minTrainees: 50,
         maxTrainees: 200,
@@ -368,6 +403,7 @@ function parseArgs(argv) {
         dataset: DATASET_VERSION,
         confirmDb: null
     };
+    const overrides = {};
 
     for (let index = 0; index < argv.length; index += 1) {
         const token = argv[index];
@@ -381,6 +417,7 @@ function parseArgs(argv) {
                 throw new Error(`Missing value for ${token}.`);
             index += 1;
             const keyMap = {
+                profile: "profile",
                 orgs: "orgs",
                 "min-trainees": "minTrainees",
                 "max-trainees": "maxTrainees",
@@ -393,7 +430,7 @@ function parseArgs(argv) {
             };
             const key = keyMap[name];
             if (!key) throw new Error(`Unknown option: ${token}`);
-            options[key] = ["confirmDb", "dataset"].includes(key)
+            overrides[key] = ["confirmDb", "dataset", "profile"].includes(key)
                 ? value
                 : Number(value);
         } else {
@@ -402,10 +439,23 @@ function parseArgs(argv) {
     }
 
     if (options.help) return options;
+    options.profile = overrides.profile ?? options.profile;
+    if (!PROFILE_PRESETS[options.profile]) {
+        throw new Error(
+            `--profile must be one of: ${Object.keys(PROFILE_PRESETS).join(", ")}.`
+        );
+    }
+    Object.assign(options, PROFILE_PRESETS[options.profile], overrides);
+    if (
+        !Object.hasOwn(overrides, "dataset") &&
+        options.profile !== "standard"
+    ) {
+        options.dataset = `ascendra-${options.profile}-v1`;
+    }
     for (const [name, value, min, max] of [
-        ["orgs", options.orgs, 10, 50],
-        ["min-trainees", options.minTrainees, 50, 200],
-        ["max-trainees", options.maxTrainees, 50, 200],
+        ["orgs", options.orgs, 1, 50],
+        ["min-trainees", options.minTrainees, 8, 200],
+        ["max-trainees", options.maxTrainees, 8, 200],
         ["min-trainers", options.minTrainers, 3, 40],
         ["max-trainers", options.maxTrainers, 3, 40],
         ["requirements-per-org", options.requirementsPerOrg, 6, 200],
@@ -439,9 +489,10 @@ function printHelp() {
 Ascendra demo-data seeder
 
 Options:
-  --orgs N              Number of organisations (10-50, default 20)
-  --min-trainees N      Minimum trainees per organisation (50-200, default 50)
-  --max-trainees N      Maximum trainees per organisation (50-200, default 200)
+  --profile NAME        manual, small, standard, or large preset
+  --orgs N              Number of organisations (1-50)
+  --min-trainees N      Minimum trainees per organisation (8-200)
+  --max-trainees N      Maximum trainees per organisation (8-200)
   --min-trainers N      Minimum trainers per organisation (3-40, default 6)
   --max-trainers N      Maximum trainers per organisation (3-40, default 12)
   --requirements-per-org N Number of training requirements per organisation (6-200, default 60)
@@ -458,7 +509,7 @@ Examples:
   node scripts/seed-demo-data.js --apply --confirm-db ascendra_dev
   node scripts/seed-demo-data.js --apply --confirm-db ascendra_dev --upload-files
 
-Generated login password: DEMO_SEED_PASSWORD or the documented default.
+Applying records requires a locally configured DEMO_SEED_PASSWORD (15-72 UTF-8 bytes).
 `);
 }
 
@@ -705,7 +756,7 @@ function makeDocumentId(options, collection, key) {
 }
 
 /** Build all records in memory before the first write. */
-function buildDataset(options, passwordHash) {
+export function buildDataset(options, passwordHash) {
     const rng = createRandom(options.seed);
     const counts = {};
     const collections = {
@@ -740,7 +791,9 @@ function buildDataset(options, passwordHash) {
     for (let orgIndex = 0; orgIndex < options.orgs; orgIndex += 1) {
         const orgKey = `org-${String(orgIndex + 1).padStart(3, "0")}`;
         const rawName =
-            ORGANIZATION_NAMES[orgIndex % ORGANIZATION_NAMES.length];
+            options.profile === "manual" && orgIndex === 0
+                ? "Ascendra Manual Testing Academy"
+                : ORGANIZATION_NAMES[orgIndex % ORGANIZATION_NAMES.length];
         const orgName =
             orgIndex < ORGANIZATION_NAMES.length
                 ? rawName
@@ -1482,14 +1535,63 @@ function buildDataset(options, passwordHash) {
             "cancelled",
             "archived"
         ];
+        const manualCourseScenarios = [
+            {
+                key: "open",
+                title: "MANUAL - Open enrollment",
+                enrollmentMode: "open",
+                enrollmentOpen: true,
+                capacity: null
+            },
+            {
+                key: "approval",
+                title: "MANUAL - Approval required",
+                enrollmentMode: "approval_required",
+                enrollmentOpen: true,
+                capacity: null
+            },
+            {
+                key: "invitation",
+                title: "MANUAL - Invitation only",
+                enrollmentMode: "invitation_only",
+                enrollmentOpen: true,
+                capacity: null
+            },
+            {
+                key: "full",
+                title: "MANUAL - Full capacity",
+                enrollmentMode: "open",
+                enrollmentOpen: true,
+                capacity: null
+            },
+            {
+                key: "closed",
+                title: "MANUAL - Closed enrollment",
+                enrollmentMode: "open",
+                enrollmentOpen: false,
+                capacity: null
+            },
+            {
+                key: "assessment-failure",
+                title: "MANUAL - Assessment retry",
+                enrollmentMode: "open",
+                enrollmentOpen: true,
+                capacity: null
+            }
+        ];
         assignmentPlans.forEach((plan, planIndex) => {
+            const manualScenario =
+                options.profile === "manual"
+                    ? (manualCourseScenarios[planIndex] ?? null)
+                    : null;
             const assignmentId = id(
                 "assignments",
                 `${orgKey}:assignment-${planIndex + 1}`
             );
             const startDate = offsetDate(-rng.int(35, 180));
-            const courseStatus =
-                courseStatuses[planIndex % courseStatuses.length];
+            const courseStatus = manualScenario
+                ? "published"
+                : courseStatuses[planIndex % courseStatuses.length];
             const endDate = ["completed", "cancelled", "archived"].includes(
                 courseStatus
             )
@@ -1530,10 +1632,12 @@ function buildDataset(options, passwordHash) {
             const courseId = id("courses", `${orgKey}:course-${planIndex + 1}`);
             const [courseTitle, courseDescription] =
                 COURSE_CATALOG[(orgIndex + planIndex) % COURSE_CATALOG.length];
-            add("courses", {
+            const courseRecord = {
                 _id: courseId,
                 org: orgId,
-                title: `${courseTitle} â€” Cohort ${String(planIndex + 1).padStart(2, "0")}`,
+                title:
+                    manualScenario?.title ??
+                    `${courseTitle} â€” Cohort ${String(planIndex + 1).padStart(2, "0")}`,
                 description: `${courseDescription} ${plan.requirement.title}. The content is fictional and intended for interface testing.`,
                 trainer: plan.trainer.userId,
                 trainerProfile: plan.trainer.profileId,
@@ -1542,18 +1646,32 @@ function buildDataset(options, passwordHash) {
                 startDate,
                 endDate,
                 status: courseStatus,
+                curriculumEnabled: true,
+                requiresCurriculum: true,
+                enrollmentMode:
+                    manualScenario?.enrollmentMode ??
+                    ["open", "approval_required", "invitation_only"][
+                        planIndex % 3
+                    ],
+                enrollmentOpen: manualScenario?.enrollmentOpen ?? true,
+                capacity: manualScenario?.capacity ?? null,
+                enrollmentPolicyRevision: 0,
                 createdBy: adminId,
                 createdAt: offsetDate(-rng.int(1, 100)),
                 updatedAt: now
-            });
+            };
+            add("courses", courseRecord);
             courseContexts.push({
                 id: courseId,
-                title: courseTitle,
+                title: courseRecord.title,
                 description: courseDescription,
                 status: courseStatus,
                 trainer: plan.trainer,
                 assignmentId,
-                courseIndex: planIndex
+                courseIndex: planIndex,
+                enrollmentMode: courseRecord.enrollmentMode,
+                scenarioKey: manualScenario?.key ?? null,
+                courseRecord
             });
         });
 
@@ -1695,6 +1813,7 @@ function buildDataset(options, passwordHash) {
                 0,
                 Math.min(traineeContexts.length, rng.int(22, 38))
             );
+            let occupiedSeats = 0;
             for (
                 let traineeOffset = 0;
                 traineeOffset < courseTrainees.length;
@@ -1708,7 +1827,14 @@ function buildDataset(options, passwordHash) {
                 const enrollmentKey = `${orgKey}:${String(course.id)}:${String(trainee.userId)}`;
                 const enrollmentId = id("enrollments", enrollmentKey);
                 let enrollmentStatus;
-                if (course.status === "completed")
+                if (course.scenarioKey === "full")
+                    enrollmentStatus = "enrolled";
+                else if (
+                    course.scenarioKey === "assessment-failure" &&
+                    traineeOffset === 0
+                )
+                    enrollmentStatus = "in_progress";
+                else if (course.status === "completed")
                     enrollmentStatus = chooseStatus(rng, [
                         ["completed", 0.78],
                         ["withdrawn", 0.08],
@@ -1722,6 +1848,9 @@ function buildDataset(options, passwordHash) {
                         ["completed", 0.08],
                         ["withdrawn", 0.02]
                     ]);
+                if (!["withdrawn", "cancelled"].includes(enrollmentStatus)) {
+                    occupiedSeats += 1;
+                }
                 const enrolledAt = offsetDate(-rng.int(1, 120));
                 const startedAt = ["in_progress", "completed"].includes(
                     enrollmentStatus
@@ -1764,7 +1893,12 @@ function buildDataset(options, passwordHash) {
                               ["in_progress", 0.48],
                               ["expired", 0.15]
                           ];
-                const attemptStatus = chooseStatus(rng, attemptWeights);
+                const attemptStatus =
+                    enrollmentStatus === "completed" ||
+                    (course.scenarioKey === "assessment-failure" &&
+                        traineeOffset === 0)
+                        ? "evaluated"
+                        : chooseStatus(rng, attemptWeights);
                 if (assessment?.status === "published") {
                     const attemptId = id(
                         "attempts",
@@ -1775,8 +1909,61 @@ function buildDataset(options, passwordHash) {
                         attemptStatus === "in_progress"
                             ? offsetDate(1, 4)
                             : offsetDate(-1);
+                    const isAssessmentFailure =
+                        course.scenarioKey === "assessment-failure" &&
+                        traineeOffset === 0;
+                    const answers =
+                        attemptStatus === "in_progress"
+                            ? [
+                                  {
+                                      questionId: "q1",
+                                      selectedOptionId: "a"
+                                  },
+                                  {
+                                      questionId: "q2",
+                                      selectedOptionId: "b"
+                                  }
+                              ]
+                            : questions.map((question) => ({
+                                  questionId: question.questionId,
+                                  selectedOptionId:
+                                      enrollmentStatus === "completed"
+                                          ? question.correctOptionId
+                                          : isAssessmentFailure
+                                            ? question.correctOptionId === "d"
+                                                ? "a"
+                                                : "d"
+                                            : chooseStatus(rng, [
+                                                  [
+                                                      question.correctOptionId,
+                                                      0.78
+                                                  ],
+                                                  [
+                                                      question.correctOptionId ===
+                                                      "d"
+                                                          ? "a"
+                                                          : "d",
+                                                      0.22
+                                                  ]
+                                              ])
+                              }));
                     const score =
-                        attemptStatus === "evaluated" ? rng.int(6, 10) : null;
+                        attemptStatus !== "evaluated"
+                            ? null
+                            : questions.reduce((total, question) => {
+                                  const answer = answers.find(
+                                      (item) =>
+                                          item.questionId ===
+                                          question.questionId
+                                  );
+                                  return (
+                                      total +
+                                      (answer?.selectedOptionId ===
+                                      question.correctOptionId
+                                          ? question.marks
+                                          : 0)
+                                  );
+                              }, 0);
                     const percentage =
                         score === null ? null : (score / totalMarks) * 100;
                     add("attempts", {
@@ -1795,25 +1982,7 @@ function buildDataset(options, passwordHash) {
                             passingPercentage: 60,
                             durationMinutes: 25
                         },
-                        answers:
-                            attemptStatus === "in_progress"
-                                ? [
-                                      {
-                                          questionId: "q1",
-                                          selectedOptionId: "a"
-                                      },
-                                      {
-                                          questionId: "q2",
-                                          selectedOptionId: "b"
-                                      }
-                                  ]
-                                : questions.map((question) => ({
-                                      questionId: question.questionId,
-                                      selectedOptionId: chooseStatus(rng, [
-                                          [question.correctOptionId, 0.78],
-                                          ["d", 0.22]
-                                      ])
-                                  })),
+                        answers,
                         score,
                         totalMarks,
                         percentage,
@@ -1890,6 +2059,9 @@ function buildDataset(options, passwordHash) {
                     traineeId: trainee.userId,
                     enrollmentStatus
                 });
+            }
+            if (course.scenarioKey === "full") {
+                course.courseRecord.capacity = Math.max(1, occupiedSeats);
             }
         }
 
@@ -2205,11 +2377,23 @@ function safetyCheck(options, databaseName) {
             `Database confirmation mismatch. Connected database is '${databaseName}', but --confirm-db was '${options.confirmDb}'.`
         );
     }
-    if (options.apply && DEFAULT_PASSWORD.length < 15) {
-        throw new Error("DEMO_SEED_PASSWORD must be at least 15 characters.");
-    }
-    if (options.apply && Buffer.byteLength(DEFAULT_PASSWORD, "utf8") > 72) {
-        throw new Error("DEMO_SEED_PASSWORD must not exceed 72 UTF-8 bytes.");
+    if (options.apply) {
+        const password = process.env.DEMO_SEED_PASSWORD;
+        if (!password) {
+            throw new Error(
+                "Set DEMO_SEED_PASSWORD in the local backend environment before applying seed records."
+            );
+        }
+        if (password.length < 15) {
+            throw new Error(
+                "DEMO_SEED_PASSWORD must be at least 15 characters."
+            );
+        }
+        if (Buffer.byteLength(password, "utf8") > 72) {
+            throw new Error(
+                "DEMO_SEED_PASSWORD must not exceed 72 UTF-8 bytes."
+            );
+        }
     }
 }
 
@@ -2232,6 +2416,7 @@ async function main() {
         console.log("\nASCENDRA DEMO DATA SEEDER");
         console.log("-------------------------");
         console.log(`Database: ${databaseName}`);
+        console.log(`Profile: ${options.profile}`);
         console.log(
             `Mode: ${options.apply ? "APPLY â€” database writes enabled" : "DRY RUN â€” no database writes"}`
         );
@@ -2247,7 +2432,9 @@ async function main() {
             `Cloudinary materials: ${options.uploadFiles ? "enabled" : "disabled"}`
         );
 
-        const passwordHash = await hashPassword(DEFAULT_PASSWORD);
+        const passwordHash = options.apply
+            ? await hashPassword(process.env.DEMO_SEED_PASSWORD)
+            : "DRY_RUN_HASH";
         const dataset = buildDataset(options, passwordHash);
         console.log("\nPlanned records:");
         for (const [name, value] of Object.entries(dataset.counts)) {
@@ -2301,9 +2488,8 @@ async function main() {
         }
 
         console.log("\nCompleted successfully.");
-        console.log(`Generated account password: ${DEFAULT_PASSWORD}`);
         console.log(
-            "All generated accounts use the same password. Change it before exposing this database beyond local testing."
+            "Generated accounts use the locally configured DEMO_SEED_PASSWORD. Change it before exposing this database beyond local testing."
         );
         console.log(
             "Records are fictional. No platform administrator account was created or modified."
@@ -2312,7 +2498,7 @@ async function main() {
             "The seeder is additive: it does not update or delete records from earlier runs."
         );
         console.log(
-            "No standalone audit-log or certification collection exists in this backend; certifications are represented through competency evidence records."
+            "Course certificates are issued after curriculum content is seeded and authoritative completion checks pass."
         );
     } catch (error) {
         console.error("\nDemo seeding failed:", error?.stack || error);
@@ -2325,4 +2511,9 @@ async function main() {
     }
 }
 
-await main();
+if (
+    process.argv[1] &&
+    import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+    await main();
+}

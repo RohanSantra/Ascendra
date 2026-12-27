@@ -49,14 +49,14 @@ import CourseCurriculum, {
     CurriculumSnapshot
 } from "../src/modules/courses/curriculum/courseCurriculum.model.js";
 import Enrollment from "../src/modules/enrollments/enrollment.model.js";
+import CourseEnrollmentRequest from "../src/modules/enrollments/courseEnrollmentRequest.model.js";
+import CourseEnrollmentInvitation from "../src/modules/enrollments/courseEnrollmentInvitation.model.js";
 import Assessment from "../src/modules/assessments/assessment/assessment.model.js";
 import QuestionBank from "../src/modules/assessments/questionBank/questionBank.model.js";
 import {
     Questionnaire,
     QuestionnaireResponse
 } from "../src/modules/assessments/questionnaire/questionnaire.model.js";
-import Certificate from "../src/modules/certifications/certificate.model.js";
-
 import CalendarEvent from "../src/modules/calendar/calendarEvent.model.js";
 import { DeadlineDispatch } from "../src/modules/calendar/reminders/deadlineDispatch.model.js";
 
@@ -75,8 +75,11 @@ import AuditLog from "../src/modules/auditLogs/auditLog.model.js";
 import PlatformSettings from "../src/modules/settings/platformSettings.model.js";
 import GovernanceGuard from "../src/modules/users/administration/governanceGuard.model.js";
 import { SEED_ASSET_ROOT } from "./lib/seed-assets.js";
+import {
+    isDemoSeedCourse,
+    isDemoSeedOrganization
+} from "./lib/demo-seed-identities.js";
 
-const DEFAULT_PASSWORD = process.env.DEMO_SEED_PASSWORD || "Demo@Ascendra2026!";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SUPPORT_STATUSES = [
     "submitted",
@@ -416,6 +419,19 @@ async function main() {
         return;
     }
 
+    const configuredPassword = process.env.DEMO_SEED_PASSWORD;
+    if (options.apply && !configuredPassword) {
+        throw new Error(
+            "Set DEMO_SEED_PASSWORD in the local backend environment before applying seed records."
+        );
+    }
+    if (options.apply && configuredPassword.length < 15) {
+        throw new Error("DEMO_SEED_PASSWORD must be at least 15 characters.");
+    }
+    if (options.apply && Buffer.byteLength(configuredPassword, "utf8") > 72) {
+        throw new Error("DEMO_SEED_PASSWORD must not exceed 72 UTF-8 bytes.");
+    }
+
     if (env.nodeEnv === "production") {
         throw new Error("Refusing to seed because NODE_ENV=production.");
     }
@@ -487,7 +503,13 @@ async function main() {
         const organizations = await Organization.find({
             slug: organizationRegex,
             status: "active"
-        }).lean();
+        })
+            .lean()
+            .then((rows) =>
+                rows.filter((organization) =>
+                    isDemoSeedOrganization(options.dataset, organization)
+                )
+            );
 
         if (!organizations.length) {
             throw new Error(
@@ -516,7 +538,20 @@ async function main() {
             OrganizationMembership.find({
                 org: { $in: organizationIds }
             }).lean(),
-            Course.find({ org: { $in: organizationIds } }).lean(),
+            Course.find({ org: { $in: organizationIds } })
+                .lean()
+                .then((rows) =>
+                    rows.filter((course) => {
+                        const organization = organizations.find(
+                            (item) => String(item._id) === String(course.org)
+                        );
+                        return isDemoSeedCourse(
+                            options.dataset,
+                            organization,
+                            course._id
+                        );
+                    })
+                ),
             Enrollment.find({ org: { $in: organizationIds } }).lean(),
             // Answer keys are hidden by default, but the bank copy requires them.
             Assessment.find({ org: { $in: organizationIds } })
@@ -559,7 +594,7 @@ async function main() {
         }
 
         const passwordHash = options.apply
-            ? await hashPassword(DEFAULT_PASSWORD)
+            ? await hashPassword(configuredPassword)
             : "DRY_RUN_HASH";
         const records = {
             applicantUsers: [],
@@ -573,7 +608,6 @@ async function main() {
             questionBank: [],
             questionnaires: [],
             questionnaireResponses: [],
-            certificates: [],
             calendarEvents: [],
             deadlineDispatches: [],
             supportCases: [],
@@ -582,7 +616,9 @@ async function main() {
             notifications: [],
             notificationDeliveries: [],
             notificationFanouts: [],
-            auditLogs: []
+            auditLogs: [],
+            courseEnrollmentRequests: [],
+            courseEnrollmentInvitations: []
         };
 
         const now = new Date();
@@ -841,6 +877,113 @@ async function main() {
 
             const assessment = assessmentByCourse.get(courseId);
             const courseEnrollments = enrollmentsByCourse.get(courseId) ?? [];
+            const eligibleTrainees = (
+                membershipByOrg.get(String(course.org)) ?? []
+            )
+                .filter((membership) => {
+                    const user = userById.get(String(membership.user));
+                    return (
+                        membership.role === "trainee" &&
+                        membership.status === "approved" &&
+                        !membership.endedAt &&
+                        user?.status === "active"
+                    );
+                })
+                .sort((left, right) =>
+                    String(left.user).localeCompare(String(right.user))
+                );
+            const enrolledTraineeIds = new Set(
+                courseEnrollments
+                    .filter((enrollment) => enrollment.status !== "withdrawn")
+                    .map((enrollment) => String(enrollment.trainee))
+            );
+            const nonEnrolledTrainees = eligibleTrainees.filter(
+                (membership) => !enrolledTraineeIds.has(String(membership.user))
+            );
+            const decisionDate = dateDaysAgo(2);
+            if (course.enrollmentMode === "approval_required") {
+                const requestStates = [
+                    ["pending", nonEnrolledTrainees[0]],
+                    ["rejected", nonEnrolledTrainees[1]],
+                    [
+                        "approved",
+                        eligibleTrainees.find((membership) =>
+                            enrolledTraineeIds.has(String(membership.user))
+                        )
+                    ],
+                    ["cancelled", nonEnrolledTrainees[2]],
+                    ["resolved", nonEnrolledTrainees[3]]
+                ];
+                for (const [status, membership] of requestStates) {
+                    if (!membership) continue;
+                    records.courseEnrollmentRequests.push({
+                        _id: stableObjectId(
+                            options.dataset,
+                            "course-enrollment-request",
+                            `${courseId}:${String(membership.user)}`
+                        ),
+                        org: course.org,
+                        course: course._id,
+                        trainee: membership.user,
+                        status,
+                        decidedBy: status === "pending" ? null : admin?._id,
+                        decidedAt: status === "pending" ? null : decisionDate,
+                        decisionReason:
+                            status === "rejected"
+                                ? "The demonstration request was not approved."
+                                : status === "cancelled"
+                                  ? "The demonstration request was withdrawn."
+                                  : status === "resolved"
+                                    ? "The demonstration request was resolved."
+                                    : null,
+                        createdAt: dateDaysAgo(7),
+                        updatedAt: status === "pending" ? now : decisionDate
+                    });
+                }
+            } else if (course.enrollmentMode === "invitation_only") {
+                const invitationStates = [
+                    ["pending", nonEnrolledTrainees[0]],
+                    ["declined", nonEnrolledTrainees[1]],
+                    ["revoked", nonEnrolledTrainees[2]],
+                    ["resolved", nonEnrolledTrainees[3]],
+                    ["cancelled", nonEnrolledTrainees[4]],
+                    [
+                        "accepted",
+                        eligibleTrainees.find((membership) =>
+                            enrolledTraineeIds.has(String(membership.user))
+                        )
+                    ]
+                ];
+                for (const [status, membership] of invitationStates) {
+                    if (!membership) continue;
+                    records.courseEnrollmentInvitations.push({
+                        _id: stableObjectId(
+                            options.dataset,
+                            "course-enrollment-invitation",
+                            `${courseId}:${String(membership.user)}`
+                        ),
+                        org: course.org,
+                        course: course._id,
+                        trainee: membership.user,
+                        invitedBy: admin?._id ?? course.trainer,
+                        status,
+                        respondedAt: status === "pending" ? null : decisionDate,
+                        resolvedBy: ["revoked", "resolved"].includes(status)
+                            ? admin?._id
+                            : null,
+                        resolutionReason:
+                            status === "revoked"
+                                ? "The demonstration invitation was revoked."
+                                : status === "resolved"
+                                  ? "The demonstration invitation was resolved."
+                                  : status === "cancelled"
+                                    ? "The demonstration invitation was withdrawn."
+                                    : null,
+                        createdAt: dateDaysAgo(7),
+                        updatedAt: status === "pending" ? now : decisionDate
+                    });
+                }
+            }
             const curriculumId = stableObjectId(
                 options.dataset,
                 "course-curriculum",
@@ -1063,42 +1206,6 @@ async function main() {
                     createdAt: now,
                     updatedAt: now
                 });
-
-                if (enrollment.status === "completed") {
-                    const isRevoked = index % 17 === 0;
-                    records.certificates.push({
-                        _id: stableObjectId(
-                            options.dataset,
-                            "certificate",
-                            `${courseId}:${String(enrollment.trainee)}`
-                        ),
-                        org: course.org,
-                        course: course._id,
-                        trainee: enrollment.trainee,
-                        curriculumVersion: 1,
-                        number: `ASC-${datasetSlug.toUpperCase()}-${String(course._id).slice(-6)}-${String(enrollment.trainee).slice(-6)}`,
-                        templateKey: "ascendra-completion-v1",
-                        verificationRef: stableHex(
-                            options.dataset,
-                            "certificate-verification",
-                            `${courseId}:${String(enrollment.trainee)}`
-                        ).slice(0, 40),
-                        recipientName: `${trainee.firstName} ${trainee.lastName}`,
-                        recipientPublicName: `${trainee.firstName} ${trainee.lastName}`,
-                        courseTitle: course.title,
-                        organizationName: org.name,
-                        issuedBy: course.trainer ?? admin._id,
-                        issuedAt: enrollment.completedAt ?? now,
-                        status: isRevoked ? "revoked" : "issued",
-                        revokedAt: isRevoked ? dateDaysAgo(1) : null,
-                        revokedBy: isRevoked ? admin._id : null,
-                        revocationReason: isRevoked
-                            ? "Synthetic revocation fixture for frontend testing."
-                            : null,
-                        createdAt: enrollment.completedAt ?? now,
-                        updatedAt: now
-                    });
-                }
             });
 
             /*
@@ -1503,6 +1610,33 @@ async function main() {
             );
         }
 
+        const courseIds = courses.map((course) => course._id);
+        for (const [Model, key] of [
+            [CourseEnrollmentRequest, "courseEnrollmentRequests"],
+            [CourseEnrollmentInvitation, "courseEnrollmentInvitations"]
+        ]) {
+            const pendingRows = await Model.find({
+                org: { $in: organizationIds },
+                course: { $in: courseIds },
+                status: "pending"
+            })
+                .select("_id course trainee")
+                .lean();
+            const pendingByCourseTrainee = new Map(
+                pendingRows.map((row) => [
+                    `${String(row.course)}:${String(row.trainee)}`,
+                    String(row._id)
+                ])
+            );
+            records[key] = records[key].filter((record) => {
+                if (record.status !== "pending") return true;
+                const existingId = pendingByCourseTrainee.get(
+                    `${String(record.course)}:${String(record.trainee)}`
+                );
+                return !existingId || existingId === String(record._id);
+            });
+        }
+
         /*
          * Keep global singleton records at one document each.
          * The bootstrap script is responsible for creating the initial
@@ -1596,13 +1730,22 @@ async function main() {
                 "Curriculum Snapshot"
             ],
             [QuestionBank, records.questionBank, "Question Bank"],
+            [
+                CourseEnrollmentRequest,
+                records.courseEnrollmentRequests,
+                "Course Enrollment Request"
+            ],
+            [
+                CourseEnrollmentInvitation,
+                records.courseEnrollmentInvitations,
+                "Course Enrollment Invitation"
+            ],
             [Questionnaire, records.questionnaires, "Questionnaire"],
             [
                 QuestionnaireResponse,
                 records.questionnaireResponses,
                 "Questionnaire Response"
             ],
-            [Certificate, records.certificates, "Certificate"],
             [CalendarEvent, records.calendarEvents, "Calendar Event"],
             [DeadlineDispatch, records.deadlineDispatches, "Deadline Dispatch"],
             [SupportCase, records.supportCases, "Support Case"],

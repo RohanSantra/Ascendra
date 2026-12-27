@@ -91,7 +91,9 @@ async function registerModels() {
 }
 
 async function getStatusDistribution(Model) {
-    if (!Model.schema.path("status")) return null;
+    const statusPath = Model.schema.path("status");
+    if (!statusPath)
+        return { counts: null, definedStates: [], missingStates: [] };
 
     const rows = await Model.aggregate([
         {
@@ -105,9 +107,26 @@ async function getStatusDistribution(Model) {
         }
     ]).option({ allowDiskUse: true });
 
-    return Object.fromEntries(
+    const counts = Object.fromEntries(
         rows.map((row) => [row._id ?? "(missing)", row.count])
     );
+    const definedStates = statusPath.enumValues ?? [];
+
+    return {
+        counts,
+        definedStates,
+        missingStates: definedStates.filter(
+            (status) => (counts[status] ?? 0) === 0
+        )
+    };
+}
+
+async function countAggregation(Model, pipeline) {
+    const rows = await Model.aggregate([
+        ...pipeline,
+        { $count: "count" }
+    ]).option({ allowDiskUse: true });
+    return rows[0]?.count ?? 0;
 }
 
 /**
@@ -126,6 +145,9 @@ async function relationshipAudit(curricula) {
     const LearningProgress = mongoose.model("LearningProgress");
     const ProfessionalDocument = mongoose.model("ProfessionalDocument");
     const User = mongoose.model("User");
+    const Assessment = mongoose.model("Assessment");
+    const AssessmentAttempt = mongoose.model("AssessmentAttempt");
+    const Certificate = mongoose.model("Certificate");
 
     const totals = await runStage("Relationship totals", async () => {
         const [
@@ -179,6 +201,303 @@ async function relationshipAudit(curricula) {
             ]).option({ allowDiskUse: true });
 
             return rows[0]?.count ?? 0;
+        }
+    );
+
+    const tenantIntegrity = await runStage(
+        "Tenant and learning-record ownership",
+        async () => {
+            const [
+                courseMaterialsWithTenantMismatch,
+                enrollmentsWithTenantMismatch,
+                progressWithTenantMismatch,
+                attemptsWithAssessmentMismatch,
+                certificatesWithoutCompletedEnrollment
+            ] = await Promise.all([
+                countAggregation(CourseMaterial, [
+                    {
+                        $lookup: {
+                            from: Course.collection.name,
+                            localField: "course",
+                            foreignField: "_id",
+                            as: "courseRecord"
+                        }
+                    },
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $gt: [{ $size: "$courseRecord" }, 0] },
+                                    {
+                                        $ne: [
+                                            "$org",
+                                            {
+                                                $arrayElemAt: [
+                                                    "$courseRecord.org",
+                                                    0
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]),
+                countAggregation(Enrollment, [
+                    {
+                        $lookup: {
+                            from: Course.collection.name,
+                            localField: "course",
+                            foreignField: "_id",
+                            as: "courseRecord"
+                        }
+                    },
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $gt: [{ $size: "$courseRecord" }, 0] },
+                                    {
+                                        $ne: [
+                                            "$org",
+                                            {
+                                                $arrayElemAt: [
+                                                    "$courseRecord.org",
+                                                    0
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]),
+                countAggregation(LearningProgress, [
+                    {
+                        $lookup: {
+                            from: Enrollment.collection.name,
+                            localField: "enrollment",
+                            foreignField: "_id",
+                            as: "enrollmentRecord"
+                        }
+                    },
+                    {
+                        $lookup: {
+                            from: CourseMaterial.collection.name,
+                            localField: "material",
+                            foreignField: "_id",
+                            as: "materialRecord"
+                        }
+                    },
+                    {
+                        $match: {
+                            $expr: {
+                                $or: [
+                                    {
+                                        $and: [
+                                            {
+                                                $gt: [
+                                                    {
+                                                        $size: "$enrollmentRecord"
+                                                    },
+                                                    0
+                                                ]
+                                            },
+                                            {
+                                                $or: [
+                                                    {
+                                                        $ne: [
+                                                            "$org",
+                                                            {
+                                                                $arrayElemAt: [
+                                                                    "$enrollmentRecord.org",
+                                                                    0
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        $ne: [
+                                                            "$course",
+                                                            {
+                                                                $arrayElemAt: [
+                                                                    "$enrollmentRecord.course",
+                                                                    0
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        $ne: [
+                                                            "$trainee",
+                                                            {
+                                                                $arrayElemAt: [
+                                                                    "$enrollmentRecord.trainee",
+                                                                    0
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        $and: [
+                                            {
+                                                $gt: [
+                                                    {
+                                                        $size: "$materialRecord"
+                                                    },
+                                                    0
+                                                ]
+                                            },
+                                            {
+                                                $or: [
+                                                    {
+                                                        $ne: [
+                                                            "$org",
+                                                            {
+                                                                $arrayElemAt: [
+                                                                    "$materialRecord.org",
+                                                                    0
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        $ne: [
+                                                            "$course",
+                                                            {
+                                                                $arrayElemAt: [
+                                                                    "$materialRecord.course",
+                                                                    0
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]),
+                countAggregation(AssessmentAttempt, [
+                    {
+                        $lookup: {
+                            from: Assessment.collection.name,
+                            localField: "assessment",
+                            foreignField: "_id",
+                            as: "assessmentRecord"
+                        }
+                    },
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    {
+                                        $gt: [{ $size: "$assessmentRecord" }, 0]
+                                    },
+                                    {
+                                        $or: [
+                                            {
+                                                $ne: [
+                                                    "$org",
+                                                    {
+                                                        $arrayElemAt: [
+                                                            "$assessmentRecord.org",
+                                                            0
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                $ne: [
+                                                    "$course",
+                                                    {
+                                                        $arrayElemAt: [
+                                                            "$assessmentRecord.course",
+                                                            0
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]),
+                countAggregation(Certificate, [
+                    {
+                        $lookup: {
+                            from: Enrollment.collection.name,
+                            let: {
+                                orgId: "$org",
+                                courseId: "$course",
+                                traineeId: "$trainee",
+                                curriculumVersion: "$curriculumVersion"
+                            },
+                            pipeline: [
+                                {
+                                    $match: {
+                                        $expr: {
+                                            $and: [
+                                                { $eq: ["$org", "$$orgId"] },
+                                                {
+                                                    $eq: [
+                                                        "$course",
+                                                        "$$courseId"
+                                                    ]
+                                                },
+                                                {
+                                                    $eq: [
+                                                        "$trainee",
+                                                        "$$traineeId"
+                                                    ]
+                                                },
+                                                {
+                                                    $eq: [
+                                                        "$status",
+                                                        "completed"
+                                                    ]
+                                                },
+                                                {
+                                                    $eq: [
+                                                        "$curriculumVersion",
+                                                        "$$curriculumVersion"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    }
+                                },
+                                { $limit: 1 }
+                            ],
+                            as: "completedEnrollment"
+                        }
+                    },
+                    {
+                        $match: {
+                            completedEnrollment: { $eq: [] }
+                        }
+                    }
+                ])
+            ]);
+
+            return {
+                courseMaterialsWithTenantMismatch,
+                enrollmentsWithTenantMismatch,
+                progressWithTenantMismatch,
+                attemptsWithAssessmentMismatch,
+                certificatesWithoutCompletedEnrollment
+            };
         }
     );
 
@@ -526,6 +845,7 @@ async function relationshipAudit(curricula) {
             missingEligibleEnrollmentMaterialProgressRows: missingEligiblePairs,
             professionalDocumentsWithoutUser: orphanDocuments
         },
+        tenantIntegrity,
         curricula,
         note: "Progress coverage is evaluated per eligible enrollment-material pair within the same organization and course. Curriculum checks distinguish current and pinned seed coverage from legitimate historical versions."
     };
@@ -646,7 +966,11 @@ export async function auditDemoDataset({
                         collection: Model.collection.name,
                         count,
                         category,
-                        statuses
+                        statuses: statuses.counts,
+                        statusCoverage: {
+                            definedStates: statuses.definedStates,
+                            missingStates: statuses.missingStates
+                        }
                     });
 
                     console.log(

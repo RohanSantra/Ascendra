@@ -29,12 +29,17 @@ test("course content seeding preserves existing BSON material references, publis
         await import("../../../scripts/seed-course-content.js");
     const { COURSE_DOCUMENTS, courseContentObjectId } =
         await import("../../../scripts/lib/course-content-manifest.js");
+    const { demoSeedObjectId } =
+        await import("../../../scripts/lib/demo-seed-identities.js");
     const model = (name) => mongoose.model(name);
     const oid = () => new mongoose.Types.ObjectId();
     const dataset = "course-seed-regression";
-    const org = oid(),
+    const org = demoSeedObjectId(dataset, "organizations", "org-001"),
         trainer = oid(),
-        courses = [oid(), oid()];
+        courses = [
+            demoSeedObjectId(dataset, "courses", "org-001:course-1"),
+            demoSeedObjectId(dataset, "courses", "org-001:course-2")
+        ];
     const learners = [oid(), oid(), oid()];
     const oldMaterials = [oid(), oid()];
     const assessment = oid();
@@ -65,7 +70,7 @@ test("course content seeding preserves existing BSON material references, publis
     await model("Organization").collection.insertOne({
         _id: org,
         name: "Course Seed Organization",
-        slug: `demo-${dataset}-organization`,
+        slug: `demo-${dataset}-course-seed-organization-001`,
         status: "active",
         createdBy: trainer
     });

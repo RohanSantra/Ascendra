@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { demoSeedObjectId } from "../../../scripts/lib/demo-seed-identities.js";
 
 process.env.CLIENT_URL ||= "http://localhost:3000";
 process.env.MONGODB_URI ||= "mongodb://127.0.0.1:1/extended_seed_test_only";
@@ -61,7 +62,7 @@ async function runSeeder(platformEmail, apply = false) {
     );
 }
 
-test("extended seed copies hidden assessment answer keys, completes all fixture inserts and can resume safely", async () => {
+test("extended seed scopes owned courses, creates admission fixtures and does not certify status-only completions", async () => {
     const ids = Object.fromEntries(
         [
             "platform",
@@ -74,6 +75,22 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
             "enrollment"
         ].map((name) => [name, oid()])
     );
+    ids.admin = demoSeedObjectId(dataset, "users", "org-001:admin");
+    ids.trainer = demoSeedObjectId(dataset, "users", "org-001:trainer-001");
+    ids.trainee = demoSeedObjectId(dataset, "users", "org-001:trainee-0001");
+    ids.org = demoSeedObjectId(dataset, "organizations", "org-001");
+    ids.course = demoSeedObjectId(dataset, "courses", "org-001:course-1");
+    ids.invitationCourse = demoSeedObjectId(
+        dataset,
+        "courses",
+        "org-001:course-2"
+    );
+    const traineeIds = [
+        ids.trainee,
+        ...["0002", "0003", "0004", "0005", "0006"].map((index) =>
+            demoSeedObjectId(dataset, "users", `org-001:trainee-${index}`)
+        )
+    ];
     const now = new Date();
     const platformEmail = "platform@seed-regression.test";
 
@@ -89,11 +106,19 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
             platformPermissions: ["manage_administrators"],
             status: "active"
         },
-        ...["admin", "trainer", "trainee"].map((role) => ({
+        ...["admin", "trainer"].map((role) => ({
             _id: ids[role],
             firstName: "Demo",
             lastName: role,
             email: `${role}@${dataset}.test`,
+            platformRole: "user",
+            status: "active"
+        })),
+        ...traineeIds.map((id, index) => ({
+            _id: id,
+            firstName: "Demo",
+            lastName: `trainee-${index + 1}`,
+            email: `trainee-${index + 1}@${dataset}.test`,
             platformRole: "user",
             status: "active"
         }))
@@ -101,14 +126,14 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
     await model("Organization").collection.insertOne({
         _id: ids.org,
         name: "Seed Regression Organization",
-        slug: `demo-${dataset}-organization`,
+        slug: `demo-${dataset}-seed-regression-organization-001`,
         status: "active",
         createdBy: ids.admin,
         createdAt: now,
         updatedAt: now
     });
-    await model("OrganizationMembership").collection.insertMany(
-        ["admin", "trainer", "trainee"].map((role) => ({
+    await model("OrganizationMembership").collection.insertMany([
+        ...["admin", "trainer"].map((role) => ({
             _id: oid(),
             org: ids.org,
             user: ids[role],
@@ -121,19 +146,58 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
             endedAt: null,
             createdAt: now,
             updatedAt: now
+        })),
+        ...traineeIds.map((user) => ({
+            _id: oid(),
+            org: ids.org,
+            user,
+            role: "trainee",
+            status: "approved",
+            requestedAt: now,
+            approvedAt: now,
+            approvedBy: ids.admin,
+            joinedAt: now,
+            endedAt: null,
+            createdAt: now,
+            updatedAt: now
         }))
-    );
+    ]);
     await model("Course").collection.insertOne({
         _id: ids.course,
         org: ids.org,
         trainer: ids.trainer,
         title: "Seed Regression Course",
         status: "published",
+        enrollmentMode: "approval_required",
         startDate: now,
         endDate: new Date(now.getTime() + 86400000),
         createdAt: now,
         updatedAt: now
     });
+    await model("Course").collection.insertMany([
+        {
+            _id: ids.invitationCourse,
+            org: ids.org,
+            trainer: ids.trainer,
+            title: "Seed Invitation Course",
+            status: "published",
+            enrollmentMode: "invitation_only",
+            startDate: now,
+            endDate: new Date(now.getTime() + 86400000),
+            createdAt: now,
+            updatedAt: now
+        },
+        {
+            _id: oid(),
+            org: ids.org,
+            trainer: ids.trainer,
+            title: "Manually created course in demo tenant",
+            status: "published",
+            enrollmentMode: "approval_required",
+            createdAt: now,
+            updatedAt: now
+        }
+    ]);
     await model("Enrollment").collection.insertOne({
         _id: ids.enrollment,
         org: ids.org,
@@ -142,6 +206,16 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
         status: "completed",
         enrolledAt: now,
         completedAt: now,
+        createdAt: now,
+        updatedAt: now
+    });
+    await model("Enrollment").collection.insertOne({
+        _id: oid(),
+        org: ids.org,
+        course: ids.invitationCourse,
+        trainee: traineeIds[1],
+        status: "in_progress",
+        enrolledAt: now,
         createdAt: now,
         updatedAt: now
     });
@@ -194,10 +268,32 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
     await new (model("QuestionBankQuestion"))(bank).validate();
     assert.equal(
         await model("Certificate").countDocuments({ course: ids.course }),
-        1
+        0,
+        "completion status alone must not generate a certificate"
     );
-    const certificate = await model("Certificate").findOne({ course: ids.course }).lean();
-    assert.match(certificate.verificationRef, /^[a-f0-9]{40}$/);
+    assert.deepEqual(
+        (
+            await model("CourseEnrollmentRequest")
+                .find({ course: ids.course })
+                .distinct("status")
+        ).sort(),
+        ["approved", "cancelled", "pending", "rejected", "resolved"]
+    );
+    assert.deepEqual(
+        (
+            await model("CourseEnrollmentInvitation")
+                .find({ course: ids.invitationCourse })
+                .distinct("status")
+        ).sort(),
+        ["accepted", "cancelled", "declined", "pending", "resolved", "revoked"]
+    );
+    assert.equal(
+        await model("CourseEnrollmentRequest").countDocuments({
+            course: { $nin: [ids.course] }
+        }),
+        0,
+        "the extended stage must not seed manually created courses"
+    );
     assert.equal(
         await model("QuestionnaireResponse").countDocuments({
             course: ids.course
@@ -211,10 +307,6 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
     assert.ok(settings.createdAt instanceof Date);
     assert.ok(settings.updatedAt instanceof Date);
 
-    // Simulate a certificate created by the older seeder. Resuming must not
-    // replace an immutable public link already embedded in downloaded PDFs.
-    const legacyReference = "ABCDEF0123456789ABCDEF01";
-    await model("Certificate").collection.updateOne({ _id: certificate._id }, { $set: { verificationRef: legacyReference } });
     const repeated = await runSeeder(platformEmail, true);
     assert.match(repeated.stdout, /Extended demo seeding completed\./);
     assert.equal(
@@ -225,10 +317,9 @@ test("extended seed copies hidden assessment answer keys, completes all fixture 
     );
     assert.equal(
         await model("Certificate").countDocuments({ course: ids.course }),
-        1
+        0
     );
     assert.equal(await model("Session").countDocuments({ isActive: true }), 0);
-    assert.equal((await model("Certificate").findById(certificate._id).lean()).verificationRef, legacyReference);
     assert.deepEqual(
         await model("PlatformSettings").findOne({ key: "platform" }).lean(),
         settings

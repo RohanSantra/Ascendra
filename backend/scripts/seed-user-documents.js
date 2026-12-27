@@ -32,6 +32,10 @@ import {
     uploadAuthenticatedSeedAsset
 } from "./lib/seed-assets.js";
 import { formatSeedError } from "./lib/seed-error.js";
+import {
+    isDemoSeedCoreUser,
+    isDemoSeedOrganization
+} from "./lib/demo-seed-identities.js";
 
 const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
 const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -245,13 +249,30 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
             slug: new RegExp(`^demo-${escaped}-`),
             status: "active"
         })
-            .select("_id")
-            .lean();
+            .select("_id slug")
+            .lean()
+            .then((rows) =>
+                rows.filter((organization) =>
+                    isDemoSeedOrganization(options.dataset, organization)
+                )
+            );
         const memberships = await OrganizationMembership.find({
             org: { $in: organizations.map((item) => item._id) }
         })
-            .select("user role")
-            .lean();
+            .select("org user role")
+            .lean()
+            .then((rows) =>
+                rows.filter((membership) => {
+                    const organization = organizations.find(
+                        (item) => String(item._id) === String(membership.org)
+                    );
+                    return isDemoSeedCoreUser(
+                        options.dataset,
+                        organization,
+                        membership.user
+                    );
+                })
+            );
 
         const rolesByUser = new Map();
         for (const membership of memberships) {

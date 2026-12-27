@@ -44,9 +44,13 @@ import {
 import Organization from "../src/modules/organizations/organization.model.js";
 import Course from "../src/modules/courses/course.model.js";
 import Enrollment from "../src/modules/enrollments/enrollment.model.js";
+import OrganizationMembership from "../src/modules/organizationMemberships/organizationMembership.model.js";
+import Certificate from "../src/modules/certifications/certificate.model.js";
 import CourseMaterial from "../src/modules/courseMaterials/courseMaterial.model.js";
 import LearningProgress from "../src/modules/learningProgress/learningProgress.model.js";
 import { CurriculumSnapshot } from "../src/modules/courses/curriculum/courseCurriculum.model.js";
+import { getCompletion } from "../src/modules/courses/completion/courseCompletion.service.js";
+import { issueCertificate } from "../src/modules/certifications/certificate.service.js";
 
 import { reconcileCourseContentCurriculum } from "./lib/reconcile-course-content-curriculum.js";
 
@@ -54,6 +58,10 @@ import { ELIGIBLE_ENROLLMENT_STATUSES } from "./lib/course-curriculum-integrity.
 
 import { verifyCourseMaterialResource } from "../src/modules/courseMaterials/courseMaterial.storage.js";
 import { courseMaterialType, listSeedAssets } from "./lib/seed-assets.js";
+import {
+    isDemoSeedCourse,
+    isDemoSeedOrganization
+} from "./lib/demo-seed-identities.js";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = path.resolve(SCRIPT_DIR, "..");
@@ -809,6 +817,74 @@ function createProgress({
     };
 }
 
+async function issueEligibleCertificates(courses, enrollmentsByCourse) {
+    const totals = { issued: 0, existing: 0, ineligible: 0 };
+    const adminByOrganization = new Map();
+
+    for (const course of courses) {
+        if (course.status !== "published" || !course.curriculumEnabled) {
+            continue;
+        }
+        const completedEnrollments = (
+            enrollmentsByCourse.get(String(course._id)) ?? []
+        ).filter((enrollment) => enrollment.status === "completed");
+
+        for (const enrollment of completedEnrollments) {
+            const orgId = String(course.org);
+            const courseId = String(course._id);
+            const learnerContext = {
+                orgId,
+                courseId,
+                userId: String(enrollment.trainee),
+                role: "trainee"
+            };
+            const completion = await getCompletion(learnerContext);
+            if (!completion.eligible || !completion.certificationEnabled) {
+                totals.ineligible += 1;
+                continue;
+            }
+
+            let admin = adminByOrganization.get(orgId);
+            if (!admin) {
+                admin = await OrganizationMembership.findOne({
+                    org: course.org,
+                    role: "admin",
+                    status: "approved",
+                    endedAt: null
+                })
+                    .select("user")
+                    .lean();
+                adminByOrganization.set(orgId, admin);
+            }
+            if (!admin?.user) {
+                throw new Error(
+                    `Cannot issue an eligible demo certificate for course ${courseId}: no active organization administrator membership exists.`
+                );
+            }
+
+            const existingCertificate = await Certificate.exists({
+                org: course.org,
+                course: course._id,
+                trainee: enrollment.trainee
+            });
+            await issueCertificate(
+                {
+                    orgId,
+                    courseId,
+                    userId: String(admin.user),
+                    role: "admin"
+                },
+                { courseId, traineeId: String(enrollment.trainee) },
+                { sendEmail: false }
+            );
+            if (existingCertificate) totals.existing += 1;
+            else totals.issued += 1;
+        }
+    }
+
+    return totals;
+}
+
 /**
  * Processes one course and persists its records before continuing.
  *
@@ -1246,8 +1322,13 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
             slug: new RegExp(`^${escapedPrefix}`),
             status: "active"
         })
-            .select("_id")
-            .lean();
+            .select("_id slug")
+            .lean()
+            .then((rows) =>
+                rows.filter((organization) =>
+                    isDemoSeedOrganization(options.dataset, organization)
+                )
+            );
 
         const orgIds = organizations.map((item) => item._id);
 
@@ -1256,7 +1337,19 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
             status: { $ne: "cancelled" }
         })
             .sort({ org: 1, _id: 1 })
-            .lean();
+            .lean()
+            .then((rows) =>
+                rows.filter((course) => {
+                    const organization = organizations.find(
+                        (item) => String(item._id) === String(course.org)
+                    );
+                    return isDemoSeedCourse(
+                        options.dataset,
+                        organization,
+                        course._id
+                    );
+                })
+            );
 
         const skippedCourses = allCourses.slice(0, options.skipCourses);
 
@@ -1291,7 +1384,7 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
                 ({ course }) => !completedCourseIds.has(String(course._id))
             );
         const coursesToProcess = courseEntries.map(({ course }) => course);
-        const courseIds = coursesToProcess.map((course) => course._id);
+        const courseIds = courses.map((course) => course._id);
 
         const enrollments = await Enrollment.find({
             org: { $in: orgIds },
@@ -1391,30 +1484,23 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
 
         if (!coursesToProcess.length) {
             console.log(
-                "\nResume checkpoint already contains every selected course. No Cloudinary inventory calls or writes are needed."
+                "\nResume checkpoint already contains every selected course. Course files need no work; completion eligibility will still be checked."
             );
-            return {
-                mode: "apply",
-                runId,
-                dataset: options.dataset,
-                database: databaseName,
-                selectedCourses: courses.length,
-                processedCourses: 0,
-                resumedCourses: completedCourseIds.size
-            };
         }
 
-        if (!options.upload) {
+        if (coursesToProcess.length && !options.upload) {
             throw new Error(
                 "Course content writes require --upload because CourseMaterial requires verified external assets."
             );
         }
 
-        configureCloudinary();
+        if (coursesToProcess.length) configureCloudinary();
 
         // Build the Cloudinary inventory once before processing courses.
         // A failed or incomplete inventory aborts before any course writes.
-        const inventory = await buildCloudinaryInventory();
+        const inventory = coursesToProcess.length
+            ? await buildCloudinaryInventory()
+            : new Map();
 
         const now = new Date();
 
@@ -1535,6 +1621,11 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
             }
         }
 
+        const certificateTotals = await issueEligibleCertificates(
+            courses,
+            enrollmentsByCourse
+        );
+
         const processedCourseIds = outcomes
             .filter((item) => !item.skipped)
             .map((item) => item.courseId);
@@ -1638,6 +1729,7 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
                 pinsModified: sum("enrollmentsPinned"),
                 alreadyPinned: sum("enrollmentsAlreadyPinned")
             },
+            certificates: certificateTotals,
 
             courses: outcomes
         };
@@ -1674,6 +1766,9 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
 
         console.log(
             `Enrollment pins modified: ${summary.enrollments.pinsModified}; already correct: ${summary.enrollments.alreadyPinned}`
+        );
+        console.log(
+            `Eligible certificates issued: ${certificateTotals.issued}; already present: ${certificateTotals.existing}; completion-ineligible: ${certificateTotals.ineligible}`
         );
 
         console.log(

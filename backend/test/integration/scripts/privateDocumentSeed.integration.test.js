@@ -6,6 +6,7 @@ import { extname } from "node:path";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { v2 as cloudinary } from "cloudinary";
+import { demoSeedObjectId } from "../../../scripts/lib/demo-seed-identities.js";
 
 test("private PDF seeding checkpoints verified records across quota failures and resumes without rereading completed assets", async (t) => {
     const replicaSet = await MongoMemoryReplSet.create({
@@ -31,10 +32,26 @@ test("private PDF seeding checkpoints verified records across quota failures and
         await import("../../../scripts/seed-demo-documents.js");
     const model = (name) => mongoose.model(name);
     const oid = () => new mongoose.Types.ObjectId();
-    const org = oid();
-    const trainers = [oid(), oid()];
-    const applicants = [oid(), oid()];
-    const applications = [oid(), oid()];
+    const dataset = "private-seed";
+    const org = demoSeedObjectId(dataset, "organizations", "org-001");
+    const trainers = ["001", "002"].map((index) =>
+        demoSeedObjectId(dataset, "users", `org-001:trainer-${index}`)
+    );
+    const applicationKeys = ["pending", "pending-5"];
+    const applicants = applicationKeys.map((statusKey) =>
+        demoSeedObjectId(
+            dataset,
+            "applicant-user",
+            `${String(org)}:${statusKey}`
+        )
+    );
+    const applications = applicationKeys.map((statusKey) =>
+        demoSeedObjectId(
+            dataset,
+            "application-organization",
+            `${String(org)}:${statusKey}`
+        )
+    );
     const memberships = [oid(), oid()];
     await mongoose.connect(uri);
     await model("User").collection.insertMany(
@@ -50,7 +67,7 @@ test("private PDF seeding checkpoints verified records across quota failures and
     await model("Organization").collection.insertMany([
         {
             _id: org,
-            slug: "demo-private-seed-active",
+            slug: "demo-private-seed-active-001",
             name: "Demo organization",
             status: "active"
         },
@@ -113,7 +130,7 @@ test("private PDF seeding checkpoints verified records across quota failures and
     t.mock.method(console, "log", (...args) => output.push(args.join(" ")));
     const args = [
         "--dataset",
-        "private-seed",
+        dataset,
         "--apply",
         "--upload",
         "--confirm-db",

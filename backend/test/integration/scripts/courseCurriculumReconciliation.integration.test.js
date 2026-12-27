@@ -17,6 +17,8 @@ const { auditCourseCurricula } =
     await import("../../../scripts/lib/course-curriculum-integrity.js");
 const { courseContentObjectId } =
     await import("../../../scripts/lib/course-content-manifest.js");
+const { demoSeedObjectId } =
+    await import("../../../scripts/lib/demo-seed-identities.js");
 const { auditDemoDataset, parseAuditArgs } =
     await import("../../../scripts/audit-demo-dataset.js");
 const model = (name) => mongoose.model(name);
@@ -62,9 +64,9 @@ async function fixture({
     withDraft = true
 } = {}) {
     const f = {
-        org: oid(),
+        org: demoSeedObjectId(dataset, "organizations", "org-001"),
         otherOrg: oid(),
-        course: oid(),
+        course: demoSeedObjectId(dataset, "courses", "org-001:course-1"),
         otherCourse: oid(),
         trainer: oid(),
         oldMaterial: oid(),
@@ -84,7 +86,7 @@ async function fixture({
     };
     await model("Organization").collection.insertOne({
         _id: f.org,
-        slug: `demo-${dataset}-organization`,
+        slug: `demo-${dataset}-reconciliation-organization-001`,
         name: "Demo",
         status: "active"
     });

@@ -196,6 +196,30 @@ test("completion and certificates require real lesson progress, issuance is idem
     assert.equal((await issueCertificate(f.learn, { courseId: String(f.course) })).status, "revoked");
 });
 
+test("certificate issuance can suppress email delivery for synthetic seed workflows", async () => {
+    const f = await fixture();
+    await saveCurriculum(f.manage, { expectedRevision: 0, content: f.content });
+    await publishCurriculum(f.manage, 1);
+    await LearningProgress.collection.insertOne({
+        org: f.org,
+        course: f.course,
+        trainee: f.trainee,
+        material: f.material,
+        status: "completed"
+    });
+
+    const certificate = await issueCertificate(
+        f.organizationAdmin,
+        { courseId: String(f.course), traineeId: String(f.trainee) },
+        { sendEmail: false }
+    );
+    const delivery = await NotificationDelivery.findOne({
+        eventKey: `certificate:${certificate._id}:issued`
+    }).lean();
+
+    assert.equal(delivery.sendEmail, false);
+});
+
 test("certificate generation requires an enrolled recipient and an organization-owned course", async () => {
     const f = await fixture();
     const unenrolled = oid(), foreignCourse = oid();

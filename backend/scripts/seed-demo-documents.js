@@ -44,6 +44,11 @@ import {
     uploadAuthenticatedSeedAsset
 } from "./lib/seed-assets.js";
 import { withProviderReadRetry } from "./lib/provider-retry.js";
+import {
+    isDemoSeedApplication,
+    isDemoSeedCoreUser,
+    isDemoSeedOrganization
+} from "./lib/demo-seed-identities.js";
 
 const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
 const PROFESSIONAL_ASSET_DIR = path.join(
@@ -408,15 +413,34 @@ Dry-run is the default. External uploads require both --apply and --upload.
         const coreOrgRegex = new RegExp(`^demo-${escapedDataset}-`);
         const applicationRegex = new RegExp(`^application-${escapedDataset}-`);
 
-        const [coreOrganizations, applicationOrganizations] = await Promise.all(
-            [
+        const [coreOrganizationRows, applicationOrganizationRows] =
+            await Promise.all([
                 Organization.find({ slug: coreOrgRegex, status: "active" })
                     .select("_id slug name")
                     .lean(),
                 Organization.find({ slug: applicationRegex })
                     .select("_id slug name status createdBy")
                     .lean()
-            ]
+            ]);
+
+        const coreOrganizations = coreOrganizationRows.filter((organization) =>
+            isDemoSeedOrganization(options.dataset, organization)
+        );
+        const coreOrganizationById = new Map(
+            coreOrganizations.map((organization) => [
+                String(organization._id),
+                organization
+            ])
+        );
+        const applicationOrganizations = applicationOrganizationRows.filter(
+            (organization) =>
+                [...coreOrganizationById.values()].some((coreOrganization) =>
+                    isDemoSeedApplication(
+                        options.dataset,
+                        coreOrganization._id,
+                        organization._id
+                    )
+                )
         );
 
         applicationOrganizations.sort((left, right) =>
@@ -429,7 +453,16 @@ Dry-run is the default. External uploads require both --apply and --upload.
         })
             .select("_id org user status applicationDocuments")
             .sort({ org: 1, _id: 1 })
-            .lean();
+            .lean()
+            .then((rows) =>
+                rows.filter((membership) =>
+                    isDemoSeedCoreUser(
+                        options.dataset,
+                        coreOrganizationById.get(String(membership.org)),
+                        membership.user
+                    )
+                )
+            );
 
         const selectedTrainerMemberships =
             options.maxTrainers === 0
@@ -447,7 +480,16 @@ Dry-run is the default. External uploads require both --apply and --upload.
         })
             .select("_id org user file")
             .sort({ org: 1, _id: 1 })
-            .lean();
+            .lean()
+            .then((rows) =>
+                rows.filter((evidence) =>
+                    isDemoSeedCoreUser(
+                        options.dataset,
+                        coreOrganizationById.get(String(evidence.org)),
+                        evidence.user
+                    )
+                )
+            );
         const evidenceByTrainer = new Map();
         for (const evidence of evidenceRows) {
             const trainerId = String(evidence.user);

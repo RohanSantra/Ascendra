@@ -13,6 +13,10 @@ import Enrollment from "../../src/modules/enrollments/enrollment.model.js";
 import Organization from "../../src/modules/organizations/organization.model.js";
 import Assessment from "../../src/modules/assessments/assessment/assessment.model.js";
 import { courseSeedMaterialIds } from "./course-content-manifest.js";
+import {
+    isDemoSeedCourse,
+    isDemoSeedOrganization
+} from "./demo-seed-identities.js";
 
 /** Enrollment states covered by content seeding, excluding withdrawn history. */
 export const ELIGIBLE_ENROLLMENT_STATUSES = [
@@ -98,20 +102,32 @@ export async function auditCourseCurricula({
         slug: new RegExp(`^${prefix}`),
         status: "active"
     })
-        .select("_id")
+        .select("_id slug")
         .lean();
+    const seededOrganizations = organizations.filter((organization) =>
+        isDemoSeedOrganization(dataset, organization)
+    );
 
     let query = Course.find({
-        org: { $in: organizations.map((item) => item._id) },
+        org: { $in: seededOrganizations.map((item) => item._id) },
         status: { $ne: "cancelled" },
         ...(courseIds && { _id: { $in: courseIds } })
     })
         .select("_id org title status")
         .sort({ org: 1, _id: 1 });
 
-    if (maxCourses > 0) query = query.limit(maxCourses);
-
-    const courses = await query.lean();
+    const seededCourses = (await query.lean()).filter((course) =>
+        isDemoSeedCourse(
+            dataset,
+            seededOrganizations.find(
+                (organization) =>
+                    String(organization._id) === String(course.org)
+            ),
+            course._id
+        )
+    );
+    const courses =
+        maxCourses > 0 ? seededCourses.slice(0, maxCourses) : seededCourses;
     const ids = courses.map((item) => item._id);
 
     const [materials, drafts, snapshots, enrollments] = await Promise.all([
