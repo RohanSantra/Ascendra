@@ -55,7 +55,7 @@
     "learning-management",
     "multi-tenant"
   ],
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
