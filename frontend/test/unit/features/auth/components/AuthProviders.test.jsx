@@ -37,6 +37,9 @@ test("waits for Google's reCAPTCHA callback and renders a fresh widget after res
   await act(async () => window[callback]());
   const [firstWidget, options] = grecaptcha.render.mock.calls[0];
   expect(options.sitekey).toBe("test-site-key");
+  expect(
+    screen.getByRole("group", { name: "Security check" })
+  ).toHaveTextContent("required to protect your account");
   options.callback("captcha-token");
   expect(onToken).toHaveBeenLastCalledWith("captcha-token");
 

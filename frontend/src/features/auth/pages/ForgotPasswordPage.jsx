@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button.jsx";
 import { forgotPassword } from "../api/auth.api.js";
 import { forgotPasswordSchema } from "../schemas/auth.schema.js";
 import { getAuthContext } from "../utils/authContext.js";
+import { getAuthErrorMessage } from "../utils/authFeedback.js";
 
 /** Recovery keeps the chosen path and never reveals whether an email address exists. */
 export function ForgotPasswordPage() {
@@ -40,11 +41,7 @@ export function ForgotPasswordPage() {
       });
       setSubmitted(true);
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "Reset instructions could not be requested. Please try again."
-      );
+      setError(getAuthErrorMessage(failure, "forgot"));
     } finally {
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);

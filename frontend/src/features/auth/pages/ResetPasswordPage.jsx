@@ -13,6 +13,7 @@ import {
   resetPasswordSchema
 } from "../schemas/auth.schema.js";
 import { getAuthContext } from "../utils/authContext.js";
+import { getAuthErrorMessage } from "../utils/authFeedback.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
 import { queryClient } from "@/lib/query/queryClient.js";
@@ -47,11 +48,7 @@ export function ResetPasswordPage() {
         state: { from: context.from, passwordReset: true }
       });
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "This reset link could not be used. Request a new link and try again."
-      );
+      setError(getAuthErrorMessage(failure, "reset"));
     }
   }
   return (

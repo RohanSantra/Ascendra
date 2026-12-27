@@ -125,7 +125,11 @@ describe("RegisterPage account handoff", () => {
     });
   });
   it("keeps the verification step open when account completion fails", async () => {
-    verifyRegistration.mockRejectedValue(new Error("Connection interrupted"));
+    verifyRegistration.mockRejectedValue({
+      code: "UNKNOWN_ERROR",
+      cause: { code: "ERR_NETWORK" },
+      message: "private connection diagnostics"
+    });
     setup("/register");
     submit();
     fireEvent.change(await screen.findByLabelText("Email verification code"), {
@@ -135,7 +139,7 @@ describe("RegisterPage account handoff", () => {
       screen.getByRole("button", { name: "Verify and create account" })
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Connection interrupted"
+      "Unable to reach Ascendra. Check your connection and try again."
     );
     expect(
       screen.getByLabelText("Email verification code")
@@ -145,13 +149,14 @@ describe("RegisterPage account handoff", () => {
     expect(useAuthStore.getState().status).toBe("anonymous");
   });
   it("keeps duplicate-account errors actionable and does not attempt sign-in with a failed registration", async () => {
-    registerAccount.mockRejectedValue(
-      new Error("This email is already registered.")
-    );
+    registerAccount.mockRejectedValue({
+      code: "USER_EMAIL_ALREADY_EXISTS",
+      message: "An account with this email address already exists."
+    });
     setup();
     submit();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This email is already registered."
+      "An account with this email may already exist. Try signing in or resetting your password."
     );
     expect(verifyRegistration).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link", { name: "Sign in", exact: true }));

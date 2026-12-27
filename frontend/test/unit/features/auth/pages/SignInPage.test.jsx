@@ -157,7 +157,10 @@ describe("SignInPage", () => {
   });
 
   it("displays an authentication error when login fails", async () => {
-    login.mockRejectedValue(new Error("Invalid email or password."));
+    login.mockRejectedValue({
+      code: "INVALID_CREDENTIALS",
+      message: "Invalid email or password."
+    });
 
     renderSignInPage();
 
@@ -172,7 +175,7 @@ describe("SignInPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Invalid email or password."
+      "The email address or password is incorrect."
     );
 
     expect(useAuthStore.getState().status).toBe("anonymous");

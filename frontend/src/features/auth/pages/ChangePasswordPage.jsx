@@ -28,6 +28,7 @@ import {
 import { Card } from "@/components/ui/Card.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
+import { getAuthErrorMessage } from "../utils/authFeedback.js";
 
 /**
  * Authenticated account password management.
@@ -121,9 +122,7 @@ export function ChangePasswordPage() {
     try {
       await updatePassword(values);
     } catch (error) {
-      setSubmissionError(
-        error?.message || "Unable to change your password. Please try again."
-      );
+      setSubmissionError(getAuthErrorMessage(error, "passwordChange"));
     }
   }
 
@@ -135,7 +134,7 @@ export function ChangePasswordPage() {
       setSetupStatus("sent");
     } catch (error) {
       setSetupStatus("idle");
-      setSubmissionError(error.message || "Unable to send a setup link.");
+      setSubmissionError(getAuthErrorMessage(error, "passwordSetup"));
     }
   }
 
@@ -147,9 +146,7 @@ export function ChangePasswordPage() {
       setVerificationStatus("sent");
     } catch (error) {
       setVerificationStatus("idle");
-      setSubmissionError(
-        error.message || "Unable to send a verification code."
-      );
+      setSubmissionError(getAuthErrorMessage(error, "passwordCode"));
     }
   }
 
@@ -162,9 +159,7 @@ export function ChangePasswordPage() {
       setVerificationStatus("verified");
     } catch (error) {
       setVerificationStatus("sent");
-      setSubmissionError(
-        error.message || "Unable to verify the password-change code."
-      );
+      setSubmissionError(getAuthErrorMessage(error, "passwordCodeVerify"));
     }
   }
 

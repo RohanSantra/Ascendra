@@ -1,6 +1,7 @@
 import { ErrorNotice } from "@/components/shared/ErrorNotice.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Eye, EyeOff } from "@/components/ui/icons.jsx";
@@ -13,6 +14,10 @@ import { Button } from "@/components/ui/Button.jsx";
 import { login, loginWithGoogle } from "../api/auth.api.js";
 import { signInSchema } from "../schemas/auth.schema.js";
 import { getAuthContext } from "../utils/authContext.js";
+import {
+  getAuthErrorMessage,
+  getAuthWelcomeMessage
+} from "../utils/authFeedback.js";
 import { queryClient } from "@/lib/query/queryClient.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
@@ -45,10 +50,11 @@ export function SignInPage() {
     import.meta.env.PROD || Boolean(import.meta.env.VITE_RECAPTCHA_V2_SITE_KEY);
   const captchaSatisfied = !captchaRequired || Boolean(captchaToken);
 
-  function completeSession(session) {
+  function completeSession(session, { returning = true } = {}) {
     queryClient.clear();
     useOrganizationStore.getState().clearSelectedOrganization();
     useAuthStore.getState().setSession(session);
+    toast.success(getAuthWelcomeMessage(session.user, returning));
     navigate(
       context.from ??
         (context.path ? `/workspace?start=${context.path}` : "/workspace"),
@@ -65,11 +71,7 @@ export function SignInPage() {
       });
       completeSession(session);
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "We couldn't sign you in. Check your details and try again."
-      );
+      setError(getAuthErrorMessage(failure, "signIn"));
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);
     }
@@ -90,11 +92,7 @@ export function SignInPage() {
         completeSession(session);
       }
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "We couldn't complete Google sign-in. Please try again."
-      );
+      setError(getAuthErrorMessage(failure, "google"));
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);
     } finally {
@@ -107,7 +105,9 @@ export function SignInPage() {
       <AuthExperience mode="register" path={context.path}>
         <SignupEmailVerification
           challenge={googleVerification}
-          onComplete={completeSession}
+          onComplete={(session) =>
+            completeSession(session, { returning: false })
+          }
           onBack={() => {
             setGoogleVerification(null);
             setCaptchaToken(null);
@@ -144,11 +144,6 @@ export function SignInPage() {
             resetKey={captchaRevision}
             disabled={googlePending || isSubmitting || !captchaSatisfied}
           />
-          {!captchaSatisfied ? (
-            <p className="text-muted-foreground text-xs">
-              Complete the human verification below to use Google.
-            </p>
-          ) : null}
           <div className="text-muted-foreground flex items-center gap-3 text-xs">
             <span className="bg-border h-px flex-1" />
             <span>or sign in with email</span>

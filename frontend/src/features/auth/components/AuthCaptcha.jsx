@@ -106,14 +106,56 @@ export function AuthCaptcha({ onToken, resetKey = 0 }) {
 
   if (!siteKey) {
     return import.meta.env.PROD ? (
-      <p role="alert" className="text-destructive text-sm leading-6">
-        Human verification is not configured for this deployment.
-      </p>
+      <section
+        role="group"
+        aria-labelledby="auth-captcha-title"
+        aria-describedby="auth-captcha-description"
+        className="min-w-0 space-y-2"
+      >
+        <div>
+          <p
+            id="auth-captcha-title"
+            className="text-foreground text-sm font-medium"
+          >
+            Security check
+          </p>
+          <p
+            id="auth-captcha-description"
+            className="text-muted-foreground text-xs leading-5"
+          >
+            This check is required to protect your account and prevent automated
+            requests.
+          </p>
+        </div>
+        <p role="alert" className="text-destructive text-sm leading-6">
+          Human verification is not configured for this deployment.
+        </p>
+      </section>
     ) : null;
   }
 
   return (
-    <div className="min-w-0 space-y-2" aria-label="Human verification">
+    <section
+      role="group"
+      aria-labelledby="auth-captcha-title"
+      aria-describedby="auth-captcha-description"
+      className="min-w-0 space-y-2"
+    >
+      <div>
+        <p
+          id="auth-captcha-title"
+          className="text-foreground text-sm font-medium"
+        >
+          Security check
+        </p>
+        <p
+          id="auth-captcha-description"
+          className="text-muted-foreground text-xs leading-5"
+        >
+          This check is required to protect your account and prevent automated
+          requests.
+        </p>
+      </div>
       <div
         ref={containerRef}
         className="min-h-[78px] max-w-full overflow-x-auto"
@@ -133,6 +175,6 @@ export function AuthCaptcha({ onToken, resetKey = 0 }) {
           </Button>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

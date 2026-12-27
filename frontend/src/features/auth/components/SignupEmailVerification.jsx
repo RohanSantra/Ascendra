@@ -4,6 +4,7 @@ import { ArrowRight, MailCheck } from "@/components/ui/icons.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { AuthField } from "./AuthField.jsx";
 import { resendRegistrationCode, verifyRegistration } from "../api/auth.api.js";
+import { getAuthErrorMessage } from "../utils/authFeedback.js";
 
 /** Completes an email or Google signup without storing the pending credentials. */
 export function SignupEmailVerification({
@@ -58,11 +59,7 @@ export function SignupEmailVerification({
       });
       onComplete(session);
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "We couldn’t verify the code."
-      );
+      setError(getAuthErrorMessage(failure, "verification"));
     } finally {
       setPending(null);
     }
@@ -84,10 +81,7 @@ export function SignupEmailVerification({
         setMessage("A new code was sent. Use the most recent email.");
       }
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          "We couldn’t send another code. Try again shortly."
-      );
+      setError(getAuthErrorMessage(failure, "registration"));
     } finally {
       setPending(null);
     }

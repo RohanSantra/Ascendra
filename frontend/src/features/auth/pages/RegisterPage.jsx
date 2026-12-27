@@ -1,6 +1,7 @@
 import { ErrorNotice } from "@/components/shared/ErrorNotice.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Eye, EyeOff } from "@/components/ui/icons.jsx";
@@ -16,6 +17,10 @@ import {
 } from "../api/auth.api.js";
 import { registerSchema } from "../schemas/auth.schema.js";
 import { getAuthContext } from "../utils/authContext.js";
+import {
+  getAuthErrorMessage,
+  getAuthWelcomeMessage
+} from "../utils/authFeedback.js";
 import { queryClient } from "@/lib/query/queryClient.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
@@ -62,6 +67,7 @@ export function RegisterPage() {
     queryClient.clear();
     useOrganizationStore.getState().clearSelectedOrganization();
     useAuthStore.getState().setSession(session);
+    toast.success(getAuthWelcomeMessage(session.user));
     navigate(
       context.from ??
         (context.path ? `/workspace?start=${context.path}` : "/workspace"),
@@ -85,11 +91,7 @@ export function RegisterPage() {
         completeSession(session);
       }
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "We couldn't complete Google sign-in. Please try again."
-      );
+      setError(getAuthErrorMessage(failure, "google"));
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);
     } finally {
@@ -119,11 +121,7 @@ export function RegisterPage() {
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);
     } catch (failure) {
-      setError(
-        failure.response?.data?.message ||
-          failure.message ||
-          "We couldn't send a verification code. Please try again."
-      );
+      setError(getAuthErrorMessage(failure, "registration"));
       setCaptchaToken(null);
       setCaptchaRevision((value) => value + 1);
     }
@@ -176,7 +174,7 @@ export function RegisterPage() {
                 disabled={googlePending || isSubmitting || !captchaSatisfied}
               />
               <p className="text-muted-foreground -mt-2 text-xs leading-5">
-                First time here? We?ll send a code to verify your email.
+                First time here? We’ll send a code to verify your email.
               </p>
               <div className="text-muted-foreground flex items-center gap-3 text-xs">
                 <span className="bg-border h-px flex-1" />
