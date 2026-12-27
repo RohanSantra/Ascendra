@@ -32,6 +32,36 @@ const DATASET_DEFAULT = "ascendra-demo-v1";
 const CHECKPOINT_VERSION = 1;
 const ESTIMATE_RANGE = "2-6 hours";
 const NETWORK_RETRY_DELAYS_MS = [5000, 15000, 30000, 60000, 120000];
+const PROFILE_PLANS = {
+    manual: {
+        organizations: 1,
+        trainees: 40,
+        trainers: 3,
+        requirements: 24,
+        courses: 8
+    },
+    small: {
+        organizations: 10,
+        trainees: 500,
+        trainers: 30,
+        requirements: 120,
+        courses: 80
+    },
+    standard: {
+        organizations: 20,
+        trainees: 1000,
+        trainers: 120,
+        requirements: 1200,
+        courses: 640
+    },
+    large: {
+        organizations: 20,
+        trainees: 4000,
+        trainers: 240,
+        requirements: 1200,
+        courses: 640
+    }
+};
 
 const STAGES = [
     {
@@ -45,20 +75,7 @@ const STAGES = [
         id: "core",
         title: "Organizations, members, courses, and learning records",
         script: "seed-demo-data.js",
-        args: [
-            "--orgs",
-            "20",
-            "--min-trainees",
-            "50",
-            "--max-trainees",
-            "50",
-            "--min-trainers",
-            "3",
-            "--max-trainers",
-            "3",
-            "--requirements-per-org",
-            "60"
-        ],
+        args: [],
         estimateMinutes: 12
     },
     {
@@ -121,6 +138,8 @@ function parseArgs(argv) {
         fresh: false,
         confirmDb: null,
         dataset: DATASET_DEFAULT,
+        profile: "standard",
+        datasetExplicit: false,
         maxProviderWaitHours: 12
     };
 
@@ -138,8 +157,12 @@ function parseArgs(argv) {
             }
             index += 1;
             if (token === "--confirm-db") options.confirmDb = value;
-            else if (token === "--dataset") options.dataset = value;
-            else if (token === "--max-provider-wait-hours") {
+            else if (token === "--dataset") {
+                options.dataset = value;
+                options.datasetExplicit = true;
+            } else if (token === "--profile") {
+                options.profile = value;
+            } else if (token === "--max-provider-wait-hours") {
                 options.maxProviderWaitHours = Number(value);
             } else {
                 throw new Error(`Unknown option: ${token}`);
@@ -151,6 +174,14 @@ function parseArgs(argv) {
 
     if (!/^[a-z0-9][a-z0-9._-]{2,50}$/i.test(options.dataset)) {
         throw new Error("--dataset must be a 3-51 character seed namespace.");
+    }
+    if (!Object.hasOwn(PROFILE_PLANS, options.profile)) {
+        throw new Error(
+            "--profile must be one of: manual, small, standard, large."
+        );
+    }
+    if (!options.datasetExplicit && options.profile !== "standard") {
+        options.dataset = `ascendra-${options.profile}-v1`;
     }
     if (
         !Number.isFinite(options.maxProviderWaitHours) ||
@@ -399,6 +430,9 @@ async function runChild(stage, options) {
     if (stage.id !== "bootstrap" && stage.id !== "audit") {
         args.push(...commonArgs);
     }
+    if (stage.id === "core") {
+        args.push("--profile", options.profile);
+    }
     if (stage.id === "audit") {
         args.push("--dataset", options.dataset);
     }
@@ -646,7 +680,7 @@ async function runStage(stage, options, checkpoint, checkpointPath) {
     }
 }
 
-function printPlan(checkpoint, checkpointPath) {
+function printPlan(checkpoint, checkpointPath, options) {
     const completed = new Set(
         STAGES.filter(
             (stage) => checkpoint?.stages?.[stage.id]?.status === "completed"
@@ -661,9 +695,11 @@ function printPlan(checkpoint, checkpointPath) {
     console.log("\nASCENDRA COMPLETE DEMO SEED PLAN");
     console.log("--------------------------------");
     console.log(`Dataset: ${checkpoint?.dataset ?? DATASET_DEFAULT}`);
+    console.log(`Profile: ${options.profile}`);
     console.log(`Database target: ${TARGET_DATABASE} (development only)`);
+    const profilePlan = PROFILE_PLANS[options.profile];
     console.log(
-        "Scope: 20 organizations; 1,000 trainees; 60 trainers; 1,200 requirements; 640 courses."
+        `Scope: ${profilePlan.organizations} organizations; ${profilePlan.trainees} trainees; ${profilePlan.trainers} trainers; ${profilePlan.requirements} requirements; ${profilePlan.courses} courses.`
     );
     console.log(
         "Course content: one source document and one video per non-cancelled course."
@@ -733,6 +769,7 @@ export async function seedAllDemoData(argv = process.argv.slice(2)) {
                 "  npm run seed:demo:plan\n" +
                 "  npm run seed:demo:all -- --apply --confirm-db ascendra_dev\n" +
                 "  npm run seed:demo:resume -- --apply --confirm-db ascendra_dev\n\n" +
+                "  --profile NAME               manual, small, standard, or large\n" +
                 "  --max-provider-wait-hours N  Pause up to N hours for an advertised quota reset (0-24, default 12)\n" +
                 "  --fresh                      Reset local progress markers only; use after clearing target data."
         );
@@ -746,7 +783,7 @@ export async function seedAllDemoData(argv = process.argv.slice(2)) {
         : await loadCheckpoint(checkpointPath, options.dataset);
 
     if (!options.apply || options.plan) {
-        printPlan(checkpoint, checkpointPath);
+        printPlan(checkpoint, checkpointPath, options);
         return checkpoint;
     }
 
