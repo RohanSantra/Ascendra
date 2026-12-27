@@ -27,6 +27,7 @@ cd backend
 npm ci
 Copy-Item .env.example .env
 # Set CLIENT_URL, MONGODB_URI, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET (plus SMTP/Cloudinary/Google/reCAPTCHA as needed)
+# For local demo seeding, also set DEMO_SEED_PASSWORD; see backend/scripts/README-seed-demo-data.md
 npm run dev
 ```
 

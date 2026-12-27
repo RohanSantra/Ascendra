@@ -15,6 +15,8 @@ import OrganizationMembership from "../src/modules/organizationMemberships/organ
 import Course from "../src/modules/courses/course.model.js";
 import Enrollment from "../src/modules/enrollments/enrollment.model.js";
 import {
+    DEMO_APPLICATION_STATUS_KEYS,
+    demoSeedApplicantUserId,
     isDemoSeedCoreUser,
     isDemoSeedCourse,
     isDemoSeedOrganization
@@ -58,7 +60,8 @@ export function renderManualTestGuide({
         "",
         `- Dataset: \`${dataset}\``,
         `- Generated: ${generatedAt}`,
-        "- Synthetic accounts use the locally configured `DEMO_SEED_PASSWORD`; it is not stored in this guide.",
+        "- All synthetic core and applicant accounts use the locally configured `DEMO_SEED_PASSWORD`; the password value is not stored in this guide.",
+        "- The platform administrator is not a demo account; use its separate `INITIAL_ADMIN_PASSWORD`.",
         "- Test only in a local or isolated development environment.",
         "",
         "## Organizations",
@@ -173,13 +176,23 @@ export async function generateManualTestGuide({
                 membership.user
             )
         );
+        const applicantUserIds = organizations.flatMap((organization) =>
+            DEMO_APPLICATION_STATUS_KEYS.map((statusKey) =>
+                demoSeedApplicantUserId(dataset, organization._id, statusKey)
+            )
+        );
         const users = await User.find({
-            _id: { $in: coreMemberships.map((membership) => membership.user) }
+            _id: {
+                $in: [
+                    ...coreMemberships.map((membership) => membership.user),
+                    ...applicantUserIds
+                ]
+            }
         })
             .select("firstName lastName email")
             .lean();
         const userById = new Map(users.map((user) => [String(user._id), user]));
-        const accounts = coreMemberships.flatMap((membership) => {
+        const memberAccounts = coreMemberships.flatMap((membership) => {
             const user = userById.get(String(membership.user));
             const organization = organizationById.get(String(membership.org));
             if (!user || !organization) return [];
@@ -192,6 +205,26 @@ export async function generateManualTestGuide({
                 }
             ];
         });
+        const applicationOrganizations = await Organization.find({
+            createdBy: { $in: applicantUserIds }
+        })
+            .select("name slug status createdBy")
+            .lean();
+        const applicantAccounts = applicationOrganizations.flatMap(
+            (application) => {
+                const user = userById.get(String(application.createdBy));
+                if (!user) return [];
+                return [
+                    {
+                        organization: application.name,
+                        role: `applicant (${application.status})`,
+                        name: `${user.firstName} ${user.lastName}`,
+                        email: user.email
+                    }
+                ];
+            }
+        );
+        const accounts = [...memberAccounts, ...applicantAccounts];
         const selectedCourses = candidateCourses.filter((course) =>
             isDemoSeedCourse(
                 dataset,

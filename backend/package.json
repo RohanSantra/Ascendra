@@ -38,6 +38,7 @@
     "seed:demo:resume": "node scripts/seed-all-demo-data.js --resume",
     "seed:demo:reset": "node scripts/reset-and-seed-demo-data.js",
     "seed:demo:manual-guide": "node scripts/generate-manual-test-guide.js",
+    "seed:demo:password": "node scripts/reset-demo-account-passwords.js",
     "email:setup:ethereal": "node scripts/setup-ethereal-email.js",
     "email:verify": "node scripts/verify-email.js"
   },

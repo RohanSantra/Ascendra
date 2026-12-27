@@ -509,7 +509,7 @@ Examples:
   node scripts/seed-demo-data.js --apply --confirm-db ascendra_dev
   node scripts/seed-demo-data.js --apply --confirm-db ascendra_dev --upload-files
 
-Applying records requires a locally configured DEMO_SEED_PASSWORD (15-72 UTF-8 bytes).
+Applying records requires a locally configured DEMO_SEED_PASSWORD (at least 15 characters and at most 72 UTF-8 bytes).
 `);
 }
 

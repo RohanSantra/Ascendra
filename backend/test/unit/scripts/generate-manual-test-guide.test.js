@@ -32,6 +32,12 @@ test("manual guide lists only useful account and scenario details, never credent
                 role: "trainee",
                 name: "Test Learner",
                 email: "learner@example.test"
+            },
+            {
+                organization: "Synthetic Academy Application",
+                role: "applicant (pending)",
+                name: "Demo Applicant",
+                email: "applicant@example.test"
             }
         ],
         courses: [
@@ -46,6 +52,8 @@ test("manual guide lists only useful account and scenario details, never credent
     });
 
     assert.match(guide, /learner@example\.test/);
+    assert.match(guide, /applicant@example\.test/);
+    assert.match(guide, /INITIAL_ADMIN_PASSWORD/);
     assert.match(guide, /approval_required/);
     assert.match(guide, /locally configured `DEMO_SEED_PASSWORD`/);
     assert.match(guide, /1 enrollment records/);

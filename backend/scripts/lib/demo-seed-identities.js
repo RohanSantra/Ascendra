@@ -6,6 +6,13 @@ const MAX_REQUIREMENTS_PER_ORGANIZATION = 200;
 const MAX_TRAINERS_PER_ORGANIZATION = 40;
 const MAX_TRAINEES_PER_ORGANIZATION = 200;
 const coreUserIdsByOrganization = new Map();
+export const DEMO_APPLICATION_STATUS_KEYS = Object.freeze([
+    "pending",
+    "rejected",
+    "suspended",
+    "deactivated",
+    "pending-5"
+]);
 
 export function demoSeedObjectId(dataset, collection, key) {
     return new mongoose.Types.ObjectId(
@@ -64,15 +71,16 @@ export function isDemoSeedCoreUser(dataset, organization, userId) {
     return userIds.has(String(userId));
 }
 
+export function demoSeedApplicantUserId(dataset, organizationId, statusKey) {
+    return demoSeedObjectId(
+        dataset,
+        "applicant-user",
+        `${String(organizationId)}:${statusKey}`
+    );
+}
+
 export function isDemoSeedApplication(dataset, organizationId, applicationId) {
-    const statuses = [
-        "pending",
-        "rejected",
-        "suspended",
-        "deactivated",
-        "pending-5"
-    ];
-    return statuses.some(
+    return DEMO_APPLICATION_STATUS_KEYS.some(
         (status) =>
             String(applicationId) ===
             String(

@@ -18,7 +18,19 @@ The reset preserves MongoDB collections and indexes, but deletes every document 
 
 The complete non-destructive pipeline runs bootstrap, core demo records, extended records, member documents/profile images, private organization/evidence documents, course materials/progress/curriculum snapshots, and a read-only audit in dependency order. It is sequential, uses deterministic records and reused source files, limits upload concurrency, and uses one paginated Cloudinary inventory per asset stage instead of a provider lookup for every file.
 
-Core seed profiles are `manual`, `small`, `standard`, and `large`. For a focused manual fixture set, seed a new namespace with `npm run seed:demo:core -- --profile manual --apply --confirm-db ascendra_dev`, then use the same `--dataset ascendra-manual-v1` for subsequent extended/document/content stages. Applying either core or extended records requires a locally configured `DEMO_SEED_PASSWORD` (15-72 UTF-8 bytes); it is never printed or written to generated guide files. The manual profile includes named open, approval-required, invitation-only, capacity-full, closed, and assessment-retry courses.
+Core seed profiles are `manual`, `small`, `standard`, and `large`. For a focused manual fixture set, seed a new namespace with `npm run seed:demo:core -- --profile manual --apply --confirm-db ascendra_dev`, then use the same `--dataset ascendra-manual-v1` for subsequent extended/document/content stages. Applying either core or extended records requires a locally configured `DEMO_SEED_PASSWORD` (at least 15 characters and at most 72 UTF-8 bytes); it is never printed or written to generated guide files. The manual profile includes named open, approval-required, invitation-only, capacity-full, closed, and assessment-retry courses.
+
+Set `DEMO_SEED_PASSWORD` once in ignored `backend/.env`. Core and extended seed stages use it for every generated organization administrator, trainer, trainee, and platform applicant. Seeders are additive, so rerunning them does not change passwords on accounts that already exist; use the password reconciliation command below to set all deterministic accounts in a dataset to the configured value. The value is never printed or written to the guide or manifest. Preview the accounts that would be reconciled:
+
+    npm run seed:demo:password -- --dataset ascendra-demo-v1
+
+Then replace password hashes only for deterministic demo accounts in the exact development database:
+
+    npm run seed:demo:password -- --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1
+
+The password reconciliation is dry-run by default, requires `NODE_ENV=development`, refuses databases other than `ascendra_dev`, and limits changes to deterministic organization-member and applicant accounts belonging to the selected dataset. It does not update the platform administrator or unrelated real accounts. On apply, it atomically changes the matching password hashes, revokes those users' active sessions, and removes their outstanding password-reset tokens.
+
+The platform administrator is an operator identity, not a demo account. Create it with `INITIAL_ADMIN_PASSWORD` via `npm run bootstrap`; it is intentionally excluded from the shared demo password and password reconciliation. Keep that credential separate from `DEMO_SEED_PASSWORD`.
 
 The extended stage adds policy-appropriate request and invitation history for seeded courses. Certificate records are issued later by the course-content stage only after the application's completion service confirms the published curriculum, required material progress, and passing evaluated attempts. A completed enrollment status alone is not certificate eligibility.
 
@@ -55,6 +67,8 @@ Cloudinary inventory reads retry transient errors, honor `Retry-After` and Cloud
 - `npm run seed:demo:resume` — explicitly resume the full pipeline checkpoint.
 - `npm run seed:demo:plan` — read-only full-pipeline estimate.
 - `npm run seed:demo:manual-guide -- --dataset ascendra-demo-v1` — generate ignored local `manual-testing` guide and JSON manifest from seeded users, courses, and enrollments.
+- `npm run seed:demo:password -- --dataset ascendra-demo-v1` — dry-run password reconciliation for deterministic organization-member and applicant accounts.
+- `npm run seed:demo:password -- --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1` — set those accounts to `DEMO_SEED_PASSWORD`.
 - `npm run audit:demo` — read-only database audit.
 - `npm run seed:demo:reset` — guarded destructive reset and full rebuild.
 - `npm run email:setup:ethereal` — create a local Ethereal test account and store credentials only in ignored `backend/.env`.

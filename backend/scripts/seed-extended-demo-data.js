@@ -76,6 +76,8 @@ import PlatformSettings from "../src/modules/settings/platformSettings.model.js"
 import GovernanceGuard from "../src/modules/users/administration/governanceGuard.model.js";
 import { SEED_ASSET_ROOT } from "./lib/seed-assets.js";
 import {
+    DEMO_APPLICATION_STATUS_KEYS,
+    demoSeedApplicantUserId,
     isDemoSeedCourse,
     isDemoSeedOrganization
 } from "./lib/demo-seed-identities.js";
@@ -630,13 +632,9 @@ async function main() {
          */
         // Five application records let the private document seeder exercise
         // every application-file format from the local synthetic asset set.
-        const applicationStatuses = [
-            "pending",
-            "rejected",
-            "suspended",
-            "deactivated",
-            "pending"
-        ];
+        const applicationStatuses = DEMO_APPLICATION_STATUS_KEYS.map(
+            (statusKey) => statusKey.replace(/-\d+$/, "")
+        );
         for (const org of organizations) {
             for (
                 let statusIndex = 0;
@@ -653,10 +651,10 @@ async function main() {
                         ? `${status}-${statusIndex + 1}`
                         : status;
                 const key = `${String(org._id)}:${statusKey}`;
-                const applicantId = stableObjectId(
+                const applicantId = demoSeedApplicantUserId(
                     options.dataset,
-                    "applicant-user",
-                    key
+                    org._id,
+                    statusKey
                 );
                 const applicantName = `Demo Applicant ${statusIndex + 1}`;
                 const applicantEmail =
