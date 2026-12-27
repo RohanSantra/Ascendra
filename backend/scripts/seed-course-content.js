@@ -594,8 +594,7 @@ async function uploadMissingAsset(expected) {
                 timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
                 overwrite: false,
                 unique_filename: false,
-                use_filename: false,
-                chunk_size: 6 * 1024 * 1024
+                use_filename: false
             }
         );
     } else {
