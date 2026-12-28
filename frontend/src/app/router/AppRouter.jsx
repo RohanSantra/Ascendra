@@ -253,6 +253,14 @@ const AccountSettingsPage = lazy(async () => ({
 const LandingPage = lazy(async () => ({
   default: (await import("@/features/landing/index.js")).LandingPage
 }));
+const DemoExplorerPage = lazy(async () => ({
+  default: (await import("@/features/demo/pages/DemoExplorerPage.jsx"))
+    .DemoExplorerPage
+}));
+const DemoAdminWorkspacePage = lazy(async () => ({
+  default: (await import("@/features/demo/pages/DemoAdminWorkspacePage.jsx"))
+    .DemoAdminWorkspacePage
+}));
 const GetStartedPage = lazy(async () => ({
   default: (await import("@/features/onboarding/index.js")).GetStartedPage
 }));
@@ -357,8 +365,22 @@ function WorkspaceHome() {
   const platform = useAuthStore(
     (state) => state.user?.platformRole === "platform_admin"
   );
+  const platformDemo = useAuthStore(
+    (state) =>
+      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
+  );
   const [params] = useSearchParams();
-  if (platform) return <Navigate replace to="/workspace/platform-dashboard" />;
+  if (platform)
+    return (
+      <Navigate
+        replace
+        to={
+          platformDemo
+            ? "/workspace/demo-admin"
+            : "/workspace/platform-dashboard"
+        }
+      />
+    );
   if (query.isPending) return <SessionLoading />;
   if (query.isError)
     return (
@@ -427,6 +449,7 @@ const router = createBrowserRouter(
           path="verify-certificate/:reference"
           element={<CertificateVerificationPage />}
         />
+        <Route path="demo" element={<DemoExplorerPage />} />
         <Route element={<GuestOnlyRoute />}>
           <Route index element={<LandingPage />} />
 
@@ -559,6 +582,7 @@ const router = createBrowserRouter(
 
           {/* Platform administrator */}
           <Route element={<RoleGuard platformAdminOnly />}>
+            <Route path="demo-admin" element={<DemoAdminWorkspacePage />} />
             <Route path="platform-users" element={<PlatformUsersPage />} />
             <Route
               path="platform-settings"

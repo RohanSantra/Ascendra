@@ -60,6 +60,35 @@ const profileImageSchema = new Schema(
     }
 );
 
+const demoAccessSchema = new Schema(
+    {
+        enabled: { type: Boolean, default: false, required: true },
+        role: {
+            type: String,
+            enum: [
+                "platform_admin",
+                "organization_admin",
+                "trainer",
+                "trainee"
+            ],
+            default: null
+        },
+        organization: {
+            type: Schema.Types.ObjectId,
+            ref: "Organization",
+            default: null
+        },
+        recommended: { type: Boolean, default: false, required: true },
+        recommendation: {
+            type: String,
+            trim: true,
+            maxlength: 240,
+            default: ""
+        }
+    },
+    { _id: false, versionKey: false }
+);
+
 /**
  * Represents a registered Ascendra user.
  *
@@ -152,6 +181,11 @@ const userSchema = new Schema(
             ],
             default: []
         },
+        /** Explicit allowlist metadata for the public demo explorer. */
+        demoAccess: {
+            type: demoAccessSchema,
+            default: () => ({ enabled: false })
+        },
         // Internal serialization point for platform-role and tenant-grant transactions.
         // Missing legacy values are initialized by $inc; never exposed by auth projections.
         authorizationRevision: {
@@ -230,6 +264,10 @@ userSchema.index(
         sparse: true,
         name: "user_google_subject_unique"
     }
+);
+userSchema.index(
+    { "demoAccess.enabled": 1, "demoAccess.role": 1, status: 1 },
+    { name: "user_demo_access_role_status" }
 );
 
 installBusinessEventHooks(userSchema, {

@@ -40,7 +40,10 @@ export const loadOrganizationMembership = asyncHandler(
             );
         }
 
-        const organizationId = req.get("X-Organization-Id");
+        const organizationId =
+            req.user.isDemoSession && req.user.demoOrganizationId
+                ? req.user.demoOrganizationId
+                : req.get("X-Organization-Id");
 
         if (!organizationId) {
             throw new AppError(

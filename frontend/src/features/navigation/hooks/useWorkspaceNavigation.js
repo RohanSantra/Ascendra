@@ -11,7 +11,9 @@ export function useWorkspaceNavigation() {
   const { isPlatformWorkspace } = useWorkspaceScope();
   const userId = useAuthStore((state) => state.user?.id ?? state.user?._id);
   const authenticated = useAuthStore(
-    (state) => state.status === "authenticated"
+    (state) =>
+      state.status === "authenticated" &&
+      !(state.user?.isDemoSession && state.user?.demoRole === "platform_admin")
   );
   const permissions = useAuthStore(
     (state) => state.user?.platformPermissions ?? EMPTY

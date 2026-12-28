@@ -69,3 +69,4 @@ Start at the **[Documentation Index](docs/README.md)**:
 - [Architecture Overview](docs/architecture/overview.md) · [API Overview](docs/api/overview.md) · [Database Overview](docs/database/overview.md) · [Security Overview](docs/security/overview.md)
 - [Current Status & Known Gaps](docs/development/status-and-gaps.md) · [Deployment Checklist](docs/deployment/checklist.md)
 - [Backend Documentation](backend/docs/README.md) · [Frontend Architecture](frontend/docs/architecture/overview.md)
+- [Global Demo Access](docs/demo-access.md)

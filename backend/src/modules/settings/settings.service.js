@@ -23,6 +23,56 @@ import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
 import AppError from "../../core/errors/AppError.js";
 import { env } from "../../config/index.js";
 
+/** Default global demo configuration: disabled at every entry point and role. */
+export const DEFAULT_DEMO_ACCESS = Object.freeze({
+    enabled: false,
+    roles: Object.freeze({
+        platform_admin: false,
+        organization_admin: false,
+        trainer: false,
+        trainee: false
+    }),
+    entryPoints: Object.freeze({
+        landing: false,
+        login: false,
+        registration: false,
+        workspace: false
+    })
+});
+
+/** Normalizes legacy or partial stored demo settings to secure defaults. */
+export const normalizeDemoAccess = (value) => ({
+    enabled: Boolean(value?.enabled),
+    roles: Object.fromEntries(
+        Object.entries(DEFAULT_DEMO_ACCESS.roles).map(([role, fallback]) => [
+            role,
+            Boolean(value?.roles?.[role] ?? fallback)
+        ])
+    ),
+    entryPoints: Object.fromEntries(
+        Object.entries(DEFAULT_DEMO_ACCESS.entryPoints).map(
+            ([entryPoint, fallback]) => [
+                entryPoint,
+                Boolean(value?.entryPoints?.[entryPoint] ?? fallback)
+            ]
+        )
+    )
+});
+
+/** Reads the normalized singleton demo settings for public and auth guards. */
+export async function getDemoAccessConfiguration() {
+    const record = await PlatformSettings.findOne({ key: "platform" })
+        .select("demoAccess -_id")
+        .lean();
+    return normalizeDemoAccess(record?.demoAccess);
+}
+
+/** Checks both global and role-level demo switches. */
+export async function isDemoRoleEnabled(role) {
+    const access = await getDemoAccessConfiguration();
+    return access.enabled && Boolean(access.roles[role]);
+}
+
 /**
  * Retrieves the limited platform configuration needed by authenticated
  * users to access support-related functionality.
@@ -65,6 +115,7 @@ export async function getPlatformSettings() {
             issueCategories: caseCategories,
             allowOrganizationApplications: true
         }),
+        demoAccess: normalizeDemoAccess(record?.demoAccess),
         emailConfigured: Boolean(
             env.email?.host && env.email?.port && env.email?.from
         ),
@@ -108,6 +159,13 @@ export async function updatePlatformSettings({
                 {
                     $set: {
                         ...data,
+                        ...(data.demoAccess
+                            ? {
+                                  demoAccess: normalizeDemoAccess(
+                                      data.demoAccess
+                                  )
+                              }
+                            : {}),
                         updatedBy: userId
                     },
                     $inc: {

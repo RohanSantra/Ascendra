@@ -452,7 +452,28 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
           issueCategories: initial.issueCategories ?? [],
           allowOrganizationApplications: Boolean(
             initial.allowOrganizationApplications
-          )
+          ),
+          demoAccess: {
+            enabled: Boolean(initial.demoAccess?.enabled),
+            roles: {
+              platform_admin: Boolean(
+                initial.demoAccess?.roles?.platform_admin
+              ),
+              organization_admin: Boolean(
+                initial.demoAccess?.roles?.organization_admin
+              ),
+              trainer: Boolean(initial.demoAccess?.roles?.trainer),
+              trainee: Boolean(initial.demoAccess?.roles?.trainee)
+            },
+            entryPoints: {
+              landing: Boolean(initial.demoAccess?.entryPoints?.landing),
+              login: Boolean(initial.demoAccess?.entryPoints?.login),
+              registration: Boolean(
+                initial.demoAccess?.entryPoints?.registration
+              ),
+              workspace: Boolean(initial.demoAccess?.entryPoints?.workspace)
+            }
+          }
         }
       : {
           name: initial.name ?? "",
@@ -474,7 +495,28 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
             issueCategories: initial.issueCategories ?? [],
             allowOrganizationApplications: Boolean(
               initial.allowOrganizationApplications
-            )
+            ),
+            demoAccess: {
+              enabled: Boolean(initial.demoAccess?.enabled),
+              roles: {
+                platform_admin: Boolean(
+                  initial.demoAccess?.roles?.platform_admin
+                ),
+                organization_admin: Boolean(
+                  initial.demoAccess?.roles?.organization_admin
+                ),
+                trainer: Boolean(initial.demoAccess?.roles?.trainer),
+                trainee: Boolean(initial.demoAccess?.roles?.trainee)
+              },
+              entryPoints: {
+                landing: Boolean(initial.demoAccess?.entryPoints?.landing),
+                login: Boolean(initial.demoAccess?.entryPoints?.login),
+                registration: Boolean(
+                  initial.demoAccess?.entryPoints?.registration
+                ),
+                workspace: Boolean(initial.demoAccess?.entryPoints?.workspace)
+              }
+            }
           }
         : {
             name: initial.name ?? "",
@@ -535,6 +577,19 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
     setData((current) => ({
       ...current,
       [name]: value
+    }));
+  }
+
+  function updateDemoAccess(section, key, checked) {
+    setData((current) => ({
+      ...current,
+      demoAccess: {
+        ...current.demoAccess,
+        [section]:
+          key === "enabled"
+            ? checked
+            : { ...current.demoAccess[section], [key]: checked }
+      }
     }));
   }
 
@@ -671,6 +726,134 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
                 updateField("allowOrganizationApplications", checked)
               }
             />
+          </Card>
+
+          <Card className="space-y-5 p-4 sm:p-5">
+            <SettingsSectionHeading
+              icon={ShieldCheck}
+              title="Demo access"
+              description="Control public demo workspaces and where visitors can find them. All changes apply immediately to new requests and session refreshes."
+            />
+
+            <SettingToggle
+              id="demo-access-enabled"
+              label="Enable demo workspaces"
+              description="Master switch for public demo discovery and one-click demo sessions. Turning this off blocks demo access across the platform."
+              checked={data.demoAccess.enabled}
+              disabled={!editable || mutation.isPending}
+              onChange={(checked) =>
+                updateDemoAccess("enabled", "enabled", checked)
+              }
+            />
+
+            <fieldset className="space-y-3">
+              <legend className="text-foreground text-sm font-semibold">
+                Available demo roles
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SettingToggle
+                  id="demo-role-organization-admin"
+                  label="Organization administrator"
+                  description="Explore organization setup, membership and course oversight."
+                  checked={data.demoAccess.roles.organization_admin}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("roles", "organization_admin", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-role-trainer"
+                  label="Trainer"
+                  description="Explore approved trainer profiles, assignments and courses."
+                  checked={data.demoAccess.roles.trainer}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("roles", "trainer", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-role-trainee"
+                  label="Trainee"
+                  description="Explore course learning, assessments, progress and certificates."
+                  checked={data.demoAccess.roles.trainee}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("roles", "trainee", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-role-platform-admin"
+                  label="Platform administrator demo"
+                  description="Use only the separately seeded, permission-free demo administrator account."
+                  checked={data.demoAccess.roles.platform_admin}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("roles", "platform_admin", checked)
+                  }
+                />
+              </div>
+            </fieldset>
+
+            <div className="border-warning/30 bg-warning/5 text-foreground flex items-start gap-2 rounded-xl border p-3">
+              <ShieldCheck
+                size={16}
+                className="text-warning mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="text-muted-foreground text-xs leading-5">
+                Platform administrator demos are disabled by default and run in
+                a restricted, read-only session. The explorer never selects
+                operational or bootstrap administrators.
+              </p>
+            </div>
+
+            <fieldset className="space-y-3">
+              <legend className="text-foreground text-sm font-semibold">
+                Demo entry points
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SettingToggle
+                  id="demo-entry-landing"
+                  label="Landing page"
+                  description="Show the Explore demo action in public navigation."
+                  checked={data.demoAccess.entryPoints.landing}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("entryPoints", "landing", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-entry-login"
+                  label="Login page"
+                  description="Show the demo entry beside account sign-in."
+                  checked={data.demoAccess.entryPoints.login}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("entryPoints", "login", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-entry-registration"
+                  label="Registration page"
+                  description="Offer demo exploration alongside account creation."
+                  checked={data.demoAccess.entryPoints.registration}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("entryPoints", "registration", checked)
+                  }
+                />
+                <SettingToggle
+                  id="demo-entry-workspace"
+                  label="Workspace dashboard"
+                  description="Show the account switcher and demo entry in workspace navigation."
+                  checked={data.demoAccess.entryPoints.workspace}
+                  disabled={!editable || mutation.isPending}
+                  onChange={(checked) =>
+                    updateDemoAccess("entryPoints", "workspace", checked)
+                  }
+                />
+              </div>
+            </fieldset>
           </Card>
 
           {/* Issue categories */}

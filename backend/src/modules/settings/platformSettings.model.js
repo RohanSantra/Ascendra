@@ -18,6 +18,25 @@
 
 import mongoose from "mongoose";
 
+const demoAccessSchema = new mongoose.Schema(
+    {
+        enabled: { type: Boolean, default: false },
+        roles: {
+            platform_admin: { type: Boolean, default: false },
+            organization_admin: { type: Boolean, default: false },
+            trainer: { type: Boolean, default: false },
+            trainee: { type: Boolean, default: false }
+        },
+        entryPoints: {
+            landing: { type: Boolean, default: false },
+            login: { type: Boolean, default: false },
+            registration: { type: Boolean, default: false },
+            workspace: { type: Boolean, default: false }
+        }
+    },
+    { _id: false, versionKey: false }
+);
+
 /**
  * Defines the persisted structure and validation rules for platform
  * configuration.
@@ -74,6 +93,11 @@ const platformSettingsSchema = new mongoose.Schema(
         allowOrganizationApplications: {
             type: Boolean,
             default: true
+        },
+
+        demoAccess: {
+            type: demoAccessSchema,
+            default: () => ({})
         },
 
         /**

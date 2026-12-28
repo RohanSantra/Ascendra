@@ -5,12 +5,17 @@ import { WorkspaceNavigation } from "@/components/shared/WorkspaceNavigation.jsx
 import { APP_NAME } from "@/config/constants.js";
 import { SidebarWorkspaceContext } from "@/components/shared/SidebarWorkspaceContext.jsx";
 import { cn } from "@/lib/utils/cn.js";
+import { useAuthStore } from "@/stores/auth.store.js";
 
 export function AppSidebar({
   collapsed = false,
   navigation,
   navigationLabel = "Workspace navigation"
 }) {
+  const isDemoPlatformAdmin = useAuthStore(
+    (state) =>
+      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
+  );
   return (
     <aside
       aria-label="Workspace sidebar"
@@ -48,25 +53,27 @@ export function AppSidebar({
       >
         {navigation ?? <WorkspaceNavigation collapsed={collapsed} />}
       </nav>
-      <div
-        className={cn(
-          "border-sidebar-border/60 shrink-0 border-t",
-          collapsed ? "flex justify-center p-3" : "px-3 py-3"
-        )}
-      >
-        <Link
-          to="/workspace/support"
-          aria-label="Help and support"
-          title="Help and support"
+      {!isDemoPlatformAdmin ? (
+        <div
           className={cn(
-            "text-muted-foreground hover:bg-accent hover:text-foreground flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium",
-            collapsed && "w-11 justify-center px-0"
+            "border-sidebar-border/60 shrink-0 border-t",
+            collapsed ? "flex justify-center p-3" : "px-3 py-3"
           )}
         >
-          <CircleHelp size={18} aria-hidden="true" />
-          {!collapsed && "Help and support"}
-        </Link>
-      </div>
+          <Link
+            to="/workspace/support"
+            aria-label="Help and support"
+            title="Help and support"
+            className={cn(
+              "text-muted-foreground hover:bg-accent hover:text-foreground flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium",
+              collapsed && "w-11 justify-center px-0"
+            )}
+          >
+            <CircleHelp size={18} aria-hidden="true" />
+            {!collapsed && "Help and support"}
+          </Link>
+        </div>
+      ) : null}
     </aside>
   );
 }

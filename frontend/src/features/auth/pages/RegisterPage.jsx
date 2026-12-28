@@ -24,6 +24,7 @@ import {
 import { queryClient } from "@/lib/query/queryClient.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useOrganizationStore } from "@/stores/organization.store.js";
+import { DemoEntryLink } from "@/features/demo/components/DemoEntryLink.jsx";
 
 const fieldClass =
   "border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring min-h-12 w-full rounded-xl border px-3 text-sm shadow-sm outline-none transition-colors focus-visible:ring-2 aria-invalid:border-destructive/60 aria-invalid:bg-destructive/5";
@@ -281,6 +282,9 @@ export function RegisterPage() {
                 Sign in
               </Link>
             </p>
+            <div className="mt-4 flex justify-center">
+              <DemoEntryLink entryPoint="registration" />
+            </div>
           </div>
         </>
       )}

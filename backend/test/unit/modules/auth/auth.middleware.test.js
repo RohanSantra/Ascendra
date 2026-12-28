@@ -35,9 +35,7 @@ const createQuery = (result) => ({
 });
 
 const createRequest = (token) => ({
-    headers: token
-        ? { authorization: `Bearer ${token}` }
-        : {}
+    headers: token ? { authorization: `Bearer ${token}` } : {}
 });
 
 const runAuthenticate = (request) =>
@@ -45,10 +43,11 @@ const runAuthenticate = (request) =>
         authenticate(request, {}, (error) => resolve(error ?? null));
     });
 
-const createToken = () => generateAccessToken({
-    userId: "user-1",
-    sessionId: "session-1"
-});
+const createToken = () =>
+    generateAccessToken({
+        userId: "user-1",
+        sessionId: "session-1"
+    });
 
 const mockActiveSession = (t, session = { _id: "session-1" }) => {
     let capturedFilter;
@@ -164,9 +163,8 @@ test("accepts a token when the password-change timestamp is within its issued se
     mockActiveSession(t);
 
     const token = createToken();
-    const { verifyAccessToken } = await import(
-        "../../../../src/modules/auth/auth.utils.js"
-    );
+    const { verifyAccessToken } =
+        await import("../../../../src/modules/auth/auth.utils.js");
     const issuedAt = verifyAccessToken(token).iat;
 
     mockUser(t, {
@@ -185,7 +183,7 @@ test("allows only the configured browser origin for cookie authentication routes
     const next = () => {};
     const allowedOrigin = new URL(env.client.url).origin;
     const allowedRequest = {
-        get: (name) => name === "origin" ? allowedOrigin : undefined
+        get: (name) => (name === "origin" ? allowedOrigin : undefined)
     };
 
     assert.equal(requireTrustedOrigin(allowedRequest, {}, next), undefined);
@@ -194,7 +192,9 @@ test("allows only the configured browser origin for cookie authentication routes
             requireTrustedOrigin(
                 {
                     get: (name) =>
-                        name === "origin" ? "https://untrusted.example" : undefined
+                        name === "origin"
+                            ? "https://untrusted.example"
+                            : undefined
                 },
                 {},
                 next
@@ -223,6 +223,9 @@ test("attaches authenticated user and session details to the request", async (t)
         sessionId: "session-1",
         platformRole: "platform_admin",
         platformPermissions: [],
+        isDemoSession: false,
+        demoRole: null,
+        demoOrganizationId: null,
         role: undefined
     });
 });

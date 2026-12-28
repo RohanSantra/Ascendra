@@ -59,7 +59,29 @@ export const updatePlatformSettingsSchema = z
                             ].every((category) => items.includes(category)),
                         "Critical reporting channels must remain enabled."
                     ),
-                allowOrganizationApplications: z.boolean()
+                allowOrganizationApplications: z.boolean(),
+                demoAccess: z
+                    .object({
+                        enabled: z.boolean(),
+                        roles: z
+                            .object({
+                                platform_admin: z.boolean(),
+                                organization_admin: z.boolean(),
+                                trainer: z.boolean(),
+                                trainee: z.boolean()
+                            })
+                            .strict(),
+                        entryPoints: z
+                            .object({
+                                landing: z.boolean(),
+                                login: z.boolean(),
+                                registration: z.boolean(),
+                                workspace: z.boolean()
+                            })
+                            .strict()
+                    })
+                    .strict()
+                    .optional()
             })
             .strict()
     })

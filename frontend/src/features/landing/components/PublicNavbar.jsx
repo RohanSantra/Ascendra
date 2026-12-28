@@ -18,6 +18,7 @@ import { BrandMark } from "@/components/ui/BrandMark.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { ThemeToggle } from "@/components/shared/ThemeToggle.jsx";
 import { APP_NAME } from "@/config/constants.js";
+import { DemoEntryLink } from "@/features/demo/components/DemoEntryLink.jsx";
 const landingNavigation = [
   {
     label: "Platform",
@@ -351,6 +352,7 @@ export function PublicNavbar({
           {/* Right-side actions */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle />
+            <DemoEntryLink entryPoint="landing" compact />
 
             <div className="bg-border hidden h-6 w-px sm:block" />
 

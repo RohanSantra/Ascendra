@@ -48,6 +48,22 @@ const sessionSchema = new Schema(
             trim: true,
             maxlength: 255
         },
+        isDemoSession: { type: Boolean, default: false, required: true },
+        demoRole: {
+            type: String,
+            enum: [
+                "platform_admin",
+                "organization_admin",
+                "trainer",
+                "trainee"
+            ],
+            default: null
+        },
+        demoOrganization: {
+            type: Schema.Types.ObjectId,
+            ref: "Organization",
+            default: null
+        },
         lastUsedAt: {
             type: Date,
             default: Date.now

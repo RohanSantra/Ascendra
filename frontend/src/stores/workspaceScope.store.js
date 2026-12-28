@@ -11,8 +11,13 @@ export function useWorkspaceScope() {
   const isPlatformAdmin = useAuthStore(
     (state) => state.user?.platformRole === "platform_admin"
   );
+  const isDemoPlatformAdmin = useAuthStore(
+    (state) =>
+      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
+  );
   return {
     isPlatformAdmin,
-    isPlatformWorkspace: isPlatformAdmin
+    isPlatformWorkspace: isPlatformAdmin,
+    isDemoPlatformAdmin
   };
 }

@@ -14,6 +14,7 @@ This directory provides cross-stack entry points. Detailed module, API, database
 | [Security Overview](security/overview.md) | Identity separation, session/token lifecycle, private file access, and audit guarantees. |
 | [Status & Known Gaps](development/status-and-gaps.md) | Current implementation status, scope decisions, pre-existing issues, and licensing note. |
 | [Deployment Checklist](deployment/checklist.md) | Runtime requirements, external providers, replica-set transactions, and production gates. |
+| [Global Demo Access](demo-access.md) | Public demo explorer, platform settings, session safety, APIs and seed setup. |
 
 ## Package documentation
 

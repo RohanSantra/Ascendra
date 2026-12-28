@@ -6,6 +6,7 @@ import { NavigationBadge } from "@/features/navigation/components/NavigationBadg
 import { NavLink, useLocation } from "react-router";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils/cn.js";
+import { useAuthStore } from "@/stores/auth.store.js";
 
 /** One role-filtered menu for both sidebar and accessible mobile drawer. */
 export function WorkspaceNavigation({
@@ -19,7 +20,36 @@ export function WorkspaceNavigation({
   const [search, setSearch] = useState("");
   const fallback = useWorkspaceNavigation();
   const shared = useNavigationData();
-  const sections = shared?.sections ?? fallback.sections;
+  const isDemoSession = useAuthStore((state) => state.user?.isDemoSession);
+  const isDemoPlatformAdmin = useAuthStore(
+    (state) => state.user?.demoRole === "platform_admin"
+  );
+  const sections = isDemoPlatformAdmin
+    ? [
+        {
+          id: "demo-platform-workspace",
+          label: "Demo workspace",
+          items: [
+            {
+              label: "Overview",
+              path: "/workspace/demo-admin",
+              icon: "Globe2",
+              end: true
+            }
+          ]
+        }
+      ]
+    : (shared?.sections ?? fallback.sections).map((section) => ({
+        ...section,
+        items: isDemoSession
+          ? section.items.filter(
+              (item) =>
+                !/settings|change-password|support|platform-users|platform-organizations|organization-applications|notification-operations/i.test(
+                  `${item.label} ${item.path}`
+                )
+            )
+          : section.items
+      }));
   const badges = shared?.badges ?? {};
   const normalizedSearch = search.trim().toLowerCase();
   const visibleSections = sections

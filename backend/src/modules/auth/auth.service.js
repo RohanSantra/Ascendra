@@ -17,6 +17,7 @@ import {
 
 import User from "./user.model.js";
 import Session from "../sessions/session.model.js";
+import { isDemoRoleEnabled } from "../settings/settings.service.js";
 import PasswordResetToken from "./passwordResetToken.model.js";
 import RegistrationChallenge from "./registrationChallenge.model.js";
 import GoogleSignInChallenge from "./googleSignInChallenge.model.js";
@@ -105,7 +106,8 @@ const assertActiveUser = (user) => {
 const createAuthenticatedSession = async (
     user,
     requestMetadata = {},
-    mongoSession = null
+    mongoSession = null,
+    sessionOptions = {}
 ) => {
     const sessionId = new mongoose.Types.ObjectId();
 
@@ -126,7 +128,8 @@ const createAuthenticatedSession = async (
         device: requestMetadata.device,
         lastUsedAt: new Date(),
         expiresAt: refreshTokenExpiry,
-        isActive: true
+        isActive: true,
+        ...sessionOptions
     };
 
     const [createdSession] = await Session.create(
@@ -141,6 +144,114 @@ const createAuthenticatedSession = async (
             sessionId
         }),
         refreshToken
+    };
+};
+
+/** Starts a normal JWT and refresh-cookie session for a validated demo user. */
+export const createDemoAuthenticatedSession = async (
+    user,
+    { role, organizationId = null, currentRefreshToken, ...requestMetadata }
+) => {
+    if (!(await isDemoRoleEnabled(role))) {
+        throw createAuthError(
+            "Demo access for this role is currently disabled.",
+            HTTP_STATUS.FORBIDDEN,
+            "DEMO_ROLE_DISABLED"
+        );
+    }
+
+    if (
+        !user?.demoAccess?.enabled ||
+        user.demoAccess.role !== role ||
+        (role === "platform_admin" && organizationId) ||
+        (role !== "platform_admin" &&
+            String(user.demoAccess.organization) !== String(organizationId))
+    ) {
+        throw createAuthError(
+            "This demo account is unavailable.",
+            HTTP_STATUS.FORBIDDEN,
+            "DEMO_ACCOUNT_UNAVAILABLE"
+        );
+    }
+
+    let previousSession = null;
+    if (currentRefreshToken) {
+        let claims;
+        try {
+            claims = verifyRefreshToken(currentRefreshToken, {
+                ignoreExpiration: true
+            });
+        } catch {
+            throw createAuthError(
+                "Your current session could not be verified. Sign out and try again.",
+                HTTP_STATUS.CONFLICT,
+                "DEMO_SIGN_OUT_REQUIRED"
+            );
+        }
+        previousSession = await Session.findOne({
+            _id: claims.sessionId,
+            user: claims.sub,
+            isActive: true,
+            revokedAt: null,
+            refreshTokenHash: hashRefreshToken(currentRefreshToken)
+        });
+        if (!previousSession?.isDemoSession) {
+            throw createAuthError(
+                "Sign out of your account before opening a demo workspace.",
+                HTTP_STATUS.CONFLICT,
+                "DEMO_SIGN_OUT_REQUIRED"
+            );
+        }
+    }
+
+    user.lastLoginAt = new Date();
+    await user.save();
+    const authentication = await createAuthenticatedSession(
+        user,
+        requestMetadata,
+        null,
+        {
+            isDemoSession: true,
+            demoRole: role,
+            demoOrganization: organizationId
+        }
+    );
+
+    if (previousSession) {
+        const replacement = await Session.updateOne(
+            {
+                _id: previousSession._id,
+                refreshTokenHash: hashRefreshToken(currentRefreshToken),
+                isActive: true,
+                revokedAt: null
+            },
+            {
+                $set: {
+                    isActive: false,
+                    revokedAt: new Date(),
+                    revokedReason: "logout"
+                }
+            }
+        );
+        if (replacement.modifiedCount !== 1) {
+            await logout(authentication.refreshToken);
+            throw createAuthError(
+                "Your demo session changed while switching accounts. Please try again.",
+                HTTP_STATUS.CONFLICT,
+                "DEMO_SWITCH_CONFLICT"
+            );
+        }
+    }
+
+    return {
+        user: {
+            ...serializeUser(user),
+            isDemoSession: true,
+            demoRole: role,
+            demoOrganizationId: organizationId
+        },
+        accessToken: authentication.accessToken,
+        refreshToken: authentication.refreshToken
     };
 };
 
@@ -953,6 +1064,23 @@ export const refreshSession = async (refreshToken) => {
 
             assertActiveUser(user);
 
+            if (
+                existingSession.isDemoSession &&
+                (!(await isDemoRoleEnabled(existingSession.demoRole)) ||
+                    !user.demoAccess?.enabled ||
+                    user.demoAccess.role !== existingSession.demoRole ||
+                    (existingSession.demoRole === "platform_admin"
+                        ? Boolean(existingSession.demoOrganization)
+                        : String(user.demoAccess.organization) !==
+                          String(existingSession.demoOrganization)))
+            ) {
+                throw createAuthError(
+                    "Demo access for this account is currently unavailable.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ACCESS_DISABLED"
+                );
+            }
+
             const newRefreshToken = generateRefreshToken({
                 userId: user._id.toString(),
                 sessionId: existingSession._id.toString()
@@ -996,7 +1124,13 @@ export const refreshSession = async (refreshToken) => {
             }
 
             authenticationResult = {
-                user: serializeUser(user),
+                user: {
+                    ...serializeUser(user),
+                    isDemoSession: Boolean(existingSession.isDemoSession),
+                    demoRole: existingSession.demoRole ?? null,
+                    demoOrganizationId:
+                        existingSession.demoOrganization?.toString() ?? null
+                },
                 accessToken: generateAccessToken({
                     userId: user._id.toString(),
                     sessionId: updatedSession._id

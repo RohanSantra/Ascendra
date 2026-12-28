@@ -245,7 +245,12 @@ export const revokeUserSession = asyncHandler(async (req, res) => {
  * @description Returns the current authenticated user's profile.
  */
 export const getAuthenticatedUser = asyncHandler(async (req, res) => {
-    const user = await getCurrentUser(req.user.userId);
+    const user = {
+        ...(await getCurrentUser(req.user.userId)),
+        isDemoSession: req.user.isDemoSession,
+        demoRole: req.user.demoRole,
+        demoOrganizationId: req.user.demoOrganizationId
+    };
 
     return ApiResponse.ok(res, "User profile retrieved successfully.", {
         user

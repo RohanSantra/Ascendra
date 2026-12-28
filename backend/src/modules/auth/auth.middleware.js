@@ -7,6 +7,10 @@
 import User from "./user.model.js";
 import { requestContext } from "../../core/runtime/requestContext.js";
 import Session from "../sessions/session.model.js";
+import Organization from "../organizations/organization.model.js";
+import OrganizationMembership from "../organizationMemberships/organizationMembership.model.js";
+import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
+import { isDemoRoleEnabled } from "../settings/settings.service.js";
 
 import { HTTP_STATUS, ERROR_CODES } from "../../core/constants/index.js";
 import AppError from "../../core/errors/AppError.js";
@@ -85,7 +89,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
 
     const user = await User.findById(userId)
         .select(
-            "_id firstName lastName email status platformRole platformPermissions passwordChangedAt"
+            "_id firstName lastName email status platformRole platformPermissions passwordChangedAt demoAccess"
         )
         .lean();
 
@@ -116,11 +120,138 @@ export const authenticate = asyncHandler(async (req, res, next) => {
         );
     }
 
+    if (session.isDemoSession) {
+        const demoRoleEnabled = await isDemoRoleEnabled(session.demoRole);
+        if (
+            !demoRoleEnabled ||
+            !user.demoAccess?.enabled ||
+            user.demoAccess.role !== session.demoRole ||
+            (session.demoRole === "platform_admin"
+                ? Boolean(session.demoOrganization)
+                : String(user.demoAccess.organization) !==
+                  String(session.demoOrganization))
+        ) {
+            throw new AppError(
+                "Demo access for this account is currently unavailable.",
+                HTTP_STATUS.FORBIDDEN,
+                "DEMO_ACCESS_DISABLED"
+            );
+        }
+
+        if (session.demoRole === "platform_admin") {
+            if (!(req.method === "GET" && req.path === "/me")) {
+                throw new AppError(
+                    "The platform administrator demo is limited to its demo workspace.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_PLATFORM_ACCESS_RESTRICTED"
+                );
+            }
+        } else {
+            const endpointPath = `${req.baseUrl ?? ""}${req.path}`;
+            if (
+                /\/auth\/sessions(?:\/|$)/.test(endpointPath) ||
+                /\/support(?:\/|$)/.test(endpointPath)
+            ) {
+                throw new AppError(
+                    "This account or support action is restricted in demo mode.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_RESTRICTED_ACTION"
+                );
+            }
+            if (!session.demoOrganization) {
+                throw new AppError(
+                    "This demo account has no organization workspace.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ACCOUNT_UNAVAILABLE"
+                );
+            }
+
+            const organization = await Organization.findOne({
+                _id: session.demoOrganization,
+                status: "active",
+                "demoAccess.enabled": true
+            })
+                .select("_id")
+                .lean();
+            const membership = await OrganizationMembership.findOne({
+                org: session.demoOrganization,
+                user: user._id,
+                status: "approved",
+                endedAt: null
+            }).lean();
+            const expectedRole = {
+                organization_admin: "admin",
+                trainer: "trainer",
+                trainee: "trainee"
+            }[session.demoRole];
+            const selectedOrganization = req.get("X-Organization-Id");
+
+            if (
+                !organization ||
+                !membership ||
+                membership.role !== expectedRole ||
+                (selectedOrganization &&
+                    String(selectedOrganization) !==
+                        String(session.demoOrganization))
+            ) {
+                throw new AppError(
+                    "The demo organization membership is no longer available.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ACCOUNT_UNAVAILABLE"
+                );
+            }
+
+            const memberIds = await OrganizationMembership.find({
+                org: session.demoOrganization
+            }).distinct("user");
+            const designatedMemberCount = await User.countDocuments({
+                _id: { $in: memberIds },
+                "demoAccess.enabled": true,
+                "demoAccess.organization": session.demoOrganization
+            });
+            if (designatedMemberCount !== memberIds.length) {
+                throw new AppError(
+                    "This demo organization is unavailable because its membership is not fully isolated.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ORGANIZATION_NOT_ISOLATED"
+                );
+            }
+
+            if (session.demoRole === "trainer") {
+                const profile = await TrainerProfile.findOne({
+                    org: session.demoOrganization,
+                    user: user._id,
+                    "approval.status": "approved"
+                })
+                    .select("_id")
+                    .lean();
+                if (!profile) {
+                    throw new AppError(
+                        "This trainer demo account is not approved.",
+                        HTTP_STATUS.FORBIDDEN,
+                        "DEMO_ACCOUNT_UNAVAILABLE"
+                    );
+                }
+            }
+        }
+
+        if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+            throw new AppError(
+                "Demo workspaces are read-only. This action is restricted in demo mode.",
+                HTTP_STATUS.FORBIDDEN,
+                "DEMO_READ_ONLY"
+            );
+        }
+    }
+
     req.user = {
         userId: user._id.toString(),
         sessionId: session._id.toString(),
         platformRole: user.platformRole,
         platformPermissions: user.platformPermissions ?? [],
+        isDemoSession: Boolean(session.isDemoSession),
+        demoRole: session.demoRole ?? null,
+        demoOrganizationId: session.demoOrganization?.toString() ?? null,
         role: undefined
     };
     const context = requestContext.getStore();

@@ -16,6 +16,7 @@ import { OrganizationSwitcher } from "@/components/shared/OrganizationSwitcher.j
 import { Button } from "@/components/ui/Button.jsx";
 import { useWorkspaceScope } from "@/stores/workspaceScope.store.js";
 import { getWorkspacePageNavigationContext } from "@/app/router/pageNavigationContext.js";
+import { useAuthStore } from "@/stores/auth.store.js";
 
 export function AppHeader({
   onMenuClick,
@@ -49,6 +50,10 @@ export function AppHeader({
     (state) => state.selectedOrganizationId
   );
   const { isPlatformWorkspace } = useWorkspaceScope();
+  const isDemoPlatformAdmin = useAuthStore(
+    (state) =>
+      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
+  );
   const context =
     contextOverride ??
     getWorkspacePageNavigationContext({
@@ -57,6 +62,28 @@ export function AppHeader({
       organizationId,
       isPlatformWorkspace
     });
+  if (isDemoPlatformAdmin) {
+    return (
+      <header
+        aria-label="Demo platform workspace header"
+        className="border-border/80 bg-card/95 sticky top-0 z-30 border-b backdrop-blur-md"
+      >
+        <div className="mx-auto flex min-h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-foreground truncate text-sm font-semibold">
+              Ascendra platform demo
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Restricted read-only session
+            </p>
+          </div>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link to="/demo">Switch demo account</Link>
+          </Button>
+        </div>
+      </header>
+    );
+  }
   return (
     <header
       ref={headerRef}

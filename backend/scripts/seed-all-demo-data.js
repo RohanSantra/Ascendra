@@ -116,6 +116,13 @@ const STAGES = [
         estimateMinutes: 105
     },
     {
+        id: "demo-access",
+        title: "Safe public demo account designations",
+        script: "seed-demo-access.js",
+        args: [],
+        estimateMinutes: 1
+    },
+    {
         id: "audit",
         title: "Read-only database and relationship audit",
         script: "audit-demo-dataset.js",
@@ -319,9 +326,10 @@ async function loadCheckpoint(checkpointPath, dataset) {
             "completed"
         ]);
         const legacyStages = STAGES.filter(
-            (stage) => stage.id !== "manual-guide"
+            (stage) => !["manual-guide", "demo-access"].includes(stage.id)
         );
         const missingManualGuide = !checkpoint.stages?.["manual-guide"];
+        const missingDemoAccess = !checkpoint.stages?.["demo-access"];
         if (
             checkpoint.version !== CHECKPOINT_VERSION ||
             checkpoint.dataset !== dataset ||
@@ -331,7 +339,9 @@ async function loadCheckpoint(checkpointPath, dataset) {
                 validStatuses.has(checkpoint.stages[stage.id]?.status)
             ) ||
             (!missingManualGuide &&
-                !validStatuses.has(checkpoint.stages["manual-guide"].status))
+                !validStatuses.has(checkpoint.stages["manual-guide"].status)) ||
+            (!missingDemoAccess &&
+                !validStatuses.has(checkpoint.stages["demo-access"].status))
         ) {
             throw new Error(
                 "Checkpoint does not match this seed namespace, stage layout, or script version. Use --fresh to create a new checkpoint."
@@ -340,6 +350,10 @@ async function loadCheckpoint(checkpointPath, dataset) {
         if (missingManualGuide) {
             checkpoint.stages["manual-guide"] =
                 createInitialCheckpoint(dataset).stages["manual-guide"];
+        }
+        if (missingDemoAccess) {
+            checkpoint.stages["demo-access"] =
+                createInitialCheckpoint(dataset).stages["demo-access"];
         }
         return checkpoint;
     } catch (error) {

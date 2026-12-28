@@ -28,6 +28,7 @@
     "format:check": "prettier --check \"src/**/*.js\" \"scripts/**/*.js\" eslint.config.js",
     "docs:inventory": "node scripts/export-api-reference.js",
     "seed:demo:users": "node scripts/seed-user-documents.js",
+    "seed:demo:access": "node scripts/seed-demo-access.js",
     "seed:demo:documents": "node scripts/seed-demo-documents.js",
     "seed:demo:videos": "node scripts/seed-demo-videos.js",
     "audit:demo": "node scripts/audit-demo-dataset.js",

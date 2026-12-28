@@ -110,6 +110,7 @@ import professionalProfileRoutes from "../modules/users/professionalProfile/prof
  * Application settings.
  */
 import settingsRoutes from "../modules/settings/settings.routes.js";
+import demoRoutes from "../modules/demo/demo.routes.js";
 
 /**
  * Central application router.
@@ -140,6 +141,7 @@ const registerRoutes = (router) => {
      */
     router.use("/health", healthRoutes);
     router.use("/auth", authRoutes);
+    router.use("/demo", demoRoutes);
 
     /**
      * Organization management and membership lifecycle.

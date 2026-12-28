@@ -26,13 +26,15 @@ import { useOrganizationStore } from "@/stores/organization.store.js";
 export function useCurrentOrganizationMembership() {
   const authStatus = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
+  const isDemoPlatformAdmin =
+    user?.isDemoSession && user?.demoRole === "platform_admin";
 
   const selectedOrganizationId = useOrganizationStore(
     (state) => state.selectedOrganizationId
   );
 
   const membershipsQuery = useMyMemberships({
-    enabled: authStatus === "authenticated"
+    enabled: authStatus === "authenticated" && !isDemoPlatformAdmin
   });
 
   const memberships = useMemo(

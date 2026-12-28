@@ -7,6 +7,7 @@ import { isPlatformWorkspacePath } from "@/app/router/platformNavigation.js";
 import { AppHeader } from "@/components/shared/AppHeader.jsx";
 import { AppSidebar } from "@/components/shared/AppSidebar.jsx";
 import { MobileNavigation } from "@/components/shared/MobileNavigation.jsx";
+import { DemoWorkspaceBanner } from "@/features/demo/components/DemoWorkspaceBanner.jsx";
 
 /** Chooses a content-shaped fallback while the destination page chunk loads. */
 function WorkspaceRouteSkeleton({ pathname }) {
@@ -233,7 +234,8 @@ function WorkspaceRouteSkeleton({ pathname }) {
  * Feature pages remain responsible for their own business workflows.
  */
 export function WorkspaceLayout() {
-  const { isPlatformWorkspace, isPlatformAdmin } = useWorkspaceScope();
+  const { isPlatformWorkspace, isPlatformAdmin, isDemoPlatformAdmin } =
+    useWorkspaceScope();
   const { pathname } = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -245,6 +247,7 @@ export function WorkspaceLayout() {
 
   if (
     isPlatformWorkspace &&
+    !isDemoPlatformAdmin &&
     !isPlatformWorkspacePath(pathname) &&
     !/^\/workspace\/(?:documents|videos)\/[a-f0-9]{24}$/i.test(pathname)
   ) {
@@ -293,6 +296,7 @@ export function WorkspaceLayout() {
           tabIndex={-1}
           className="relative mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 py-4 sm:p-6 xl:px-8 xl:py-7"
         >
+          <DemoWorkspaceBanner />
           <Suspense fallback={<WorkspaceRouteSkeleton pathname={pathname} />}>
             <Outlet />
           </Suspense>
