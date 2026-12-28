@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/Button.jsx";
 import { Badge } from "@/components/ui/Badge.jsx";
 import { Card } from "@/components/ui/Card.jsx";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog.jsx";
-import { DemoEntryLink } from "@/features/demo/components/DemoEntryLink.jsx";
 import {
   getDemoAccounts,
   getRecommendedDemoAccounts,
@@ -451,7 +450,9 @@ export function DemoExplorerPage() {
         <span>
           Demo workspaces are read-only and use isolated sample organizations.
         </span>
-        <DemoEntryLink entryPoint="landing" compact />
+        <Button asChild variant="ghost" size="sm" className="shrink-0">
+          <Link to="/">Back to home</Link>
+        </Button>
       </div>
 
       <ConfirmDialog

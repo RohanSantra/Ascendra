@@ -31,7 +31,7 @@ export function DemoEntryLink({ entryPoint, compact = false }) {
     <Button
       asChild
       variant={compact ? "ghost" : "outline"}
-      size={compact ? "sm" : "default"}
+      size={compact ? "sm" : "md"}
       className={compact ? "shrink-0" : "w-full sm:w-auto"}
     >
       <Link to="/demo">
