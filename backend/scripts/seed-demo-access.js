@@ -157,31 +157,44 @@ async function seedDemoAccess(argv = process.argv.slice(2)) {
             return;
         }
 
-        for (const organizationId of organizationUpdates) {
-            await Organization.updateOne(
-                { _id: organizationId },
-                {
-                    $set: {
-                        "demoAccess.enabled": true,
-                        "demoAccess.dataset": options.dataset
-                    }
-                }
-            );
-        }
-        for (const update of userUpdates) {
-            await User.updateOne(
-                { _id: update.userId, platformRole: "user" },
-                {
-                    $set: {
-                        demoAccess: {
-                            enabled: true,
-                            role: update.role,
-                            organization: update.organizationId,
-                            recommended: false,
-                            recommendation: ""
+        if (organizationUpdates.length) {
+            await Organization.bulkWrite(
+                organizationUpdates.map((organizationId) => ({
+                    updateOne: {
+                        filter: { _id: organizationId },
+                        update: {
+                            $set: {
+                                "demoAccess.enabled": true,
+                                "demoAccess.dataset": options.dataset
+                            }
                         }
                     }
-                }
+                })),
+                { ordered: false }
+            );
+        }
+        if (userUpdates.length) {
+            await User.bulkWrite(
+                userUpdates.map((update) => ({
+                    updateOne: {
+                        filter: {
+                            _id: update.userId,
+                            platformRole: "user"
+                        },
+                        update: {
+                            $set: {
+                                demoAccess: {
+                                    enabled: true,
+                                    role: update.role,
+                                    organization: update.organizationId,
+                                    recommended: false,
+                                    recommendation: ""
+                                }
+                            }
+                        }
+                    }
+                })),
+                { ordered: false }
             );
         }
         if (!existingPlatformById) {

@@ -38,8 +38,8 @@ First run the normal additive demo seed stages so organizations, users, membersh
 
 ```powershell
 cd backend
-npm run seed:demo:access -- --dataset ascendra-demo-v1
-npm run seed:demo:access -- --dataset ascendra-demo-v1 --apply --confirm-db ascendra_dev
+node scripts/seed-demo-access.js --dataset ascendra-demo-v1
+node scripts/seed-demo-access.js --dataset ascendra-demo-v1 --apply --confirm-db ascendra_dev
 ```
 
 The first command is a dry run. Applying requires `NODE_ENV=development` and an exact database-name confirmation. The script only marks deterministic demo seed organizations and users already associated with their seeded memberships, plus creates the separate passwordless platform demo identity if it does not already exist. It does not create or update a password, reset data, or delete records. Repeat runs are idempotent.
