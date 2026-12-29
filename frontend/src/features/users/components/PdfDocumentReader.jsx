@@ -401,34 +401,67 @@ export default function PdfDocumentReader({
         target.isContentEditable ||
         target.closest("[contenteditable='true']"));
 
-    if (isEditable) return;
-
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
       event.preventDefault();
+      event.stopPropagation();
       setSearchOpen(true);
       return;
     }
+    if (event.key === "Escape" && searchOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      setSearchOpen(false);
+      return;
+    }
+    if (isEditable) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-    if (["ArrowRight", "PageDown"].includes(event.key)) {
+    if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) {
       event.preventDefault();
-      if (viewerRef.current)
+      event.stopPropagation();
+      if (phase === "ready" && viewerRef.current)
         viewerRef.current.currentPageNumber = Math.min(
           pageCount,
-          pageNumber + 1
+          viewerRef.current.currentPageNumber + 1
         );
-    } else if (["ArrowLeft", "PageUp"].includes(event.key)) {
+    } else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) {
       event.preventDefault();
-      if (viewerRef.current)
-        viewerRef.current.currentPageNumber = Math.max(1, pageNumber - 1);
-    } else if (event.key === "+" || event.key === "=") {
+      event.stopPropagation();
+      if (phase === "ready" && viewerRef.current)
+        viewerRef.current.currentPageNumber = Math.max(
+          1,
+          viewerRef.current.currentPageNumber - 1
+        );
+    } else if (event.key === "Home") {
       event.preventDefault();
+      event.stopPropagation();
+      if (phase === "ready" && viewerRef.current)
+        viewerRef.current.currentPageNumber = 1;
+    } else if (event.key === "End") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (phase === "ready" && viewerRef.current)
+        viewerRef.current.currentPageNumber = pageCount;
+    } else if (
+      event.key === "+" ||
+      event.key === "=" ||
+      event.code === "NumpadAdd"
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
       changeZoom(zoom + 0.1);
-    } else if (event.key === "-") {
+    } else if (
+      event.key === "-" ||
+      event.key === "_" ||
+      event.code === "NumpadSubtract"
+    ) {
       event.preventDefault();
+      event.stopPropagation();
       changeZoom(zoom - 0.1);
-    } else if (event.key === "Escape" && searchOpen) {
-      setSearchOpen(false);
+    } else if (event.key === "0") {
+      event.preventDefault();
+      event.stopPropagation();
+      changeZoom(1);
     }
   }
 
@@ -446,9 +479,9 @@ export default function PdfDocumentReader({
   return (
     <section
       ref={shellRef}
-      className="document-reader-shell border-border bg-card flex min-h-[68dvh] min-w-0 flex-col overflow-hidden rounded-xl border"
+      className="document-reader-shell border-border bg-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border"
       aria-label="PDF reader"
-      onKeyDown={handleReaderKeyDown}
+      onKeyDownCapture={handleReaderKeyDown}
     >
       <div className="document-reader-toolbar border-border flex flex-col gap-2 border-b p-2 sm:p-3">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -805,6 +838,15 @@ export default function PdfDocumentReader({
             className="document-reader-scroll bg-muted/30"
             tabIndex={0}
             aria-label="PDF pages. Use arrow keys to move between pages."
+            onPointerDown={(event) => {
+              const clickedControl =
+                event.target instanceof Element &&
+                event.target.closest(
+                  "a, button, input, select, textarea, [contenteditable='true']"
+                );
+              if (!clickedControl)
+                event.currentTarget.focus({ preventScroll: true });
+            }}
           >
             <div ref={viewerElementRef} className="pdfViewer" />
             {phase === "loading" ? (
@@ -883,8 +925,8 @@ export default function PdfDocumentReader({
       <p className="text-muted-foreground flex items-center gap-2 px-3 py-2 text-xs sm:px-4">
         <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Keyboard: arrows or Page Up/Down for pages, +/− to zoom, Ctrl/⌘+F to
-          search.
+          Keyboard: arrow keys or Page Up/Down for pages, Home/End for first or
+          last page, +/− to zoom, 0 to reset, Ctrl/⌘+F to search.
         </span>
       </p>
     </section>

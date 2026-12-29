@@ -26,7 +26,9 @@ const ROOT = path.resolve(
 const ELIGIBLE_STATUSES = ["enrolled", "in_progress", "completed"];
 
 const EPHEMERAL_MODELS = new Set([
+    "GoogleSignInChallenge",
     "PasswordResetToken",
+    "RegistrationChallenge",
     "ProfessionalDocumentUploadIntent",
     "EvidenceUploadIntent",
     "CourseMaterialUploadIntent",

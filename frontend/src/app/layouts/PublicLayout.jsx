@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button.jsx";
  */
 const AUTH_PATHS = new Set([
   "/",
+  "/demo",
   "/sign-in",
   "/register",
   "/forgot-password",

@@ -240,6 +240,9 @@ export function WorkspaceLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [studyNavigationExpanded, setStudyNavigationExpanded] = useState(false);
+  const isDocumentViewer = /^\/workspace\/documents\/[a-f0-9]{24}$/i.test(
+    pathname
+  );
   const isStudying = pathname.startsWith("/workspace/study/");
   const navigationCollapsed = isStudying
     ? !studyNavigationExpanded
@@ -294,7 +297,11 @@ export function WorkspaceLayout() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="relative mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 py-4 sm:p-6 xl:px-8 xl:py-7"
+          className={`relative mx-auto w-full max-w-[1600px] min-w-0 flex-1 ${
+            isDocumentViewer
+              ? "flex min-h-0 flex-col px-4 pt-4 sm:px-6 sm:pt-6 xl:px-8 xl:pt-7"
+              : "px-4 py-4 sm:p-6 xl:px-8 xl:py-7"
+          }`}
         >
           <DemoWorkspaceBanner />
           <Suspense fallback={<WorkspaceRouteSkeleton pathname={pathname} />}>

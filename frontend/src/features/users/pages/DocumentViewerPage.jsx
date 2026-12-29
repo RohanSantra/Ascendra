@@ -26,7 +26,7 @@ function ImageReader({ file, onRefreshAccess, refreshing }) {
 
   return (
     <section
-      className="border-border bg-card flex min-h-[68dvh] min-w-0 flex-col overflow-hidden rounded-xl border"
+      className="border-border bg-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border"
       aria-label="Image reader"
     >
       <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4">
@@ -142,7 +142,7 @@ function DocumentContent({ file, accessVersion, onRefreshAccess, refreshing }) {
     return (
       <Suspense
         fallback={
-          <div className="bg-card border-border grid min-h-[68dvh] place-items-center rounded-xl border">
+          <div className="bg-card border-border grid min-h-0 flex-1 place-items-center rounded-xl border">
             <p className="text-muted-foreground text-sm" role="status">
               Preparing PDF reader…
             </p>
@@ -183,7 +183,7 @@ export function DocumentViewerPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-screen-2xl min-w-0 flex-col gap-4 pb-8">
+    <div className="mx-auto flex min-h-0 w-full max-w-screen-2xl min-w-0 flex-1 flex-col gap-4">
       <header className="border-border flex min-w-0 flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <Button asChild size="sm" variant="ghost" className="-ml-2 shrink-0">
@@ -251,6 +251,6 @@ export function DocumentViewerPage() {
           ) : null}
         </QueryState>
       )}
-    </main>
+    </div>
   );
 }

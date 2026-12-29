@@ -46,7 +46,7 @@ export function ProfileAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "relative grid aspect-square size-9 shrink-0 place-items-center",
+        "relative grid aspect-square size-9 shrink-0 place-items-center rounded-full",
         className
       )}
     >

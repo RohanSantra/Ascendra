@@ -279,6 +279,7 @@ export function PublicNavbar({
   getStartedTo = "/get-started",
   getStartedLabel = "Get started",
   mobileNavigationId = "landing-mobile-navigation",
+  showDemoLink = true,
   routeState
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -352,7 +353,9 @@ export function PublicNavbar({
           {/* Right-side actions */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemeToggle />
-            <DemoEntryLink entryPoint="landing" compact />
+            {showDemoLink ? (
+              <DemoEntryLink entryPoint="landing" compact />
+            ) : null}
 
             <div className="bg-border hidden h-6 w-px sm:block" />
 

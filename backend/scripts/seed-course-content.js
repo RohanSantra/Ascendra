@@ -1050,7 +1050,7 @@ async function processCourse({
         videoIndex < options.videosPerCourse;
         videoIndex += 1
     ) {
-        const video =
+        let video =
             videos[
                 ((options.skipCourses + courseIndex) * options.videosPerCourse +
                     videoIndex) %
@@ -1065,6 +1065,29 @@ async function processCourse({
         );
 
         const publicId = stableUuid(options.dataset, `asset:${materialKey}`);
+
+        // Older runs may have uploaded a different checked-in video to this
+        // deterministic asset ID. Reuse the existing asset only when its
+        // stored byte count maps to a local source file, then persist that
+        // source's name and size so metadata remains accurate.
+        const existingVideoAsset = inventory.get(`video:${publicId}`);
+
+        if (existingVideoAsset && existingVideoAsset.bytes !== video.size) {
+            const matchingVideo = videos.find(
+                (candidate) => candidate.size === existingVideoAsset.bytes
+            );
+
+            if (!matchingVideo) {
+                throw new Error(
+                    `Existing video asset '${publicId}' is ${existingVideoAsset.bytes} bytes, but no checked-in source video matches that size.`
+                );
+            }
+
+            console.log(
+                `  Existing video asset matches ${matchingVideo.originalName}; reconciling its stored metadata.`
+            );
+            video = matchingVideo;
+        }
 
         const existing = await findExistingMaterial(materialId);
 
@@ -1135,7 +1158,7 @@ async function processCourse({
         org: course.org,
         course: course._id
     })
-        .select("_id durationSeconds")
+        .select("_id materialType file.durationSeconds")
         .sort({ displayOrder: 1, _id: 1 })
         .lean();
 
@@ -1153,7 +1176,7 @@ async function processCourse({
                       $in: courseMaterials.map((material) => material._id)
                   }
               })
-                  .select("trainee material")
+                  .select("_id trainee material status playbackVerified")
                   .lean()
             : [];
 
@@ -1164,6 +1187,13 @@ async function processCourse({
             progressPairKey(progress.trainee, progress.material)
         )
     );
+    const existingProgressByPair = new Map(
+        existingProgress.map((progress) => [
+            progressPairKey(progress.trainee, progress.material),
+            progress
+        ])
+    );
+    const playbackRepairs = [];
 
     let courseMaterialIndex = 0;
 
@@ -1171,7 +1201,55 @@ async function processCourse({
         for (const enrollment of eligibleEnrollments) {
             const key = progressPairKey(enrollment.trainee, material._id);
 
-            if (existingProgressPairs.has(key)) continue;
+            if (existingProgressPairs.has(key)) {
+                const current = existingProgressByPair.get(key);
+                const expected = createProgress({
+                    dataset: options.dataset,
+                    course,
+                    enrollment,
+                    materialId: material._id,
+                    durationSeconds: material.file?.durationSeconds,
+                    materialIndex: courseMaterialIndex,
+                    now
+                });
+
+                // Early demo runs omitted nested file duration metadata when
+                // building progress. Repair only deterministic seeded rows
+                // for videos, and only when their current state still matches
+                // the seed enrollment state.
+                if (
+                    material.materialType === "video" &&
+                    current &&
+                    !current.playbackVerified &&
+                    ["in_progress", "completed"].includes(current.status) &&
+                    current.status === expected.status &&
+                    String(current._id) === String(expected._id) &&
+                    expected.playbackVerified
+                ) {
+                    playbackRepairs.push({
+                        updateOne: {
+                            filter: {
+                                _id: current._id,
+                                playbackVerified: { $ne: true }
+                            },
+                            update: {
+                                $set: {
+                                    positionSeconds: expected.positionSeconds,
+                                    watchedSeconds: expected.watchedSeconds,
+                                    watchedRanges: expected.watchedRanges,
+                                    maxPositionSeconds:
+                                        expected.maxPositionSeconds,
+                                    lastPlaybackAt: expected.lastPlaybackAt,
+                                    playbackRevision: expected.playbackRevision,
+                                    playbackVerified: expected.playbackVerified
+                                }
+                            }
+                        }
+                    });
+                }
+
+                continue;
+            }
 
             existingProgressPairs.add(key);
             progressRecords.push(
@@ -1180,7 +1258,7 @@ async function processCourse({
                     course,
                     enrollment,
                     materialId: material._id,
-                    durationSeconds: material.durationSeconds,
+                    durationSeconds: material.file?.durationSeconds,
                     materialIndex: courseMaterialIndex,
                     now
                 })
@@ -1196,6 +1274,15 @@ async function processCourse({
         progressRecords,
         `LearningProgress [${courseIndex + 1}]`
     );
+
+    if (playbackRepairs.length) {
+        const repaired = await LearningProgress.bulkWrite(playbackRepairs, {
+            ordered: false
+        });
+        console.log(
+            `  LearningProgress playback metadata repaired: ${repaired.modifiedCount}`
+        );
+    }
 
     // The helper retains the application's transaction and publication rules.
     const curriculum = await reconcileCourseContentCurriculum({

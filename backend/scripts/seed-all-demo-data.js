@@ -441,13 +441,20 @@ async function runChild(stage, options) {
         TARGET_DATABASE
     ];
     const args = [...stage.args];
-    if (stage.id !== "bootstrap" && stage.id !== "audit") {
+    if (
+        stage.id !== "bootstrap" &&
+        stage.id !== "audit" &&
+        stage.id !== "manual-guide"
+    ) {
         args.push(...commonArgs);
     }
     if (stage.id === "core") {
         args.push("--profile", options.profile);
     }
     if (stage.id === "audit") {
+        args.push("--dataset", options.dataset);
+    }
+    if (stage.id === "manual-guide") {
         args.push("--dataset", options.dataset);
     }
 

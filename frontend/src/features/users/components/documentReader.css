@@ -1,7 +1,7 @@
 .document-reader-viewport {
   position: relative;
   min-width: 0;
-  min-height: 56dvh;
+  min-height: 0;
   flex: 1 1 auto;
   overflow: hidden;
 }
