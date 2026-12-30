@@ -83,6 +83,23 @@ const emailPassword =
             )
           : getOptionalEnv("SMTP_PASSWORD");
 
+const rawClientUrl = getRequiredEnv("CLIENT_URL");
+const allowedClientOrigins = rawClientUrl
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => new URL(entry).origin);
+
+const cookieSameSite = getOptionalEnv(
+    "JWT_REFRESH_COOKIE_SAME_SITE",
+    getOptionalEnv("NODE_ENV", "development") === "production" ? "none" : "lax"
+).toLowerCase();
+if (!["lax", "strict", "none"].includes(cookieSameSite)) {
+    throw new Error(
+        "Environment variable JWT_REFRESH_COOKIE_SAME_SITE must be lax, strict, or none."
+    );
+}
+
 /**
  * Application environment configuration.
  *
@@ -98,7 +115,8 @@ const env = Object.freeze({
     },
 
     client: {
-        url: getRequiredEnv("CLIENT_URL")
+        url: allowedClientOrigins[0],
+        allowedOrigins: Object.freeze([...new Set(allowedClientOrigins)])
     },
 
     database: {
@@ -121,7 +139,8 @@ const env = Object.freeze({
             cookieMaxAge: getNumberEnv(
                 "JWT_REFRESH_COOKIE_MAX_AGE",
                 7 * 24 * 60 * 60 * 1000
-            )
+            ),
+            sameSite: cookieSameSite
         },
 
         bcryptSaltRounds: getNumberEnv("BCRYPT_SALT_ROUNDS", 12),

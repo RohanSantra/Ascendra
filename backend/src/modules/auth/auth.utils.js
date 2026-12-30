@@ -156,11 +156,12 @@ export const getRefreshTokenMaxAge = (token, now = Date.now()) => {
  */
 export const getRefreshCookieOptions = (refreshToken) => {
     const isProduction = env.nodeEnv === "production";
+    const sameSite = env.auth.refreshToken.sameSite;
 
     return {
         httpOnly: true,
-        secure: isProduction,
-        sameSite: "lax",
+        secure: isProduction || sameSite === "none",
+        sameSite,
         path: `/api/${env.app.apiVersion}/auth`,
         maxAge: refreshToken
             ? getRefreshTokenMaxAge(refreshToken)

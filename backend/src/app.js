@@ -39,6 +39,14 @@ const createApp = () => {
     app.disable("x-powered-by");
 
     /**
+     * Trusts the first reverse proxy hop (e.g. Render) in production so
+     * req.ip and rate limiting reflect the real client address.
+     */
+    if (env.nodeEnv === "production") {
+        app.set("trust proxy", 1);
+    }
+
+    /**
      * Applies security-related HTTP headers.
      *
      * Content Security Policy is disabled because this application
@@ -66,7 +74,13 @@ const createApp = () => {
      */
     app.use(
         cors({
-            origin: env.client.url,
+            origin(origin, callback) {
+                if (!origin) {
+                    callback(null, true);
+                    return;
+                }
+                callback(null, env.client.allowedOrigins.includes(origin));
+            },
             credentials: true,
             methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allowedHeaders: [

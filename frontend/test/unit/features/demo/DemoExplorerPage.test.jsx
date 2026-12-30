@@ -113,4 +113,76 @@ describe("DemoExplorerPage", () => {
     expect(mocks.startDemoSession).toHaveBeenCalledWith(account.id);
     expect(useAuthStore.getState().user.isDemoSession).toBe(true);
   });
+
+  it("navigates platform administrator demo logins to /workspace/demo-admin", async () => {
+    const adminAccount = {
+      id: "507f1f77bcf86cd799439022",
+      name: "Demo Platform Admin",
+      email: "platform-demo@demo.ascendra.invalid",
+      role: "platform_admin",
+      roleLabel: "Platform administrator",
+      recommendation: "Best for exploring the platform administration experience.",
+      organization: null
+    };
+    mocks.getDemoConfiguration.mockResolvedValue({
+      enabled: true,
+      roles: {
+        platform_admin: true,
+        organization_admin: false,
+        trainer: false,
+        trainee: false
+      },
+      entryPoints: { landing: true },
+      organizations: []
+    });
+    mocks.getDemoAccounts.mockResolvedValue({
+      items: [adminAccount],
+      page: 1,
+      limit: 12,
+      total: 1,
+      totalPages: 1
+    });
+    mocks.getRecommendedDemoAccounts.mockResolvedValue({
+      items: [adminAccount],
+      enabled: true
+    });
+    mocks.startDemoSession.mockResolvedValue({
+      user: {
+        id: adminAccount.id,
+        firstName: "Demo",
+        lastName: "Platform Admin",
+        email: adminAccount.email,
+        platformRole: "platform_admin",
+        isDemoSession: true,
+        demoRole: "platform_admin",
+        demoOrganizationId: null
+      },
+      accessToken: "memory-only-demo-admin-token"
+    });
+
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } }
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/demo"]}>
+          <Routes>
+            <Route path="/demo" element={<DemoExplorerPage />} />
+            <Route
+              path="/workspace/demo-admin"
+              element={<h1>Demo platform admin opened</h1>}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await user.click(
+      (await screen.findAllByRole("button", { name: /Open workspace/i }))[0]
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Demo platform admin opened" })
+    ).toBeInTheDocument();
+  });
 });

@@ -289,7 +289,7 @@ export const requireTrustedOrigin = (req, res, next) => {
         );
     }
 
-    if (origin !== new URL(env.client.url).origin) {
+    if (!env.client.allowedOrigins.includes(origin)) {
         throw new AppError(
             "The request origin is not allowed.",
             HTTP_STATUS.FORBIDDEN,

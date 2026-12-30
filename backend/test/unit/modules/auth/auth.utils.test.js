@@ -107,8 +107,11 @@ test("returns secure refresh cookie settings from environment configuration", ()
     const options = getRefreshCookieOptions();
 
     assert.equal(options.httpOnly, true);
-    assert.equal(options.secure, env.nodeEnv === "production");
-    assert.equal(options.sameSite, "lax");
+    assert.equal(
+        options.secure,
+        env.nodeEnv === "production" || env.auth.refreshToken.sameSite === "none"
+    );
+    assert.equal(options.sameSite, env.auth.refreshToken.sameSite);
     assert.equal(options.path, "/api/v1/auth");
     assert.equal(options.maxAge, env.auth.refreshToken.cookieMaxAge);
     assert.equal(getRefreshCookieName(), env.auth.refreshToken.cookieName);

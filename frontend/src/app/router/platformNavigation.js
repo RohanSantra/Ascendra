@@ -92,6 +92,8 @@ export const platformNavigation = platformNavigationSections.flatMap(
   (section) => section.items
 );
 export const isPlatformWorkspacePath = (pathname) =>
+  pathname === "/workspace/demo-admin" ||
+  pathname.startsWith("/workspace/demo-admin/") ||
   platformNavigation.some(
     (item) => item.path === pathname || pathname.startsWith(`${item.path}/`)
   );
