@@ -16,6 +16,11 @@ Ascendra is a multi-tenant MERN application (`frontend/` + `backend/`) designed 
 - **Backend**: Node.js `>=22.22.0`, Express 5, MongoDB / Mongoose 9 (replica set required for transactions), Zod, JWT + HTTP-only refresh cookies, Cloudinary (private uploads), Nodemailer (SMTP).
 - **Frontend**: React 19, Vite 8, React Router 8, Tailwind CSS v4, Radix UI, TanStack Query 5, Zustand 5, React Hook Form + Zod, Recharts, Video.js, PDF.js (`pdfjs-dist`) for private document reading, and `pdf-lib` + `qrcode` for certificate generation.
 
+## Live Deployment
+
+- **Frontend (Vercel)**: https://ascendra-umber.vercel.app
+- **Backend (Render)**: Blueprint configured in [render.yaml](render.yaml) (`rootDir: backend`, health check `/api/v1/health/live`). Once deployed, set `VITE_API_BASE_URL` in Vercel to `<render-url>/api/v1` and `CLIENT_URL` in Render to `https://ascendra-umber.vercel.app`.
+
 ## Quick Start
 
 Requires **Node.js `>=22.22.0`**, **npm `>=10`**, and a **MongoDB replica set** (a single-node replica set is sufficient locally).

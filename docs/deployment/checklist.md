@@ -2,6 +2,12 @@
 
 Use this checklist before deploying Ascendra to staging or production. Passing local unit/integration tests does not certify external providers or production infrastructure.
 
+## Live Deployments
+
+- [x] **Vercel frontend**: https://ascendra-umber.vercel.app (project `ascendra`, root `frontend/`, SPA rewrites in `frontend/vercel.json`).
+- [ ] **Render backend**: Deploy using [render.yaml](../../render.yaml) (`rootDir: backend`, `buildCommand: npm ci`, `startCommand: npm start`, health check `/api/v1/health/live`), then set `VITE_API_BASE_URL` on Vercel and `CLIENT_URL` on Render.
+- [ ] **Vercel Authentication**: Note that default SSO protection is enabled on `*.vercel.app` URLs (`all_except_custom_domains`). Add a custom domain or adjust Deployment Protection in Vercel Project Settings if public access is needed.
+
 ## Runtime & database
 
 - [ ] Node.js `>=22.22.0` installed and `npm ci` used with committed lockfiles in both `backend/` and `frontend/`.
