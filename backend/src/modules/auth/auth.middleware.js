@@ -139,9 +139,9 @@ export const authenticate = asyncHandler(async (req, res, next) => {
         }
 
         if (session.demoRole === "platform_admin") {
-            if (!(req.method === "GET" && req.path === "/me")) {
+            if (req.method !== "GET") {
                 throw new AppError(
-                    "The platform administrator demo is limited to its demo workspace.",
+                    "The platform administrator demo is read-only.",
                     HTTP_STATUS.FORBIDDEN,
                     "DEMO_PLATFORM_ACCESS_RESTRICTED"
                 );

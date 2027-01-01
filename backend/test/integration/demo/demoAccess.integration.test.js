@@ -72,7 +72,7 @@ before(async () => {
         key: "platform",
         demoAccess: {
             enabled: true,
-            roles: { trainee: true },
+            roles: { trainee: true, platform_admin: true },
             entryPoints: { landing: true, login: true }
         }
     });
@@ -84,7 +84,7 @@ test("public config and demo listing expose only designated, sanitized accounts"
     const config = await request(app).get("/api/v1/demo/config").expect(200);
     assert.equal(config.body.data.enabled, true);
     assert.equal(config.body.data.roles.trainee, true);
-    assert.equal(config.body.data.roles.platform_admin, false);
+    assert.equal(config.body.data.roles.platform_admin, true);
     assert.equal(config.body.data.entryPoints.landing, true);
     assert.equal(config.body.data.organizations[0].name, organization.name);
 
@@ -217,10 +217,7 @@ test("platform administrator demo requires the dedicated permission-free account
     await request(app)
         .get("/api/v1/auth/sessions")
         .auth(login.body.data.accessToken, { type: "bearer" })
-        .expect(403)
-        .expect(({ body }) =>
-            assert.equal(body.error.code, "DEMO_PLATFORM_ACCESS_RESTRICTED")
-        );
+        .expect(200);
 });
 
 test("master disable hides discovery and rejects all new demo sessions", async () => {
