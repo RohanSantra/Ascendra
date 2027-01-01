@@ -278,7 +278,12 @@ export function WorkspaceLayout() {
   }
 
   return (
-    <div data-workspace-shell className="bg-muted/20 min-h-dvh lg:flex">
+    <div
+      data-workspace-shell
+      className={`bg-muted/20 lg:flex ${
+        isDocumentViewer ? "h-dvh overflow-hidden" : "min-h-dvh"
+      }`}
+    >
       <a
         href="#main-content"
         className="focus:border-border focus:bg-popover focus:text-popover-foreground focus:ring-ring sr-only fixed top-3 left-3 z-[100] rounded-lg border px-4 py-3 text-sm font-medium shadow-lg focus:not-sr-only focus:ring-2 focus:outline-none"
@@ -287,7 +292,11 @@ export function WorkspaceLayout() {
       </a>
       <AppSidebar collapsed={navigationCollapsed} />
 
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          isDocumentViewer ? "h-dvh min-h-0 overflow-hidden" : "min-h-dvh"
+        }`}
+      >
         <AppHeader
           onMenuClick={() => setMobileNavigationOpen(true)}
           onSidebarToggle={toggleSidebar}
@@ -299,7 +308,7 @@ export function WorkspaceLayout() {
           tabIndex={-1}
           className={`relative mx-auto w-full max-w-[1600px] min-w-0 flex-1 ${
             isDocumentViewer
-              ? "flex min-h-0 flex-col px-4 pt-4 sm:px-6 sm:pt-6 xl:px-8 xl:pt-7"
+              ? "flex h-full min-h-0 flex-col overflow-hidden px-4 pt-4 sm:px-6 sm:pt-6 xl:px-8 xl:pt-7"
               : "px-4 py-4 sm:p-6 xl:px-8 xl:py-7"
           }`}
         >

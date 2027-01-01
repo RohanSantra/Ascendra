@@ -65,7 +65,13 @@ test("authorized PDFs support reading, search, page controls and thumbnails", as
   await expect(page.getByLabel("Page number")).toHaveValue("1");
   await page.getByLabel("Page number").press("Control+f");
   await expect(
-    page.getByRole("region", { name: "PDF reader" }).getByRole("searchbox")
+    page.getByRole("searchbox", { name: "Search within document" })
+  ).toBeVisible();
+  await page
+    .getByRole("searchbox", { name: "Search within document" })
+    .press("Escape");
+  await expect(
+    page.getByRole("searchbox", { name: "Search within document" })
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByLabel("Page number")).toHaveValue("2");
@@ -98,6 +104,64 @@ test("authorized PDFs support reading, search, page controls and thumbnails", as
     .toBe(false);
 
   expect(accessRequests).toBe(1);
+});
+
+test("continuous PDFs scroll internally and synchronize page navigation", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockWorkspace(page, { role: "trainee" });
+  const pdfBytes = await createReaderPdf(
+    Array.from({ length: 6 }, (_, index) => `Continuous page ${index + 1}`)
+  );
+  await page.route(
+    `**/api/v1/users/me/professional-profile/documents/${documentId}`,
+    (route) =>
+      route.fulfill({
+        json: envelope({
+          id: documentId,
+          title: "Continuous reader guide",
+          originalName: "continuous.pdf",
+          mimeType: "application/pdf",
+          size: pdfBytes.length,
+          url: "https://media.example.test/continuous.pdf",
+          expiresAt: new Date(Date.now() + 300_000).toISOString()
+        })
+      })
+  );
+  await page.route("https://media.example.test/continuous.pdf", (route) =>
+    route.fulfill({
+      contentType: "application/pdf",
+      headers: { "access-control-allow-origin": "*" },
+      body: pdfBytes
+    })
+  );
+
+  await page.goto(`/workspace/documents/${documentId}`);
+  await expect(page.getByLabel("Page number")).toHaveValue("1");
+  const viewport = page.locator(".document-reader-scroll");
+  await expect(viewport).toBeVisible();
+  await expect
+    .poll(() =>
+      viewport.evaluate(
+        (element) => element.scrollHeight > element.clientHeight
+      )
+    )
+    .toBe(true);
+  await page
+    .locator('.pdfViewer .page[data-page-number="4"]')
+    .scrollIntoViewIfNeeded();
+  await expect(page.getByLabel("Page number")).toHaveValue("4");
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
+
+  await page.getByLabel("Page scrolling mode").selectOption("page");
+  await page.locator(".document-reader-scroll").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Page number")).toHaveValue("5");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByLabel("Page number")).toHaveValue("4");
 });
 
 test("organization administrators read member PDFs through organization-scoped access", async ({

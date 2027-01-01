@@ -17,8 +17,11 @@
 .document-reader-scroll {
   position: absolute;
   inset: 0;
+  overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
 .document-reader-scroll:focus-visible {

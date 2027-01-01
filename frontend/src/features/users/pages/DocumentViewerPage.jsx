@@ -183,7 +183,7 @@ export function DocumentViewerPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-screen-2xl min-w-0 flex-1 flex-col gap-4">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-screen-2xl min-w-0 flex-1 flex-col gap-4 overflow-hidden">
       <header className="border-border flex min-w-0 flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <Button asChild size="sm" variant="ghost" className="-ml-2 shrink-0">

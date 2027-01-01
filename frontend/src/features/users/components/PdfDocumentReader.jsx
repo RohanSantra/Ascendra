@@ -411,10 +411,13 @@ export default function PdfDocumentReader({
       event.preventDefault();
       event.stopPropagation();
       setSearchOpen(false);
+      searchInputRef.current?.blur();
       return;
     }
     if (isEditable) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+    if (scrollMode === "continuous") return;
 
     if (["ArrowDown", "ArrowRight", "PageDown"].includes(event.key)) {
       event.preventDefault();
