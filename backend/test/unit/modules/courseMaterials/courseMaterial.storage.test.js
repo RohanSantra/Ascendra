@@ -212,6 +212,72 @@ test("generates authenticated short-lived access URLs for raw materials", (t) =>
     ]);
 });
 
+test("generates access URLs for shared manifest resources without duplicating extensions", (t) => {
+    const captured = [];
+    t.mock.method(cloudinary.utils, "private_download_url", (...args) => {
+        captured.push(args);
+        return "https://cloudinary.test/shared-download";
+    });
+
+    const sharedPdfId = "fc88cfc8777f238763e894b8.pdf";
+    const sharedVideoId = "853d8c7d6fa6a2ee3ff58c01.mp4";
+
+    assert.equal(
+        createCourseMaterialAccessUrl({
+            storageKey: `raw:${sharedPdfId}`,
+            format: "pdf"
+        }).url,
+        "https://cloudinary.test/shared-download"
+    );
+    assert.equal(
+        createCourseMaterialAccessUrl({
+            storageKey: `video:${sharedVideoId}`,
+            format: "mp4"
+        }).url,
+        "https://cloudinary.test/shared-download"
+    );
+
+    assert.deepEqual(
+        captured.map(([id, format, options]) => ({
+            id,
+            format,
+            resourceType: options.resource_type,
+            deliveryType: options.type
+        })),
+        [
+            {
+                id: sharedPdfId,
+                format: undefined,
+                resourceType: "raw",
+                deliveryType: "authenticated"
+            },
+            {
+                id: sharedVideoId,
+                format: undefined,
+                resourceType: "video",
+                deliveryType: "authenticated"
+            }
+        ]
+    );
+});
+
+test("rejects malformed shared manifest IDs and mismatched video extensions", () => {
+    assert.throws(
+        () => createCourseMaterialAccessUrl({
+            storageKey: "raw:not-a-manifest-id.pdf",
+            format: "pdf"
+        }),
+        (error) => error.message === "Invalid Cloudinary storage reference."
+    );
+    assert.throws(
+        () => createCourseMaterialAccessUrl({
+            storageKey: "video:853d8c7d6fa6a2ee3ff58c01.mp4",
+            format: "webm"
+        }),
+        (error) => error.message === "Invalid course material file format."
+    );
+});
+
 
 test("deletes only UUID-scoped authenticated storage resources", async (t) => {
     let captured;

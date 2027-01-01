@@ -340,6 +340,35 @@ test("creates a temporary URL only for active Cloudinary materials", async (t) =
     assert.match(result.access.url, /signed\.test/);
 });
 
+test("creates access URLs for shared demo course materials", async (t) => {
+    const sharedPublicId = "fc88cfc8777f238763e894b8.pdf";
+    t.mock.method(Course, "findOne", () => authorizedCourse());
+    t.mock.method(CourseMaterial, "findOne", () => query(material({
+        file: {
+            storageProvider: "cloudinary",
+            storageKey: `raw:${sharedPublicId}`,
+            mimeType: "application/pdf",
+            size: 1024,
+            format: "pdf"
+        }
+    })));
+    let captured;
+    t.mock.method(cloudinary.utils, "private_download_url", (...args) => {
+        captured = args;
+        return "https://signed.test/shared-file";
+    });
+
+    const result = await getCourseMaterialAccessUrl({
+        ...accessOptions,
+        materialId
+    });
+
+    assert.equal(result.access.url, "https://signed.test/shared-file");
+    assert.equal(captured[0], sharedPublicId);
+    assert.equal(captured[1], undefined);
+    assert.equal(captured[2].type, "authenticated");
+});
+
 
 test("rejects URL generation for non-Cloudinary material storage", async (t) => {
     t.mock.method(Course, "findOne", () => authorizedCourse());

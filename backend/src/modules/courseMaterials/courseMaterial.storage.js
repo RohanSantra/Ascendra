@@ -559,24 +559,33 @@ export const createCourseMaterialAccessUrl = ({ storageKey, format }) => {
 
     const resourceType = storageKey.slice(0, separatorIndex);
     const publicId = storageKey.slice(separatorIndex + 1);
+    const sharedDemo = isValidSharedDemoPublicId(publicId);
 
     if (
         !["raw", "video"].includes(resourceType) ||
-        !isValidCourseMaterialPublicId(publicId, resourceType)
+        (!isValidCourseMaterialPublicId(publicId, resourceType) && !sharedDemo)
     ) {
         throw createStorageError("Invalid Cloudinary storage reference.");
     }
 
     if (
         resourceType === "video" &&
-        (typeof format !== "string" || !/^[a-z0-9]+$/i.test(format))
+        (typeof format !== "string" ||
+            !/^[a-z0-9]+$/i.test(format) ||
+            (sharedDemo &&
+                path.extname(publicId) &&
+                path.extname(publicId).slice(1).toLowerCase() !==
+                    format.toLowerCase()))
     ) {
         throw createStorageError("Invalid course material file format.");
     }
 
     const expiresAt = Math.floor(Date.now() / 1000) + 300;
 
-    const downloadFormat = resourceType === "raw" ? undefined : format;
+    const downloadFormat =
+        resourceType === "raw" || (sharedDemo && path.extname(publicId))
+            ? undefined
+            : format;
 
     const url = cloudinary.utils.private_download_url(
         publicId,

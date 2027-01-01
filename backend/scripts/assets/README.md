@@ -33,6 +33,8 @@ reuses verified resources and uploads only missing assets. Repeating the apply
 command should report 100 reusable assets and zero uploads. The canonical assets
 are shared under `ascendra/shared-demo/<version>/<category>/`; application
 authorization remains enforced before any signed URL or download is returned.
+Course-material records retain the manifest public ID (including its file
+extension), and access URLs must not append that extension a second time.
 
 The canonical asset manifest is 100 resources. Database references may reuse
 those resources across courses, chapters, users, applications and evidence
