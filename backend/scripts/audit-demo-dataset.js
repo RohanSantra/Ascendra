@@ -508,6 +508,11 @@ async function relationshipAudit(curricula) {
         async () => {
             const rows = await Course.aggregate([
                 {
+                    $match: {
+                        status: { $ne: "cancelled" }
+                    }
+                },
+                {
                     $lookup: {
                         from: CourseMaterial.collection.name,
                         let: {
