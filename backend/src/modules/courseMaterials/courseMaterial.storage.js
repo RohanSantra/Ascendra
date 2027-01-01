@@ -432,7 +432,7 @@ export const verifyCourseMaterialResource = ({
         originalName,
         storageProvider: "cloudinary",
         storageKey: `${resourceType}:${resource.public_id}`,
-        assetId: resource.asset_id || null,
+        assetId: sharedDemo ? null : resource.asset_id || null,
         resourceType,
         mimeType,
         size: resource.bytes,
