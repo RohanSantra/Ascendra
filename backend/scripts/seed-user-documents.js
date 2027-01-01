@@ -110,6 +110,21 @@ function selectAsset(assets, dataset, userId, kind) {
     return assets[index];
 }
 
+function selectUniqueAsset(assets, dataset, userId, kind, usedAssets) {
+    const digest = stableHex(dataset, `${userId}:${kind}`);
+    const start = Number.parseInt(digest.slice(0, 8), 16) % assets.length;
+    for (let offset = 0; offset < assets.length; offset += 1) {
+        const asset = assets[(start + offset) % assets.length];
+        if (!usedAssets.has(asset.id)) {
+            usedAssets.add(asset.id);
+            return asset;
+        }
+    }
+    throw new Error(
+        `No distinct canonical demo asset remains for ${kind} user ${userId}.`
+    );
+}
+
 function configureCloudinary() {
     if (
         !env.cloudinary.cloudName ||
@@ -273,25 +288,28 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
 
         const plan = [];
         for (const [userId, roles] of selectedUsers) {
+            const usedAssets = new Set();
             plan.push(
                 {
                     userId,
                     type: "resume",
-                    asset: selectAsset(
+                    asset: selectUniqueAsset(
                         resumeAssets,
                         options.dataset,
                         userId,
-                        "resume"
+                        "resume",
+                        usedAssets
                     )
                 },
                 {
                     userId,
                     type: "other",
-                    asset: selectAsset(
+                    asset: selectUniqueAsset(
                         supportingAssets,
                         options.dataset,
                         userId,
-                        "supporting"
+                        "supporting",
+                        usedAssets
                     )
                 }
             );
@@ -299,11 +317,12 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
                 plan.push({
                     userId,
                     type: "certificate",
-                    asset: selectAsset(
+                    asset: selectUniqueAsset(
                         certificateAssets,
                         options.dataset,
                         userId,
-                        "certificate"
+                        "certificate",
+                        usedAssets
                     )
                 });
             }
