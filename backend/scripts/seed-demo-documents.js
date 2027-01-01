@@ -39,9 +39,8 @@ import ProfessionalDocument from "../src/modules/users/professionalDocuments/pro
 import CompetencyEvidence from "../src/modules/competencyEvidence/submissions/competencyEvidence.model.js";
 import {
     listAscendraCloudinaryAssets,
-    listSeedAssets,
     SEED_ASSET_ROOT,
-    uploadAuthenticatedSeedAsset
+    verifySeedAssetMetadata
 } from "./lib/seed-assets.js";
 import { withProviderReadRetry } from "./lib/provider-retry.js";
 import {
@@ -50,16 +49,7 @@ import {
     isDemoSeedOrganization
 } from "./lib/demo-seed-identities.js";
 
-const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
-const PROFESSIONAL_ASSET_DIR = path.join(
-    SEED_ASSET_ROOT,
-    "professional-documents"
-);
-const APPLICATION_ASSET_DIR = path.join(
-    SEED_ASSET_ROOT,
-    "organization-applications"
-);
-const EVIDENCE_ASSET_DIR = path.join(SEED_ASSET_ROOT, "competency-evidence");
+const ASSET_MANIFEST_PATH = path.join(SEED_ASSET_ROOT, "manifest.json");
 
 function selectAsset(assets, dataset, key) {
     const hash = stableHex(dataset, key);
@@ -134,14 +124,6 @@ function stableObjectId(dataset, key) {
     return new mongoose.Types.ObjectId(stableHex(dataset, key).slice(0, 24));
 }
 
-function stableUuid(dataset, key) {
-    const hex = stableHex(dataset, key).slice(0, 32).split("");
-    hex[12] = "4";
-    hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-    const value = hex.join("");
-    return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
-}
-
 function uploadStream(buffer, options) {
     return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
@@ -152,26 +134,6 @@ function uploadStream(buffer, options) {
             }
         );
         Readable.from([buffer]).pipe(stream);
-    });
-}
-
-function configureCloudinary() {
-    if (
-        !env.cloudinary.cloudName ||
-        !env.cloudinary.apiKey ||
-        !env.cloudinary.apiSecret
-    ) {
-        throw new Error(
-            "Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
-        );
-    }
-
-    cloudinary.config({
-        cloud_name: env.cloudinary.cloudName,
-        api_key: env.cloudinary.apiKey,
-        api_secret: env.cloudinary.apiSecret,
-        secure: true,
-        hide_sensitive: true
     });
 }
 
@@ -346,31 +308,38 @@ Ascendra external document fixture seeder
   --max-trainers N           Maximum trainer documents; 0 means all (default 100)
   --max-applications N       Maximum organization application documents; 0 means all (default 100)
   --apply                    Write document metadata to MongoDB
-  --upload                   Upload verified authenticated Cloudinary assets
+  --upload                   Verify canonical authenticated Cloudinary assets
   --confirm-db NAME          Exact connected database name required with --apply
 
-Dry-run is the default. External uploads require both --apply and --upload.
+Dry-run is the default. Canonical asset verification and metadata writes require both --apply and --upload.
 `);
         return;
     }
 
     if (env.nodeEnv === "production")
         throw new Error("Refusing document seeding in production.");
-    const [professionalAssets, applicationAssets, evidenceAssets] =
-        await Promise.all([
-            listSeedAssets(PROFESSIONAL_ASSET_DIR, {
-                maxBytes: MAX_DOCUMENT_SIZE,
-                extensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"]
-            }),
-            listSeedAssets(APPLICATION_ASSET_DIR, {
-                maxBytes: MAX_DOCUMENT_SIZE,
-                extensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"]
-            }),
-            listSeedAssets(EVIDENCE_ASSET_DIR, {
-                maxBytes: 10 * 1024 * 1024,
-                extensions: [".pdf", ".jpg", ".jpeg", ".png"]
-            })
-        ]);
+    const manifest = JSON.parse(await readFile(ASSET_MANIFEST_PATH, "utf8"));
+    const professionalAssets = manifest.assets
+        .filter((asset) => asset.category === "professional-documents")
+        .map((asset) => ({
+            ...asset,
+            originalName: path.basename(asset.relativePath),
+            size: asset.fileSize
+        }));
+    const applicationAssets = manifest.assets
+        .filter((asset) => asset.category === "organization-applications")
+        .map((asset) => ({
+            ...asset,
+            originalName: path.basename(asset.relativePath),
+            size: asset.fileSize
+        }));
+    const evidenceAssets = manifest.assets
+        .filter((asset) => asset.category === "competency-evidence")
+        .map((asset) => ({
+            ...asset,
+            originalName: path.basename(asset.relativePath),
+            size: asset.fileSize
+        }));
     const resumeAssets = professionalAssets.filter((asset) =>
         [
             "application/pdf",
@@ -522,12 +491,39 @@ Dry-run is the default. External uploads require both --apply and --upload.
         }
         if (!options.upload) {
             throw new Error(
-                "Document metadata must not be created without a verified Cloudinary upload. Supply --upload."
+                "Document metadata must not be created without canonical Cloudinary verification. Supply --upload."
             );
         }
 
-        configureCloudinary();
         const inventory = await listAscendraCloudinaryAssets();
+        const canonicalAssets = [
+            ...professionalAssets,
+            ...applicationAssets,
+            ...evidenceAssets
+        ].filter(
+            (asset, index, rows) =>
+                rows.findIndex((candidate) => candidate.id === asset.id) ===
+                index
+        );
+        for (const asset of canonicalAssets) {
+            const resource = inventory.get(
+                `${asset.cloudinaryResourceType}:authenticated:${asset.cloudinaryPublicId}`
+            );
+            if (!resource) {
+                throw new Error(
+                    `Canonical demo asset is missing from Cloudinary: ${asset.relativePath}.`
+                );
+            }
+            verifySeedAssetMetadata(resource, {
+                publicId: asset.cloudinaryPublicId,
+                resourceType: asset.cloudinaryResourceType,
+                assetFolder: asset.cloudinaryAssetFolder,
+                originalName: asset.originalName,
+                extension: `.${asset.format}`,
+                mimeType: asset.mimeType,
+                size: asset.fileSize
+            });
+        }
 
         const professionalResult = { inserted: 0, existing: 0 };
         const applicationResult = { inserted: 0, existing: 0 };
@@ -561,27 +557,11 @@ Dry-run is the default. External uploads require both --apply and --upload.
                     options.dataset,
                     `trainer-resume:${userId}`
                 );
-                const publicId =
-                    asset.resourceType === "raw"
-                        ? `${stableUuid(options.dataset, `professional:${userId}:resume`)}${asset.extension}`
-                        : stableUuid(
-                              options.dataset,
-                              `professional:${userId}:resume`
-                          );
-                const assetFolder = `ascendra/users/${userId}/professional-documents`;
+                const publicId = asset.cloudinaryPublicId;
 
                 console.log(
                     `  Trainer document ${index + 1}/${selectedTrainerMemberships.length}`
                 );
-                const resource = (
-                    await uploadAuthenticatedSeedAsset({
-                        asset,
-                        publicId,
-                        assetFolder,
-                        inventory
-                    })
-                ).resource;
-
                 const result = await insertMissing(
                     ProfessionalDocument,
                     [
@@ -592,11 +572,11 @@ Dry-run is the default. External uploads require both --apply and --upload.
                             title: "Demo professional resume",
                             originalName: asset.originalName,
                             storageProvider: "cloudinary",
-                            storageKey: `${asset.resourceType}:${publicId}`,
-                            resourceType: asset.resourceType,
+                            storageKey: `${asset.cloudinaryResourceType}:${publicId}`,
+                            resourceType: asset.cloudinaryResourceType,
                             mimeType: asset.mimeType,
-                            size: resource.bytes,
-                            assetId: resource.asset_id ?? null,
+                            size: asset.fileSize,
+                            assetId: null,
                             uploadedAt: now,
                             createdAt: now,
                             updatedAt: now
@@ -632,27 +612,11 @@ Dry-run is the default. External uploads require both --apply and --upload.
             if (!existing) {
                 const asset =
                     applicationAssets[index % applicationAssets.length];
-                const publicId =
-                    asset.resourceType === "raw"
-                        ? `${stableUuid(options.dataset, `organization-application:${organizationId}:document`)}${asset.extension}`
-                        : stableUuid(
-                              options.dataset,
-                              `organization-application:${organizationId}:document`
-                          );
-                const assetFolder = `ascendra/organization-applications/${organizationId}`;
+                const publicId = asset.cloudinaryPublicId;
 
                 console.log(
                     `  Organization application document ${index + 1}/${selectedApplications.length}`
                 );
-                const resource = (
-                    await uploadAuthenticatedSeedAsset({
-                        asset,
-                        publicId,
-                        assetFolder,
-                        inventory
-                    })
-                ).resource;
-
                 const result = await insertMissing(
                     OrganizationApplicationDocument,
                     [
@@ -660,10 +624,10 @@ Dry-run is the default. External uploads require both --apply and --upload.
                             _id: documentId,
                             originalName: asset.originalName,
                             title: "Demo supporting document",
-                            storageKey: `${asset.resourceType}:${publicId}`,
-                            resourceType: asset.resourceType,
+                            storageKey: `${asset.cloudinaryResourceType}:${publicId}`,
+                            resourceType: asset.cloudinaryResourceType,
                             mimeType: asset.mimeType,
-                            size: resource.bytes,
+                            size: asset.fileSize,
                             uploadedAt: now,
                             createdAt: now,
                             updatedAt: now
@@ -685,33 +649,14 @@ Dry-run is the default. External uploads require both --apply and --upload.
 
         for (let index = 0; index < selectedEvidence.length; index += 1) {
             const evidence = selectedEvidence[index];
-            const orgId = String(evidence.org);
-            const evidenceId = String(evidence._id);
             const sourceAsset = evidenceAssets[index % evidenceAssets.length];
-            // Evidence attachments are always stored as authenticated raw
-            // resources, including the generated JPEG fixture.
-            const asset = { ...sourceAsset, resourceType: "raw" };
-            const publicId = `ascendra/evidence/${orgId}/${evidenceId}/${stableUuid(options.dataset, `evidence:${evidenceId}`)}${asset.extension}`;
-            const assetFolder = `ascendra/evidence/${orgId}/${evidenceId}`;
-            const resource = (
-                await uploadAuthenticatedSeedAsset({
-                    asset,
-                    publicId,
-                    assetFolder,
-                    inventory
-                })
-            ).resource;
-            const buffer = await readFile(asset.filePath);
             const file = {
-                originalName: asset.originalName,
+                originalName: sourceAsset.originalName,
                 storageProvider: "cloudinary",
-                storageKey: publicId,
-                mimeType: asset.mimeType,
-                size: resource.bytes,
-                checksum: crypto
-                    .createHash("sha256")
-                    .update(buffer)
-                    .digest("hex"),
+                storageKey: sourceAsset.cloudinaryPublicId,
+                mimeType: sourceAsset.mimeType,
+                size: sourceAsset.fileSize,
+                checksum: sourceAsset.sha256,
                 uploadedAt: now,
                 verifiedUpload: true
             };
@@ -734,7 +679,7 @@ Dry-run is the default. External uploads require both --apply and --upload.
             `CompetencyEvidence attachments created: ${evidenceAttachmentsCreated}`
         );
         console.log(
-            "Every stored file reference was verified against authenticated Cloudinary storage."
+            "Every stored file reference was verified against canonical authenticated Cloudinary storage."
         );
         console.log(
             "Synthetic documents are not real qualifications or legal organization records."

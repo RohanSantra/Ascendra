@@ -4,17 +4,16 @@
  * @file seed-user-documents.js
  * @description Seeds synthetic, verified profile images and professional documents.
  *
- * Asset bytes are reused from scripts/assets and uploaded into per-user
- * authenticated folders. Seeded records never share a private storage key
- * across owners. A single paginated Cloudinary inventory avoids an Admin API
- * lookup for every user document.
+ * Asset bytes are reused from the canonical shared demo manifest. Seeded
+ * records reference the same authenticated Cloudinary resources across
+ * owners instead of creating owner-scoped copies.
  */
 
 import crypto from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
 import mongoose from "mongoose";
-import { v2 as cloudinary } from "cloudinary";
 
 import {
     env,
@@ -27,9 +26,8 @@ import ProfessionalDocument from "../src/modules/users/professionalDocuments/pro
 import User from "../src/modules/auth/user.model.js";
 import {
     listAscendraCloudinaryAssets,
-    listSeedAssets,
     SEED_ASSET_ROOT,
-    uploadAuthenticatedSeedAsset
+    verifySeedAssetMetadata
 } from "./lib/seed-assets.js";
 import { formatSeedError } from "./lib/seed-error.js";
 import {
@@ -37,15 +35,7 @@ import {
     isDemoSeedOrganization
 } from "./lib/demo-seed-identities.js";
 
-const MAX_DOCUMENT_SIZE = 20 * 1024 * 1024;
-const MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
-// Keep uploads deliberately small to avoid bursts while still using concurrency.
-const UPLOAD_CONCURRENCY = 3;
-const PROFESSIONAL_ASSET_DIR = path.join(
-    SEED_ASSET_ROOT,
-    "professional-documents"
-);
-const PROFILE_IMAGE_DIR = path.join(SEED_ASSET_ROOT, "profile-images");
+const ASSET_MANIFEST_PATH = path.join(SEED_ASSET_ROOT, "manifest.json");
 
 function parseArgs(argv) {
     const options = {
@@ -109,34 +99,8 @@ function stableHex(dataset, key) {
         .digest("hex");
 }
 
-function stableUuid(dataset, key) {
-    const hex = stableHex(dataset, key).slice(0, 32).split("");
-    hex[12] = "4";
-    hex[16] = ((Number.parseInt(hex[16], 16) & 3) | 8).toString(16);
-    const value = hex.join("");
-    return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
-}
-
 function stableObjectId(dataset, key) {
     return new mongoose.Types.ObjectId(stableHex(dataset, key).slice(0, 24));
-}
-
-function configureCloudinary() {
-    if (
-        !env.cloudinary.cloudName ||
-        !env.cloudinary.apiKey ||
-        !env.cloudinary.apiSecret
-    ) {
-        throw new Error(
-            "Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
-        );
-    }
-    cloudinary.config({
-        cloud_name: env.cloudinary.cloudName,
-        api_key: env.cloudinary.apiKey,
-        api_secret: env.cloudinary.apiSecret,
-        secure: true
-    });
 }
 
 function selectAsset(assets, dataset, userId, kind) {
@@ -180,7 +144,7 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
             "\nAscendra synthetic user-document seeder\n" +
                 "  --max-users N  0 means every distinct demo member (default)\n" +
                 "  --no-trainer-certificates  Skip trainer certificate samples\n" +
-                "  --apply --upload --confirm-db <database>  Persist verified private assets\n"
+                "  --apply --upload --confirm-db <database>  Persist canonical shared asset references\n"
         );
         return;
     }
@@ -188,16 +152,21 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
     if (env.nodeEnv === "production")
         throw new Error("Refusing to seed user documents in production.");
 
-    const [professionalAssets, profileImages] = await Promise.all([
-        listSeedAssets(PROFESSIONAL_ASSET_DIR, {
-            maxBytes: MAX_DOCUMENT_SIZE,
-            extensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"]
-        }),
-        listSeedAssets(PROFILE_IMAGE_DIR, {
-            maxBytes: MAX_PROFILE_IMAGE_SIZE,
-            extensions: [".jpg", ".jpeg", ".png", ".webp"]
-        })
-    ]);
+    const manifest = JSON.parse(await readFile(ASSET_MANIFEST_PATH, "utf8"));
+    const professionalAssets = manifest.assets
+        .filter((asset) => asset.category === "professional-documents")
+        .map((asset) => ({
+            ...asset,
+            originalName: path.basename(asset.relativePath),
+            size: asset.fileSize
+        }));
+    const profileImages = manifest.assets
+        .filter((asset) => asset.category === "profile-images")
+        .map((asset) => ({
+            ...asset,
+            originalName: path.basename(asset.relativePath),
+            size: asset.fileSize
+        }));
 
     const resumeAssets = professionalAssets.filter((asset) =>
         [
@@ -338,12 +307,40 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
                 "Document records require verified Cloudinary assets. Supply --upload."
             );
 
-        configureCloudinary();
         const inventory = await listAscendraCloudinaryAssets();
+        const canonicalAssets = [
+            ...resumeAssets,
+            ...supportingAssets,
+            ...certificateAssets,
+            ...profileImages
+        ].filter(
+            (asset, index, rows) =>
+                rows.findIndex((candidate) => candidate.id === asset.id) ===
+                index
+        );
+        for (const asset of canonicalAssets) {
+            const resource = inventory.get(
+                `${asset.cloudinaryResourceType}:authenticated:${asset.cloudinaryPublicId}`
+            );
+            if (!resource) {
+                throw new Error(
+                    `Canonical demo asset is missing from Cloudinary: ${asset.relativePath}.`
+                );
+            }
+            verifySeedAssetMetadata(resource, {
+                publicId: asset.cloudinaryPublicId,
+                resourceType: asset.cloudinaryResourceType,
+                assetFolder: asset.cloudinaryAssetFolder,
+                originalName: asset.originalName,
+                extension: `.${asset.format}`,
+                mimeType: asset.mimeType,
+                size: asset.fileSize
+            });
+        }
         const now = new Date();
         const records = [];
-        let assetsReused = 0;
-        let assetsUploaded = 0;
+        const assetsReused = canonicalAssets.length;
+        const assetsUploaded = 0;
         const plannedDocumentIds = plan.map((item) =>
             stableObjectId(
                 options.dataset,
@@ -370,69 +367,35 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
                 )
         );
 
-        for (
-            let offset = 0;
-            offset < pendingDocuments.length;
-            offset += UPLOAD_CONCURRENCY
-        ) {
-            const batch = pendingDocuments.slice(
-                offset,
-                offset + UPLOAD_CONCURRENCY
+        for (const item of pendingDocuments) {
+            const userId = String(item.userId);
+            const key = `${userId}:${item.type}`;
+            const documentId = stableObjectId(options.dataset, key);
+            const publicId = item.asset.cloudinaryPublicId;
+            const resource = inventory.get(
+                `${item.asset.cloudinaryResourceType}:authenticated:${publicId}`
             );
-            const uploaded = await Promise.all(
-                batch.map(async (item) => {
-                    const userId = String(item.userId);
-                    const key = `${userId}:${item.type}`;
-                    const documentId = stableObjectId(options.dataset, key);
-                    const assetFolder = `ascendra/users/${userId}/professional-documents`;
-                    const publicId =
-                        item.asset.resourceType === "raw"
-                            ? `${stableUuid(options.dataset, key)}${item.asset.extension}`
-                            : stableUuid(options.dataset, key);
-                    const outcome = await uploadAuthenticatedSeedAsset({
-                        asset: item.asset,
-                        publicId,
-                        assetFolder,
-                        inventory
-                    });
-                    return { item, userId, documentId, publicId, outcome };
-                })
-            );
-
-            for (const {
-                item,
-                userId,
-                documentId,
-                publicId,
-                outcome
-            } of uploaded) {
-                if (outcome.reused) assetsReused += 1;
-                else assetsUploaded += 1;
-                records.push({
-                    _id: documentId,
-                    user: new mongoose.Types.ObjectId(userId),
-                    type: item.type,
-                    title:
-                        item.type === "resume"
-                            ? "Demo professional resume"
-                            : item.type === "certificate"
-                              ? "Demo learning participation certificate"
-                              : "Demo supporting document",
-                    originalName: item.asset.originalName,
-                    storageProvider: "cloudinary",
-                    storageKey: `${item.asset.resourceType}:${publicId}`,
-                    resourceType: item.asset.resourceType,
-                    mimeType: item.asset.mimeType,
-                    size: outcome.resource.bytes,
-                    assetId: outcome.resource.asset_id ?? null,
-                    uploadedAt: now,
-                    createdAt: now,
-                    updatedAt: now
-                });
-            }
-            console.log(
-                `Verified private documents ${Math.min(offset + batch.length, pendingDocuments.length)}/${pendingDocuments.length}`
-            );
+            records.push({
+                _id: documentId,
+                user: new mongoose.Types.ObjectId(userId),
+                type: item.type,
+                title:
+                    item.type === "resume"
+                        ? "Demo professional resume"
+                        : item.type === "certificate"
+                          ? "Demo learning participation certificate"
+                          : "Demo supporting document",
+                originalName: item.asset.originalName,
+                storageProvider: "cloudinary",
+                storageKey: `${item.asset.cloudinaryResourceType}:${publicId}`,
+                resourceType: item.asset.cloudinaryResourceType,
+                mimeType: item.asset.mimeType,
+                size: item.asset.fileSize,
+                assetId: resource?.asset_id ?? null,
+                uploadedAt: now,
+                createdAt: now,
+                updatedAt: now
+            });
         }
 
         const documentResult = await insertMissing(records);
@@ -443,64 +406,39 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
             .select("_id profileImage")
             .lean();
         const userById = new Map(users.map((user) => [String(user._id), user]));
-        for (
-            let offset = 0;
-            offset < selectedUsers.length;
-            offset += UPLOAD_CONCURRENCY
-        ) {
-            const batch = selectedUsers.slice(
-                offset,
-                offset + UPLOAD_CONCURRENCY
+        for (const [userId] of selectedUsers) {
+            const image = selectAsset(
+                profileImages,
+                options.dataset,
+                userId,
+                "profile-image"
             );
-            await Promise.all(
-                batch.map(async ([userId]) => {
-                    const image = selectAsset(
-                        profileImages,
-                        options.dataset,
-                        userId,
-                        "profile-image"
-                    );
-                    const assetFolder = `ascendra/users/${userId}/profile-images`;
-                    const publicId = stableUuid(
-                        options.dataset,
-                        `${userId}:profile-image`
-                    );
-                    const outcome = await uploadAuthenticatedSeedAsset({
-                        asset: image,
-                        publicId,
-                        assetFolder,
-                        inventory
-                    });
-                    if (outcome.reused) assetsReused += 1;
-                    else assetsUploaded += 1;
-
-                    const storageKey = `image:${publicId}`;
-                    if (
-                        userById.get(String(userId))?.profileImage
-                            ?.storageKey !== storageKey
-                    ) {
-                        await User.updateOne(
-                            { _id: userId },
-                            {
-                                $set: {
-                                    profileImage: {
-                                        originalName: image.originalName,
-                                        storageProvider: "cloudinary",
-                                        storageKey,
-                                        mimeType: image.mimeType,
-                                        size: outcome.resource.bytes,
-                                        checksum: null,
-                                        uploadedAt: now
-                                    }
-                                }
+            const publicId = image.cloudinaryPublicId;
+            const resource = inventory.get(
+                `${image.cloudinaryResourceType}:authenticated:${publicId}`
+            );
+            const storageKey = `${image.cloudinaryResourceType}:${publicId}`;
+            if (
+                userById.get(String(userId))?.profileImage?.storageKey !==
+                storageKey
+            ) {
+                await User.updateOne(
+                    { _id: userId },
+                    {
+                        $set: {
+                            profileImage: {
+                                originalName: image.originalName,
+                                storageProvider: "cloudinary",
+                                storageKey,
+                                mimeType: image.mimeType,
+                                size: resource.bytes,
+                                checksum: null,
+                                uploadedAt: now
                             }
-                        );
+                        }
                     }
-                })
-            );
-            console.log(
-                `Verified profile images ${Math.min(offset + batch.length, selectedUsers.length)}/${selectedUsers.length}`
-            );
+                );
+            }
         }
 
         console.log(
@@ -511,7 +449,7 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
             `Cloudinary assets reused: ${assetsReused}; uploaded: ${assetsUploaded}`
         );
         console.log(
-            "All file references were verified against authenticated, owner-scoped Cloudinary folders."
+            "All file references were verified against canonical authenticated Cloudinary assets."
         );
         console.log(
             "All source files are clearly synthetic development fixtures."
