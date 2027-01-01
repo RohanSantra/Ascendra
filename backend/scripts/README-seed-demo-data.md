@@ -24,6 +24,13 @@ with `npm run seed:demo:assets:reconcile -- --apply --concurrency 2`.
 
 The complete non-destructive pipeline runs bootstrap, core demo records, extended records, member documents/profile images, private organization/evidence documents, course materials/progress/curriculum snapshots, and a read-only audit in dependency order. It is sequential, uses deterministic records and reused source files, limits upload concurrency, and uses one paginated Cloudinary inventory per asset stage instead of a provider lookup for every file.
 
+The pipeline now reconciles the 100-resource canonical asset manifest before
+database seeding. Repeated runs reuse those resources and do not create
+private owner-scoped copies for database references. Course content currently
+uses one canonical document and one canonical video per eligible course,
+varying the asset selection deterministically across the 540 non-cancelled
+courses. Cancelled courses intentionally remain without course materials.
+
 Core seed profiles are `manual`, `small`, `standard`, and `large`. For a focused manual fixture set, seed a new namespace with `npm run seed:demo:core -- --profile manual --apply --confirm-db ascendra_dev`, then use the same `--dataset ascendra-manual-v1` for subsequent extended/document/content stages. Applying either core or extended records requires a locally configured `DEMO_SEED_PASSWORD` (at least 15 characters and at most 72 UTF-8 bytes); it is never printed or written to generated guide files. The manual profile includes named open, approval-required, invitation-only, capacity-full, closed, and assessment-retry courses.
 
 Set `DEMO_SEED_PASSWORD` once in ignored `backend/.env`. Core and extended seed stages use it for every generated organization administrator, trainer, trainee, and platform applicant. Seeders are additive, so rerunning them does not change passwords on accounts that already exist; use the password reconciliation command below to set all deterministic accounts in a dataset to the configured value. The value is never printed or written to the guide or manifest. Preview the accounts that would be reconciled:
@@ -81,6 +88,8 @@ Cloudinary inventory reads retry transient errors, honor `Retry-After` and Cloud
 - `npm run email:verify` — verify configured SMTP transport without sending a message; `--send-test` sends a synthetic message, with an explicit `--to` required for real SMTP.
 
 Set `EMAIL_PROVIDER=ethereal` for safe Ethereal previews, `EMAIL_PROVIDER=gmail` with `GMAIL_USER` and a Gmail app password for Gmail, or retain `EMAIL_PROVIDER=smtp` for an existing SMTP relay. Ethereal preview links are printed by `npm run email:verify -- --send-test`. Never place credentials in source control or share a real test recipient when using a live provider.
+
+Synthetic demo recipients whose domains identify seed/test accounts are simulated locally. Ascendra records the notification/delivery lifecycle and returns a simulated delivery result, but never contacts Gmail or SMTP for those fictional addresses. Real user addresses continue through the selected provider and are recorded as `sent` only after provider acceptance. Ethereal remains a real test transport for explicitly configured test sends.
 
 ## Full reset and reseed
 

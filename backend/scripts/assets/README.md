@@ -34,6 +34,12 @@ command should report 100 reusable assets and zero uploads. The canonical assets
 are shared under `ascendra/shared-demo/<version>/<category>/`; application
 authorization remains enforced before any signed URL or download is returned.
 
+The canonical asset manifest is 100 resources. Database references may reuse
+those resources across courses, chapters, users, applications and evidence
+records. It is not a private-owner upload policy: real user uploads remain
+owner-scoped and continue through their existing upload and authorization
+flows.
+
 ## Reuse and private storage
 
 Seeders reuse these local source bytes across records. Each Cloudinary upload gets a distinct authenticated asset in the owning user, evidence, application, or course folder. This preserves the API's tenant ownership checks while avoiding generated copies on disk. Support case fixtures are stored as MongoDB binary attachments, matching the support module's storage contract.

@@ -16,6 +16,8 @@ Backend authorization is never inferred from route visibility. Identifiers remai
 
 The document reader uses the existing backend-authorized, expiring file access. PDFs load through a locally bundled PDF.js worker; images preview in the app, while unsupported formats offer the permitted original-open/download actions.
 
+PDF reading is continuous by default in a dedicated internal viewport. The reader keeps its header and toolbar visible while the PDF scrolls, synchronizes the current page with navigation and thumbnails, supports page-by-page mode, search, outline navigation, fit controls, zoom, fullscreen and password prompts. Arrow/Page/Home/End keys navigate only in page-by-page mode; continuous mode leaves native scrolling keys available to the PDF viewport. Ctrl/Cmd+F opens search, Escape closes it, and +/-/0 control zoom outside text fields.
+
 Navigation search finds nested sections. ResponsivePanel/PanelDisclosure provide desktop dialogs and mobile drawers. Certificate font/PDF code loads on demand. Hook Form onboarding uses useWatch/subscribe; the former compiler warning is addressed without disabling lint rules.
 
 Account entry now uses a single Get started choice, responsive shared authentication pages, automatic sign-in after registration, an account dashboard while awaiting review, and a dedicated read-only My journey page. Apply remains available before approval and is removed after an approved membership; existing document upload, invitation and trainer-review rules are preserved. See [account entry architecture](architecture/onboarding-and-memberships.md).
