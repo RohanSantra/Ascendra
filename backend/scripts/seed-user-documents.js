@@ -14,6 +14,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import mongoose from "mongoose";
+import { v2 as cloudinary } from "cloudinary";
 
 import {
     env,
@@ -107,6 +108,23 @@ function selectAsset(assets, dataset, userId, kind) {
     const digest = stableHex(dataset, `${userId}:${kind}`);
     const index = Number.parseInt(digest.slice(0, 8), 16) % assets.length;
     return assets[index];
+}
+
+function configureCloudinary() {
+    if (
+        !env.cloudinary.cloudName ||
+        !env.cloudinary.apiKey ||
+        !env.cloudinary.apiSecret
+    ) {
+        throw new Error("Cloudinary credentials are not configured.");
+    }
+    cloudinary.config({
+        cloud_name: env.cloudinary.cloudName,
+        api_key: env.cloudinary.apiKey,
+        api_secret: env.cloudinary.apiSecret,
+        secure: true,
+        hide_sensitive: true
+    });
 }
 
 async function insertMissing(records) {
@@ -307,6 +325,7 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
                 "Document records require verified Cloudinary assets. Supply --upload."
             );
 
+        configureCloudinary();
         const inventory = await listAscendraCloudinaryAssets();
         const canonicalAssets = [
             ...resumeAssets,

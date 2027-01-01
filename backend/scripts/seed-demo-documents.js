@@ -124,6 +124,23 @@ function stableObjectId(dataset, key) {
     return new mongoose.Types.ObjectId(stableHex(dataset, key).slice(0, 24));
 }
 
+function configureCloudinary() {
+    if (
+        !env.cloudinary.cloudName ||
+        !env.cloudinary.apiKey ||
+        !env.cloudinary.apiSecret
+    ) {
+        throw new Error("Cloudinary credentials are not configured.");
+    }
+    cloudinary.config({
+        cloud_name: env.cloudinary.cloudName,
+        api_key: env.cloudinary.apiKey,
+        api_secret: env.cloudinary.apiSecret,
+        secure: true,
+        hide_sensitive: true
+    });
+}
+
 function uploadStream(buffer, options) {
     return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
@@ -495,6 +512,7 @@ Dry-run is the default. Canonical asset verification and metadata writes require
             );
         }
 
+        configureCloudinary();
         const inventory = await listAscendraCloudinaryAssets();
         const canonicalAssets = [
             ...professionalAssets,
