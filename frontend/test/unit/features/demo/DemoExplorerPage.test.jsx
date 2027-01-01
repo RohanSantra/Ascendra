@@ -121,7 +121,8 @@ describe("DemoExplorerPage", () => {
       email: "platform-demo@demo.ascendra.invalid",
       role: "platform_admin",
       roleLabel: "Platform administrator",
-      recommendation: "Best for exploring the platform administration experience.",
+      recommendation:
+        "Best for exploring the platform administration experience.",
       organization: null
     };
     mocks.getDemoConfiguration.mockResolvedValue({
