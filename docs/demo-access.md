@@ -4,7 +4,7 @@ Ascendra's public demo explorer is available at `/demo`. It uses the existing JW
 
 ## Defaults and administration
 
-In the seeded development/demo environment, global demo access, organization administrator, trainer, trainee, and all public entry points default to **enabled**. The platform administrator role remains **disabled** unless it is explicitly designated and authorized. Platform administrators with `manage_settings` can still change these controls in **Workspace → Platform settings → Demo access**. Organization administrators cannot view or update these controls.
+In the seeded development/demo environment, global demo access, organization administrator, trainer, trainee, platform administrator, and all public entry points default to **enabled**. The platform administrator demo is restricted to one dedicated, passwordless, permission-free account and never exposes operational platform administrators or credentials. Platform administrators with `manage_settings` can still change these controls in **Workspace → Platform settings → Demo access**. Organization administrators cannot view or update these controls.
 
 The extended demo seed persists these defaults through the platform settings singleton. Existing settings are updated on rerun, so a previous disabled seed configuration is corrected automatically. Production deployments are not implicitly enabled: demo access remains subject to the environment and settings controls.
 
@@ -46,7 +46,7 @@ node scripts/seed-demo-access.js --dataset ascendra-demo-v1 --apply --confirm-db
 
 The first command is a dry run. Applying requires `NODE_ENV=development` and an exact database-name confirmation. The script only marks deterministic demo seed organizations and users already associated with their seeded memberships, plus creates the separate passwordless platform demo identity if it does not already exist. It does not create or update a password, reset data, or delete records. Repeat runs are idempotent.
 
-After seeding, the master switch and organization-admin, trainer, trainee, landing, login, registration and workspace entry points are enabled for the development/demo dataset. Platform-administrator demo access stays disabled. Configure that switch only if the dedicated restricted platform perspective is wanted.
+After seeding, the master switch and organization-admin, trainer, trainee, platform-admin, landing, login, registration and workspace entry points are enabled for the development/demo dataset. Platform-administrator demo access is available only through the dedicated restricted account.
 
 ## Validation
 

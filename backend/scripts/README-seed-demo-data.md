@@ -43,7 +43,7 @@ Then replace password hashes only for deterministic demo accounts in the exact d
 
 The password reconciliation is dry-run by default, requires `NODE_ENV=development`, refuses databases other than `ascendra_dev`, and limits changes to deterministic organization-member and applicant accounts belonging to the selected dataset. It does not update the platform administrator or unrelated real accounts. On apply, it atomically changes the matching password hashes, revokes those users' active sessions, and removes their outstanding password-reset tokens.
 
-The platform administrator is an operator identity, not a demo account. Create it with `INITIAL_ADMIN_PASSWORD` via `npm run bootstrap`; it is intentionally excluded from the shared demo password and password reconciliation. Keep that credential separate from `DEMO_SEED_PASSWORD`.
+The operational platform administrator is an operator identity, not a demo account. Create it with `INITIAL_ADMIN_PASSWORD` via `npm run bootstrap`; it is intentionally excluded from the shared demo password and password reconciliation. Keep that credential separate from `DEMO_SEED_PASSWORD`. The public platform demo role uses a separate dedicated, passwordless, permission-free account and must not be confused with an operational platform administrator.
 
 The extended stage adds policy-appropriate request and invitation history for seeded courses. Certificate records are issued later by the course-content stage only after the application's completion service confirms the published curriculum, required material progress, and passing evaluated attempts. A completed enrollment status alone is not certificate eligibility.
 

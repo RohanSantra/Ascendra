@@ -1649,7 +1649,7 @@ async function main() {
                 demoAccess: {
                     enabled: true,
                     roles: {
-                        platform_admin: false,
+                        platform_admin: true,
                         organization_admin: true,
                         trainer: true,
                         trainee: true
