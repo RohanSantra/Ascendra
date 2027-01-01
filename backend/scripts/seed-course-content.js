@@ -23,14 +23,10 @@
 
 import crypto from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import {
-    COURSE_DOCUMENTS,
-    courseContentObjectId as stableObjectId
-} from "./lib/course-content-manifest.js";
+import { courseContentObjectId as stableObjectId } from "./lib/course-content-manifest.js";
 import { formatSeedError } from "./lib/seed-error.js";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { readdir, stat } from "node:fs/promises";
 import mongoose from "mongoose";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -56,7 +52,7 @@ import { reconcileCourseContentCurriculum } from "./lib/reconcile-course-content
 import { ELIGIBLE_ENROLLMENT_STATUSES } from "./lib/course-curriculum-integrity.js";
 
 import { verifyCourseMaterialResource } from "../src/modules/courseMaterials/courseMaterial.storage.js";
-import { courseMaterialType, listSeedAssets } from "./lib/seed-assets.js";
+import { courseMaterialType } from "./lib/seed-assets.js";
 import {
     isDemoSeedCourse,
     isDemoSeedOrganization
@@ -81,20 +77,17 @@ const DEFAULT_VIDEO_DIR = path.join(
     "course-materials",
     "videos"
 );
+const DEMO_ASSET_MANIFEST_PATH = path.join(
+    SCRIPT_DIR,
+    "assets",
+    "manifest.json"
+);
 
 const CLOUDINARY_FOLDER_PREFIX = "ascendra/course-materials";
 const CLOUDINARY_PAGE_SIZE = 500;
 const CLOUDINARY_MAX_PAGES = 100;
-const CLOUDINARY_UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const INSERT_BATCH_SIZE = 400;
 const FIND_BATCH_SIZE = 800;
-
-const VIDEO_MIME_TYPES = {
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".mov": "video/quicktime",
-    ".avi": "video/x-msvideo"
-};
 
 /**
  * Parses named CLI options in --name value or --name=value form.
@@ -340,42 +333,6 @@ function stableHex(dataset, key) {
 }
 
 /**
- * Creates a deterministic UUID for an external asset.
- *
- * @param {string} dataset Dataset namespace.
- * @param {string} key Stable asset key.
- * @returns {string} Deterministic UUID.
- */
-function stableUuid(dataset, key) {
-    const hex = stableHex(dataset, key).slice(0, 32).split("");
-
-    hex[12] = "4";
-    hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
-
-    const value = hex.join("");
-
-    return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
-}
-
-/**
- * Uploads a buffer to Cloudinary using a streaming upload.
- *
- * @param {Buffer} buffer Asset bytes.
- * @param {object} options Cloudinary upload options.
- * @returns {Promise<object>} Cloudinary upload response.
- */
-function uploadBuffer(buffer, options) {
-    const mimeType =
-        typeof options?.mimeType === "string"
-            ? options.mimeType
-            : "application/pdf";
-    return cloudinary.uploader.upload(
-        `data:${mimeType};base64,${buffer.toString("base64")}`,
-        options
-    );
-}
-
-/**
  * Configures Cloudinary from application environment values.
  */
 function configureCloudinary() {
@@ -397,73 +354,14 @@ function configureCloudinary() {
     });
 }
 
-/**
- * Finds supported video files and validates their sizes.
- *
- * @param {string} directory Video source directory.
- * @returns {Promise<object[]>} Sorted video metadata.
- */
-async function getVideoFiles(directory) {
-    const entries = await readdir(directory, { withFileTypes: true });
-    const files = [];
-
-    for (const entry of entries) {
-        if (!entry.isFile()) continue;
-
-        const extension = path.extname(entry.name).toLowerCase();
-
-        if (!VIDEO_MIME_TYPES[extension]) continue;
-
-        const filePath = path.join(directory, entry.name);
-        const fileStats = await stat(filePath);
-
-        if (fileStats.size < 1 || fileStats.size > 500 * 1024 * 1024) {
-            throw new Error(`${entry.name} must be between 1 byte and 500 MB.`);
-        }
-
-        files.push({
-            filePath,
-            originalName: entry.name,
-            extension,
-            mimeType: VIDEO_MIME_TYPES[extension],
-            size: fileStats.size
-        });
+async function loadDemoAssetManifest() {
+    const manifest = JSON.parse(
+        await readFile(DEMO_ASSET_MANIFEST_PATH, "utf8")
+    );
+    if (manifest.assetCount !== manifest.assets.length) {
+        throw new Error("Demo asset manifest has an inconsistent asset count.");
     }
-
-    return files.sort((a, b) => a.originalName.localeCompare(b.originalName));
-}
-
-/**
- * Loads the documented reusable course files and confirms every manifest entry
- * exists in the organized source directory before the seeder contacts storage.
- */
-async function getCourseDocumentFiles(directory) {
-    const sourceAssets = await listSeedAssets(directory, {
-        maxBytes: 500 * 1024 * 1024
-    });
-    const assetsByName = new Map(
-        sourceAssets.map((asset) => [asset.originalName, asset])
-    );
-    const missing = COURSE_DOCUMENTS.filter(
-        (definition) => !assetsByName.has(definition.filename)
-    );
-
-    if (missing.length) {
-        throw new Error(
-            `Course asset catalog is incomplete. Missing: ${missing.map((item) => item.filename).join(", ")}.`
-        );
-    }
-
-    return Promise.all(
-        COURSE_DOCUMENTS.map(async (definition) => {
-            const asset = assetsByName.get(definition.filename);
-            return {
-                ...asset,
-                ...definition,
-                buffer: await readFile(asset.filePath)
-            };
-        })
-    );
+    return manifest;
 }
 
 /**
@@ -491,7 +389,7 @@ async function buildCloudinaryInventory() {
 
         let query = cloudinary.search
             .expression(
-                `asset_folder:${CLOUDINARY_FOLDER_PREFIX}/* AND type=authenticated`
+                `(asset_folder:${CLOUDINARY_FOLDER_PREFIX}/* OR asset_folder:ascendra/shared-demo/*) AND type=authenticated`
             )
             .max_results(CLOUDINARY_PAGE_SIZE);
 
@@ -533,138 +431,6 @@ async function buildCloudinaryInventory() {
     );
 
     return inventory;
-}
-
-/**
- * Validates an existing Cloudinary inventory entry for one expected asset.
- *
- * Unexpected assets are never adopted merely because they share a folder.
- *
- * @param {object} resource Cloudinary Search API resource.
- * @param {object} expected Expected asset identity and metadata.
- * @returns {object} Verified CourseMaterial file metadata.
- */
-function verifyInventoryAsset(resource, expected) {
-    const expectedFolder = `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
-
-    if (resource.type !== "authenticated") {
-        throw new Error(`Asset '${expected.publicId}' is not authenticated.`);
-    }
-
-    if (resource.asset_folder !== expectedFolder) {
-        throw new Error(
-            `Asset '${expected.publicId}' is in an unexpected Cloudinary folder. Expected '${expectedFolder}', received '${resource.asset_folder ?? "missing"}'.`
-        );
-    }
-
-    return verifyCourseMaterialResource({
-        publicId: expected.publicId,
-        resourceType: expected.resourceType,
-        orgId: expected.orgId,
-        courseId: expected.courseId,
-        expectedSize: expected.size,
-        mimeType: expected.mimeType,
-        originalName: expected.originalName,
-        resource
-    });
-}
-
-/**
- * Uploads a missing deterministic asset.
- *
- * A follow-up lookup is used only if the upload response does not contain
- * asset_folder, because folder ownership is mandatory for verification.
- *
- * @param {object} expected Asset metadata and source.
- * @returns {Promise<object>} Verified file metadata.
- */
-async function uploadMissingAsset(expected) {
-    const assetFolder = `${CLOUDINARY_FOLDER_PREFIX}/${expected.orgId}/${expected.courseId}`;
-
-    let resource;
-
-    if (expected.resourceType === "video") {
-        resource = await cloudinary.uploader.upload(
-            expected.videoFile.filePath,
-            {
-                resource_type: "video",
-                type: "authenticated",
-                asset_folder: assetFolder,
-                public_id: expected.publicId,
-                timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
-                overwrite: false,
-                unique_filename: false,
-                use_filename: false
-            }
-        );
-    } else {
-        resource = await uploadBuffer(expected.buffer, {
-            resource_type: "raw",
-            type: "authenticated",
-            mimeType: expected.mimeType,
-            asset_folder: assetFolder,
-            public_id: expected.publicId,
-            timeout: CLOUDINARY_UPLOAD_TIMEOUT_MS,
-            overwrite: false,
-            unique_filename: false,
-            use_filename: false
-        });
-    }
-
-    if (!resource?.asset_folder) {
-        resource = await cloudinary.api.resource(expected.publicId, {
-            resource_type: expected.resourceType,
-            type: "authenticated"
-        });
-    }
-
-    return verifyCourseMaterialResource({
-        publicId: expected.publicId,
-        resourceType: expected.resourceType,
-        orgId: expected.orgId,
-        courseId: expected.courseId,
-        expectedSize: expected.size,
-        mimeType: expected.mimeType,
-        originalName: expected.originalName,
-        resource
-    });
-}
-
-/**
- * Reuses a verified inventory asset or uploads it if it is genuinely absent.
- *
- * The inventory is updated immediately after an upload so subsequent
- * operations in the same run cannot mistake that asset for a missing one.
- *
- * @param {object} input Asset identity, expected metadata and source.
- * @returns {Promise<{file:object,reused:boolean}>} Verified file and reuse flag.
- */
-async function findOrUploadAsset(input) {
-    const key = `${input.resourceType}:${input.publicId}`;
-    const existing = input.inventory.get(key);
-
-    if (existing) {
-        return {
-            file: verifyInventoryAsset(existing, input),
-            reused: true
-        };
-    }
-
-    const file = await uploadMissingAsset(input);
-
-    // Keep the in-memory inventory consistent after a successful upload.
-    // The upload response is the metadata that was just verified.
-    input.inventory.set(key, {
-        public_id: input.publicId,
-        resource_type: input.resourceType,
-        type: "authenticated",
-        asset_folder: `${CLOUDINARY_FOLDER_PREFIX}/${input.orgId}/${input.courseId}`,
-        bytes: input.size,
-        format: file.format,
-        duration: file.durationSeconds
-    });
-
-    return { file, reused: false };
 }
 
 /**
@@ -901,8 +667,7 @@ async function processCourse({
     courseIndex,
     coursePosition,
     options,
-    documents,
-    videos,
+    sharedAssets,
     inventory,
     enrollments,
     now
@@ -962,16 +727,28 @@ async function processCourse({
         return existing;
     }
 
-    // Keep existing materials in the plan when a later run increases the count.
-    const documentLimit = Math.min(options.pdfsPerCourse, documents.length);
-    const rotation = documentLimit
-        ? (coursePosition * options.pdfsPerCourse) % documents.length
+    const sharedDocuments = sharedAssets.filter(
+        (asset) =>
+            asset.category === "course-materials/documents" ||
+            asset.category === "course-materials/presentations"
+    );
+    if (options.pdfsPerCourse && !sharedDocuments.length) {
+        throw new Error(
+            "Demo asset manifest has no shared course document resources."
+        );
+    }
+    const documentLimit = Math.min(
+        options.pdfsPerCourse,
+        sharedDocuments.length
+    );
+    const documentRotation = documentLimit
+        ? (coursePosition * options.pdfsPerCourse) % sharedDocuments.length
         : 0;
-    const candidates = [
-        ...documents.slice(rotation),
-        ...documents.slice(0, rotation)
+    const documentCandidates = [
+        ...sharedDocuments.slice(documentRotation),
+        ...sharedDocuments.slice(0, documentRotation)
     ].map((document) => {
-        const materialKey = `${courseId}:document:${document.key}`;
+        const materialKey = `${courseId}:shared-document:${document.id}`;
         return {
             document,
             materialKey,
@@ -984,53 +761,58 @@ async function processCourse({
                   await CourseMaterial.distinct("_id", {
                       org: course.org,
                       course: course._id,
-                      _id: { $in: candidates.map(({ id }) => id) }
+                      _id: {
+                          $in: documentCandidates.map(({ id }) => id)
+                      }
                   })
               ).map(String)
           )
         : new Set();
     const selectedDocuments = [
-        ...candidates.filter(({ id }) => existingIds.has(String(id))),
-        ...candidates.filter(({ id }) => !existingIds.has(String(id)))
+        ...documentCandidates.filter(({ id }) => existingIds.has(String(id))),
+        ...documentCandidates.filter(({ id }) => !existingIds.has(String(id)))
     ].slice(0, documentLimit);
 
-    for (const { document, materialKey, id: materialId } of selectedDocuments) {
-        const originalName = document.originalName;
-        const buffer = document.buffer;
-        const publicId =
-            document.resourceType === "raw"
-                ? `${stableUuid(options.dataset, `asset:${materialKey}`)}${document.extension}`
-                : stableUuid(options.dataset, `asset:${materialKey}`);
+    for (const { document, id: materialId } of selectedDocuments) {
+        const originalName = path.basename(document.relativePath);
+        const publicId = document.cloudinaryPublicId;
 
         const existing = await findExistingMaterial(materialId);
 
         if (existing) {
             materialsReused += 1;
         } else {
-            const asset = await findOrUploadAsset({
-                inventory,
+            const resource = inventory.get(
+                `${document.cloudinaryResourceType}:${publicId}`
+            );
+            if (!resource) {
+                throw new Error(
+                    `Shared demo course asset is missing from Cloudinary: ${document.relativePath}.`
+                );
+            }
+            const file = verifyCourseMaterialResource({
+                resource,
                 publicId,
-                resourceType: document.resourceType,
+                resourceType: document.cloudinaryResourceType,
                 orgId,
                 courseId,
                 originalName,
                 mimeType: document.mimeType,
-                size: buffer.length,
-                buffer
+                expectedSize: document.fileSize,
+                allowSharedDemo: true,
+                expectedSharedAssetFolder: document.cloudinaryAssetFolder
             });
-
-            const file = asset.file;
-
-            if (asset.reused) assetsReused += 1;
-            else assetsUploaded += 1;
+            assetsReused += 1;
 
             materialRecords.push({
                 _id: materialId,
                 org: course.org,
                 course: course._id,
-                title: `${course.title} - ${document.title}`,
-                description: document.description,
-                materialType: courseMaterialType(document.extension),
+                title: `${course.title} - ${path.basename(document.relativePath, path.extname(document.relativePath)).replace(/[-_]/g, " ")}`,
+                description: `Shared synthetic ${document.category} resource for ${course.title}.`,
+                materialType: courseMaterialType(
+                    path.extname(document.relativePath)
+                ),
                 file: { ...file, uploadedAt: now },
                 uploadedBy,
                 displayOrder: materialIndex + 1,
@@ -1045,78 +827,68 @@ async function processCourse({
     }
 
     // Generate and reconcile video materials.
+    const sharedVideos = sharedAssets.filter(
+        (asset) => asset.category === "course-materials/videos"
+    );
+    if (options.videosPerCourse && !sharedVideos.length) {
+        throw new Error(
+            "Demo asset manifest has no shared course video resources."
+        );
+    }
     for (
         let videoIndex = 0;
         videoIndex < options.videosPerCourse;
         videoIndex += 1
     ) {
-        let video =
-            videos[
+        const video =
+            sharedVideos[
                 ((options.skipCourses + courseIndex) * options.videosPerCourse +
                     videoIndex) %
-                    videos.length
+                    sharedVideos.length
             ];
 
-        const materialKey = `${courseId}:video:${videoIndex + 1}`;
+        const materialKey = `${courseId}:shared-video:${video.id}`;
 
         const materialId = stableObjectId(
             options.dataset,
             `material:${materialKey}`
         );
 
-        const publicId = stableUuid(options.dataset, `asset:${materialKey}`);
-
-        // Older runs may have uploaded a different checked-in video to this
-        // deterministic asset ID. Reuse the existing asset only when its
-        // stored byte count maps to a local source file, then persist that
-        // source's name and size so metadata remains accurate.
-        const existingVideoAsset = inventory.get(`video:${publicId}`);
-
-        if (existingVideoAsset && existingVideoAsset.bytes !== video.size) {
-            const matchingVideo = videos.find(
-                (candidate) => candidate.size === existingVideoAsset.bytes
-            );
-
-            if (!matchingVideo) {
-                throw new Error(
-                    `Existing video asset '${publicId}' is ${existingVideoAsset.bytes} bytes, but no checked-in source video matches that size.`
-                );
-            }
-
-            console.log(
-                `  Existing video asset matches ${matchingVideo.originalName}; reconciling its stored metadata.`
-            );
-            video = matchingVideo;
-        }
+        const publicId = video.cloudinaryPublicId;
 
         const existing = await findExistingMaterial(materialId);
 
         if (existing) {
             materialsReused += 1;
         } else {
-            const asset = await findOrUploadAsset({
-                inventory,
+            const resource = inventory.get(
+                `${video.cloudinaryResourceType}:${publicId}`
+            );
+            if (!resource) {
+                throw new Error(
+                    `Shared demo course asset is missing from Cloudinary: ${video.relativePath}.`
+                );
+            }
+            const file = verifyCourseMaterialResource({
+                resource,
                 publicId,
-                resourceType: "video",
+                resourceType: video.cloudinaryResourceType,
                 orgId,
                 courseId,
-                originalName: video.originalName,
+                originalName: path.basename(video.relativePath),
                 mimeType: video.mimeType,
-                size: video.size,
-                videoFile: video
+                expectedSize: video.fileSize,
+                allowSharedDemo: true,
+                expectedSharedAssetFolder: video.cloudinaryAssetFolder
             });
-
-            const file = asset.file;
-
-            if (asset.reused) assetsReused += 1;
-            else assetsUploaded += 1;
+            assetsReused += 1;
 
             materialRecords.push({
                 _id: materialId,
                 org: course.org,
                 course: course._id,
-                title: `${course.title} - Video Lesson ${videoIndex + 1}`,
-                description: `Synthetic training video: ${path.basename(video.originalName, video.extension).replace(/[-_]/g, " ")}.`,
+                title: `${course.title} - ${path.basename(video.relativePath, path.extname(video.relativePath)).replace(/[-_]/g, " ")}`,
+                description: `Shared synthetic training video for ${course.title}.`,
                 materialType: "video",
                 file: { ...file, uploadedAt: now },
                 uploadedBy,
@@ -1370,27 +1142,8 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
             );
         }
 
-        const documents =
-            options.pdfsPerCourse > 0
-                ? await getCourseDocumentFiles(options.documentDir)
-                : [];
-
-        if (options.pdfsPerCourse > 0 && !documents.length) {
-            throw new Error(
-                `No supported course documents found in '${options.documentDir}'.`
-            );
-        }
-
-        const videos =
-            options.videosPerCourse > 0
-                ? await getVideoFiles(options.videoDir)
-                : [];
-
-        if (options.videosPerCourse > 0 && !videos.length) {
-            throw new Error(
-                `No supported video files found in '${options.videoDir}'.`
-            );
-        }
+        const manifest = await loadDemoAssetManifest();
+        const sharedAssets = manifest.assets;
 
         const datasetSlug = options.dataset
             .toLowerCase()
@@ -1488,10 +1241,20 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
 
         const effectiveDocumentCount = Math.min(
             options.pdfsPerCourse,
-            documents.length
+            sharedAssets.filter(
+                (asset) =>
+                    asset.category === "course-materials/documents" ||
+                    asset.category === "course-materials/presentations"
+            ).length
+        );
+        const effectiveVideoCount = Math.min(
+            options.videosPerCourse,
+            sharedAssets.filter(
+                (asset) => asset.category === "course-materials/videos"
+            ).length
         );
 
-        const perCourse = effectiveDocumentCount + options.videosPerCourse;
+        const perCourse = effectiveDocumentCount + effectiveVideoCount;
 
         const plannedMaterials = coursesToProcess.length * perCourse;
 
@@ -1526,7 +1289,7 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
         console.log(`Courses remaining this run: ${coursesToProcess.length}`);
 
         console.log(
-            `Documents per course: ${effectiveDocumentCount}; videos per course: ${options.videosPerCourse}`
+            `Documents per course: ${effectiveDocumentCount}; videos per course: ${effectiveVideoCount}`
         );
 
         if (effectiveDocumentCount !== options.pdfsPerCourse) {
@@ -1544,7 +1307,7 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
         console.log(
             `Planned progress rows for requested course materials: ${plannedProgress}`
         );
-        console.log(`Video source files: ${videos.length}`);
+        console.log(`Shared video assets: ${effectiveVideoCount}`);
         console.log(`Mode: ${options.apply ? "APPLY" : "DRY RUN"}`);
 
         if (!options.apply) {
@@ -1629,8 +1392,7 @@ export async function seedCourseContent(argv = process.argv.slice(2)) {
                 courseIndex,
                 coursePosition,
                 options,
-                documents,
-                videos,
+                sharedAssets,
                 inventory,
                 enrollments: enrollmentsByCourse.get(String(course._id)) ?? [],
                 now

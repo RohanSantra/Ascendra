@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { v2 as cloudinary } from "cloudinary";
@@ -26,7 +27,7 @@ test("course content seeding preserves existing BSON material references, publis
     await import("../../../src/app.js");
     const { seedCourseContent } =
         await import("../../../scripts/seed-course-content.js");
-    const { COURSE_DOCUMENTS, courseContentObjectId } =
+    const { courseContentObjectId } =
         await import("../../../scripts/lib/course-content-manifest.js");
     const { demoSeedObjectId } =
         await import("../../../scripts/lib/demo-seed-identities.js");
@@ -43,10 +44,19 @@ test("course content seeding preserves existing BSON material references, publis
     const oldMaterials = [oid(), oid()];
     const assessment = oid();
     const now = new Date();
+    const manifest = JSON.parse(
+        await readFile(
+            new URL("../../../scripts/assets/manifest.json", import.meta.url),
+            "utf8"
+        )
+    );
+    const sharedDocuments = manifest.assets.filter(
+        (asset) => asset.category === "course-materials/documents"
+    );
     const generatedMaterials = courses.map((id, index) =>
         courseContentObjectId(
             dataset,
-            `material:${id}:document:${COURSE_DOCUMENTS[index].key}`
+            `material:${id}:shared-document:${sharedDocuments[index].id}`
         )
     );
     await mongoose.connect(uri);
@@ -181,6 +191,23 @@ test("course content seeding preserves existing BSON material references, publis
     const originalSnapshot = snapshot.toObject();
     await mongoose.disconnect();
     const assets = new Map();
+    for (const sharedDocument of manifest.assets.filter(
+        (asset) =>
+            asset.category === "course-materials/documents" ||
+            asset.category === "course-materials/presentations"
+    )) {
+        assets.set(
+            `${sharedDocument.cloudinaryResourceType}:authenticated:${sharedDocument.cloudinaryPublicId}`,
+            {
+                public_id: sharedDocument.cloudinaryPublicId,
+                resource_type: sharedDocument.cloudinaryResourceType,
+                type: "authenticated",
+                asset_folder: sharedDocument.cloudinaryAssetFolder,
+                bytes: sharedDocument.fileSize,
+                format: sharedDocument.format
+            }
+        );
+    }
     const inventoryQuery = {
         max_results() {
             return this;

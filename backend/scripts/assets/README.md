@@ -12,6 +12,28 @@ Every file here is synthetic and intended for local development, seeded demo rec
 - competency-evidence: sample PDF/JPEG qualifications used by trainer evidence records.
 - support: sample PDF and PNG attachments stored with support cases.
 
+## Canonical manifest
+
+`manifest.json` is the source of truth for all reusable demo assets. It contains
+100 versioned synthetic resources with deterministic public IDs, category,
+MIME type, format, byte size, SHA-256 checksum, Cloudinary resource type,
+storage classification and authenticated access classification.
+
+Generate and validate the manifest from the permanent source library:
+
+    npm run seed:demo:assets:manifest
+
+Preview or reconcile the canonical Cloudinary resources:
+
+    npm run seed:demo:assets:reconcile
+    npm run seed:demo:assets:reconcile -- --apply --concurrency 2
+
+Reconciliation loads the manifest once, uses the paginated Ascendra inventory,
+reuses verified resources and uploads only missing assets. Repeating the apply
+command should report 100 reusable assets and zero uploads. The canonical assets
+are shared under `ascendra/shared-demo/<version>/<category>/`; application
+authorization remains enforced before any signed URL or download is returned.
+
 ## Reuse and private storage
 
 Seeders reuse these local source bytes across records. Each Cloudinary upload gets a distinct authenticated asset in the owning user, evidence, application, or course folder. This preserves the API's tenant ownership checks while avoiding generated copies on disk. Support case fixtures are stored as MongoDB binary attachments, matching the support module's storage contract.

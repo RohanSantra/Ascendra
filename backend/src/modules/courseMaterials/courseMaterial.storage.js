@@ -182,6 +182,12 @@ const isValidCourseMaterialPublicId = (publicId, resourceType) => {
     ).test(publicId);
 };
 
+const isValidSharedDemoPublicId = (publicId) => {
+    if (typeof publicId !== "string") return false;
+    const publicIdPattern = /^[a-f\d]{24}(?:\.[a-z0-9]+)?$/i;
+    return publicIdPattern.test(publicId);
+};
+
 /**
  * Validates the requested file extension, MIME type and size.
  *
@@ -344,19 +350,29 @@ export const verifyCourseMaterialResource = ({
     courseId,
     expectedSize,
     mimeType,
-    originalName
+    originalName,
+    allowSharedDemo = false,
+    expectedSharedAssetFolder = null
 }) => {
-    validateStorageOwnership(orgId, courseId);
-
     const fileDefinition = validateCourseMaterialFile(
         originalName,
         mimeType,
         expectedSize
     );
 
-    if (!isValidCourseMaterialPublicId(publicId, resourceType)) {
+    const sharedDemo =
+        allowSharedDemo &&
+        typeof resource?.asset_folder === "string" &&
+        typeof expectedSharedAssetFolder === "string" &&
+        resource.asset_folder === expectedSharedAssetFolder &&
+        resource.asset_folder.startsWith("ascendra/shared-demo/");
+    if (!sharedDemo && !isValidCourseMaterialPublicId(publicId, resourceType)) {
         throw createStorageError("Invalid Cloudinary public identifier.");
     }
+    if (sharedDemo && !isValidSharedDemoPublicId(publicId)) {
+        throw createStorageError("Invalid shared demo public identifier.");
+    }
+    if (!sharedDemo) validateStorageOwnership(orgId, courseId);
 
     if (
         !["raw", "video"].includes(resourceType) ||
@@ -385,7 +401,9 @@ export const verifyCourseMaterialResource = ({
         );
     }
 
-    const expectedAssetFolder = getCourseMaterialAssetFolder(orgId, courseId);
+    const expectedAssetFolder = sharedDemo
+        ? expectedSharedAssetFolder
+        : getCourseMaterialAssetFolder(orgId, courseId);
 
     /**
      * Dynamic folder mode exposes the organizational folder
@@ -393,7 +411,12 @@ export const verifyCourseMaterialResource = ({
      *
      * Do not check whether public_id starts with the folder path.
      */
-    if (resource.asset_folder !== expectedAssetFolder) {
+    if (
+        resource.asset_folder !== expectedAssetFolder ||
+        (!sharedDemo &&
+            resource.asset_folder !==
+                getCourseMaterialAssetFolder(orgId, courseId))
+    ) {
         throw createStorageError(
             "Uploaded file does not belong to this course."
         );

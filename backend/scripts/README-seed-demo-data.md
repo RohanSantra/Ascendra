@@ -16,6 +16,12 @@ The reset preserves MongoDB collections and indexes, but deletes every document 
 
 ## One-command additive seed and automatic resume
 
+The reusable asset library is now canonicalized at
+`backend/scripts/assets/manifest.json` with 100 synthetic resources. Generate
+and validate it with `npm run seed:demo:assets:manifest`, preview reconciliation
+with `npm run seed:demo:assets:reconcile`, and upload missing canonical assets
+with `npm run seed:demo:assets:reconcile -- --apply --concurrency 2`.
+
 The complete non-destructive pipeline runs bootstrap, core demo records, extended records, member documents/profile images, private organization/evidence documents, course materials/progress/curriculum snapshots, and a read-only audit in dependency order. It is sequential, uses deterministic records and reused source files, limits upload concurrency, and uses one paginated Cloudinary inventory per asset stage instead of a provider lookup for every file.
 
 Core seed profiles are `manual`, `small`, `standard`, and `large`. For a focused manual fixture set, seed a new namespace with `npm run seed:demo:core -- --profile manual --apply --confirm-db ascendra_dev`, then use the same `--dataset ascendra-manual-v1` for subsequent extended/document/content stages. Applying either core or extended records requires a locally configured `DEMO_SEED_PASSWORD` (at least 15 characters and at most 72 UTF-8 bytes); it is never printed or written to generated guide files. The manual profile includes named open, approval-required, invitation-only, capacity-full, closed, and assessment-retry courses.

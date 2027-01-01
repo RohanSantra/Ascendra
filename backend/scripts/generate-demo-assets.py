@@ -17,6 +17,55 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent / "assets"
 
+SUPPLEMENTARY_GUIDES = [
+    ("Business Communication Foundations", "Communicate decisions clearly", "Draft a concise status update", "Confirm purpose, audience and action"),
+    ("Customer Service Excellence", "Resolve requests professionally", "Practice a service recovery conversation", "Listen, acknowledge and agree next steps"),
+    ("Project Planning Essentials", "Translate goals into a workable plan", "Create a milestone plan", "Define scope, owners and dependencies"),
+    ("Risk Identification and Controls", "Identify and prioritize delivery risks", "Create a risk register", "Record likelihood, impact and mitigation"),
+    ("Meeting Facilitation", "Run focused, inclusive meetings", "Facilitate a decision meeting", "Publish decisions and owners"),
+    ("Change Management Basics", "Support a practical change process", "Plan stakeholder communication", "Describe the change and its effect"),
+    ("Data Literacy for Teams", "Interpret common operational metrics", "Explain a dashboard trend", "Use context before drawing conclusions"),
+    ("Spreadsheet Analysis Skills", "Build reliable spreadsheet summaries", "Create a controlled formula table", "Validate source ranges and outputs"),
+    ("Presentation Design", "Create clear visual presentations", "Build a five-slide explanation", "Use one message per slide"),
+    ("Time and Priority Management", "Plan work around constraints", "Reorder a weekly task list", "Separate urgent, important and deferred work"),
+    ("Remote Collaboration", "Coordinate work across locations", "Draft an asynchronous update", "State status, blockers and decisions"),
+    ("Inclusive Workplace Practice", "Design participation for diverse teams", "Review a learning activity for barriers", "Provide multiple ways to participate"),
+    ("Feedback and Coaching", "Give actionable improvement feedback", "Practice a coaching conversation", "Separate evidence, impact and next action"),
+    ("Conflict Resolution", "Address workplace disagreement constructively", "Plan a mediated discussion", "Focus on behavior and shared outcomes"),
+    ("Workplace Safety Awareness", "Recognize common workplace hazards", "Complete a hazard walkthrough", "Escalate risks through the correct channel"),
+    ("Information Security Fundamentals", "Apply safe information handling", "Review a risky sharing scenario", "Classify, protect and report information"),
+    ("Privacy Awareness", "Handle personal data responsibly", "Minimize a data request", "Collect only what is needed"),
+    ("Digital Workplace Etiquette", "Communicate clearly in digital channels", "Rewrite an ambiguous message", "Use a clear subject, context and action"),
+    ("Professional Writing", "Write concise, useful documents", "Revise a dense paragraph", "Lead with the decision or outcome"),
+    ("Research and Source Evaluation", "Evaluate information quality", "Compare two sources", "Check authority, date and evidence"),
+    ("Problem Solving with Evidence", "Use evidence to select an action", "Frame a recurring problem", "Test assumptions before implementing"),
+    ("Continuous Improvement", "Improve a routine process", "Run a small improvement experiment", "Measure before and after"),
+    ("Quality Assurance Basics", "Define and verify quality expectations", "Create a simple acceptance checklist", "Check requirements before release"),
+    ("Test Case Design", "Plan effective functional tests", "Create boundary test cases", "Cover expected, invalid and edge states"),
+    ("Software Fundamentals", "Explain core application concepts", "Describe a request-response flow", "Trace input, processing and output"),
+    ("Web Development Foundations", "Describe modern web application layers", "Sketch a frontend-to-API flow", "Separate presentation, logic and data"),
+    ("Cloud Computing Essentials", "Explain common cloud service concepts", "Choose a suitable service model", "Consider scale, ownership and cost"),
+    ("Database Fundamentals", "Use core relational concepts", "Model a small training system", "Identify entities, keys and relationships"),
+    ("API Design Basics", "Design predictable service interfaces", "Specify a resource contract", "Use clear names, validation and errors"),
+    ("Technical Documentation", "Write useful operational guidance", "Create a troubleshooting note", "Include prerequisites, steps and verification"),
+    ("Accessibility Fundamentals", "Recognize common digital barriers", "Review a form for accessibility", "Check labels, focus and contrast"),
+    ("User Experience Basics", "Connect interfaces to user goals", "Map a simple task journey", "Remove unnecessary steps"),
+    ("Product Discovery", "Turn observations into hypotheses", "Write a discovery question set", "Separate facts, assumptions and evidence"),
+    ("Agile Delivery Practices", "Support incremental delivery", "Prepare a sprint-ready story", "Define scope, acceptance and dependencies"),
+    ("Leadership Communication", "Communicate direction with clarity", "Deliver a change briefing", "Explain why, what and next action"),
+    ("Strategic Thinking", "Connect initiatives to outcomes", "Create a simple strategy map", "Trace activity, capability and result"),
+    ("Financial Literacy", "Interpret basic financial statements", "Explain a budget variance", "Connect numbers to operational causes"),
+    ("Procurement Basics", "Plan a responsible purchase", "Create a supplier evaluation matrix", "Compare fit, cost, risk and support"),
+    ("Operations Management", "Improve routine service delivery", "Map a support workflow", "Identify wait points and owners"),
+    ("Supply Chain Fundamentals", "Explain the flow of goods and information", "Identify a supply risk", "Trace upstream and downstream impacts"),
+    ("Environmental Responsibility", "Recognize practical sustainability actions", "Create a resource-reduction plan", "Measure material use and waste"),
+    ("Health and Wellbeing at Work", "Support healthier working patterns", "Design a sustainable workload check", "Include recovery, boundaries and escalation"),
+    ("Diversity and Inclusion", "Build fair participation practices", "Review a hiring or learning process", "Identify exclusion points and remedies"),
+    ("Career Development Planning", "Create an achievable development plan", "Set a 90-day learning goal", "Include evidence and review dates"),
+    ("Reflective Practice", "Convert experience into improvement", "Complete a learning reflection", "Describe action, evidence and next experiment"),
+    ("Workshop Evaluation", "Measure the usefulness of a learning activity", "Build a short outcome evaluation", "Separate participant reaction, learning and application"),
+]
+
 
 def pdf_bytes(title, subtitle, sections):
     lines = [title, subtitle, "SYNTHETIC ASCENDRA DEVELOPMENT FIXTURE", ""]
@@ -177,6 +226,26 @@ def main():
     ]
     for asset in docs:
         write_pdf(*asset)
+
+    for index, (title, objective, practice, checklist) in enumerate(SUPPLEMENTARY_GUIDES, 1):
+        slug = (
+            title.lower()
+            .replace("&", "and")
+            .replace("/", " ")
+            .replace("-", " ")
+            .replace(" ", "_")
+        )
+        write_pdf(
+            f"course-materials/documents/Supplementary_{index:02d}_{slug}_Guide.pdf",
+            title,
+            "Synthetic Ascendra course guide",
+            [
+                ("Learning objective", objective),
+                ("Practice activity", practice),
+                ("Quality checklist", checklist),
+                ("Development note", "All examples are fictional and intended only for local interface and learning-flow testing."),
+            ],
+        )
 
     write_docx("professional-documents/Demo_Professional_Resume.docx", "Professional Profile", [("Summary", "A fictional learning professional supporting workplace training and learner progress."), ("Experience", "Facilitation, session coordination, learner support and progress documentation."), ("Skills", "Communication, digital confidence, planning and collaboration.")])
     write_docx("organization-applications/Demo_Organization_Profile.docx", "Organization Profile", [("About", "A fictional organization delivering inclusive community learning."), ("Programmes", "Digital skills, career readiness and professional development."), ("Governance", "This sample includes no real registration or financial information.")])
