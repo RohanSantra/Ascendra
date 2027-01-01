@@ -2,6 +2,46 @@ import { fileURLToPath } from "node:url";
 import nodemailer from "nodemailer";
 import { env } from "../../config/index.js";
 
+const SYNTHETIC_EMAIL_DOMAINS = [".invalid"];
+
+function isSyntheticDemoRecipient(to) {
+    const recipient = Array.isArray(to) ? to.join(",") : String(to ?? "");
+    const addresses = recipient
+        .split(",")
+        .map((address) => address.trim())
+        .filter(Boolean);
+    return (
+        addresses.length > 0 &&
+        addresses.every((address) => {
+            const domain = address.split("@").at(-1)?.toLowerCase() ?? "";
+            return (
+                SYNTHETIC_EMAIL_DOMAINS.some((suffix) =>
+                    domain.endsWith(suffix)
+                ) ||
+                (domain.endsWith(".test") &&
+                    /(ascendra|demo|seed)/i.test(domain))
+            );
+        })
+    );
+}
+
+async function sendMailSafely({ to, bounded = false, message }) {
+    if (isSyntheticDemoRecipient(to)) {
+        return {
+            accepted: [to],
+            rejected: [],
+            pending: [],
+            response:
+                "Simulated delivery for a synthetic Ascendra demo recipient.",
+            messageId: `simulated-${Date.now()}@ascendra.demo`,
+            simulated: true
+        };
+    }
+
+    const transport = createEmailTransport({ bounded });
+    return transport.sendMail(message);
+}
+
 /**
  * Email Service
  *
@@ -515,32 +555,34 @@ export const sendTransactionalEmail = async ({
         ? "This important notification is delivered regardless of your notification preferences. You can manage non-critical email and in-app updates from Account settings in Ascendra."
         : "Manage your email and in-app notification preferences anytime from Account settings in Ascendra.";
 
-    const transport = createEmailTransport({ bounded: true });
-
-    const result = await transport.sendMail({
-        from: env.email.from,
+    const result = await sendMailSafely({
         to,
-        subject: title,
-        messageId: `<${messageId}>`,
-        text: renderPlainTextEmail({
-            title,
-            greeting,
-            paragraphs: parsed.paragraphs,
-            details: mergedDetails,
-            url,
-            note: preferenceNote
-        }),
-        html: renderAscendraEmail({
-            title,
-            category,
-            critical,
-            greeting,
-            paragraphs: parsed.paragraphs,
-            details: mergedDetails,
-            cta: { label: ctaLabel, url },
-            note: preferenceNote
-        }),
-        attachments: createEmailAttachments()
+        bounded: true,
+        message: {
+            from: env.email.from,
+            to,
+            subject: title,
+            messageId: `<${messageId}>`,
+            text: renderPlainTextEmail({
+                title,
+                greeting,
+                paragraphs: parsed.paragraphs,
+                details: mergedDetails,
+                url,
+                note: preferenceNote
+            }),
+            html: renderAscendraEmail({
+                title,
+                category,
+                critical,
+                greeting,
+                paragraphs: parsed.paragraphs,
+                details: mergedDetails,
+                cta: { label: ctaLabel, url },
+                note: preferenceNote
+            }),
+            attachments: createEmailAttachments()
+        }
     });
 
     if (!result.accepted?.length) {
@@ -615,28 +657,29 @@ export const sendOrganizationInvitationEmail = async ({
     const note =
         "If you were not expecting this invitation, you can safely ignore this email—no membership changes will be made without your confirmation.";
 
-    const transport = createEmailTransport();
-
-    return transport.sendMail({
-        from: env.email.from,
+    return sendMailSafely({
         to,
-        subject,
-        text: renderPlainTextEmail({
-            title: subject,
-            paragraphs,
-            details,
-            url: invitationUrl,
-            note
-        }),
-        html: renderAscendraEmail({
-            title: `Join ${organizationName} on Ascendra`,
-            category: "invitation",
-            paragraphs,
-            details,
-            cta: { label: "Accept Invitation", url: invitationUrl },
-            note
-        }),
-        attachments: createEmailAttachments()
+        message: {
+            from: env.email.from,
+            to,
+            subject,
+            text: renderPlainTextEmail({
+                title: subject,
+                paragraphs,
+                details,
+                url: invitationUrl,
+                note
+            }),
+            html: renderAscendraEmail({
+                title: `Join ${organizationName} on Ascendra`,
+                category: "invitation",
+                paragraphs,
+                details,
+                cta: { label: "Accept Invitation", url: invitationUrl },
+                note
+            }),
+            attachments: createEmailAttachments()
+        }
     });
 };
 
@@ -701,39 +744,41 @@ export const sendPasswordResetEmail = async ({
     const note =
         "For your security, this link can only be used once and expires automatically. Completing this change revokes existing device sessions. If you did not request this, you can safely ignore this email.";
 
-    const transport = createEmailTransport({ bounded: true });
-
-    return transport.sendMail({
-        from: env.email.from,
+    return sendMailSafely({
         to,
-        subject: heading,
-        text: renderPlainTextEmail({
-            title: heading,
-            greeting: `Hello ${firstName},`,
-            paragraphs: [
-                explanation,
-                "Use the link below to choose a strong new password (at least 15 characters recommended)."
-            ],
-            details,
-            url: resetUrl,
-            note
-        }),
-        html: renderAscendraEmail({
-            title: heading,
-            category: "account",
-            greeting: `Hello ${firstName},`,
-            paragraphs: [
-                explanation,
-                "Use the button below to choose a strong new password (at least 15 characters recommended)."
-            ],
-            details,
-            cta: {
-                label: isSetup ? "Set Password" : "Reset Password",
-                url: resetUrl
-            },
-            note
-        }),
-        attachments: createEmailAttachments()
+        bounded: true,
+        message: {
+            from: env.email.from,
+            to,
+            subject: heading,
+            text: renderPlainTextEmail({
+                title: heading,
+                greeting: `Hello ${firstName},`,
+                paragraphs: [
+                    explanation,
+                    "Use the link below to choose a strong new password (at least 15 characters recommended)."
+                ],
+                details,
+                url: resetUrl,
+                note
+            }),
+            html: renderAscendraEmail({
+                title: heading,
+                category: "account",
+                greeting: `Hello ${firstName},`,
+                paragraphs: [
+                    explanation,
+                    "Use the button below to choose a strong new password (at least 15 characters recommended)."
+                ],
+                details,
+                cta: {
+                    label: isSetup ? "Set Password" : "Reset Password",
+                    url: resetUrl
+                },
+                note
+            }),
+            attachments: createEmailAttachments()
+        }
     });
 };
 
@@ -761,8 +806,6 @@ export const sendRegistrationCodeEmail = async ({
         ? "Never share this code with anyone. If you did not try to change your Ascendra password, you can safely ignore this email."
         : "Never share this code with anyone. If you did not start registering on Ascendra, you can safely ignore this email.";
 
-    const transport = createEmailTransport({ bounded: true });
-
     const text = renderPlainTextEmail({
         title: changingPassword
             ? "Verify your email to change your Ascendra password"
@@ -788,28 +831,32 @@ export const sendRegistrationCodeEmail = async ({
         </div>
     `;
 
-    const result = await transport.sendMail({
-        from: env.email.from,
+    const result = await sendMailSafely({
         to,
-        subject: changingPassword
-            ? "Verify your email to change your Ascendra password"
-            : "Verify your email for Ascendra",
-        text,
-        html: renderAscendraEmail({
-            title: changingPassword
-                ? "Confirm your password change"
-                : "Verify your email address",
-            category: "verification",
-            paragraphs: [
-                changingPassword
-                    ? "Enter the one-time 6-digit code below to confirm this email address before you choose a new password."
-                    : "Welcome to Ascendra. Enter the one-time 6-digit verification code below to confirm your email address and finish creating your account."
-            ],
-            highlightHtml,
-            details,
-            note
-        }),
-        attachments: createEmailAttachments()
+        bounded: true,
+        message: {
+            from: env.email.from,
+            to,
+            subject: changingPassword
+                ? "Verify your email to change your Ascendra password"
+                : "Verify your email for Ascendra",
+            text,
+            html: renderAscendraEmail({
+                title: changingPassword
+                    ? "Confirm your password change"
+                    : "Verify your email address",
+                category: "verification",
+                paragraphs: [
+                    changingPassword
+                        ? "Enter the one-time 6-digit code below to confirm this email address before you choose a new password."
+                        : "Welcome to Ascendra. Enter the one-time 6-digit verification code below to confirm your email address and finish creating your account."
+                ],
+                highlightHtml,
+                details,
+                note
+            }),
+            attachments: createEmailAttachments()
+        }
     });
 
     if (!result.accepted?.length) {

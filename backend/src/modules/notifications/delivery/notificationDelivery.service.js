@@ -417,7 +417,7 @@ export async function processNotificationOutbox({ limit = 25 } = {}) {
                 ) {
                     emailStatus = "skipped";
                 } else {
-                    await sendTransactionalEmail({
+                    const emailResult = await sendTransactionalEmail({
                         to: user.email,
                         title: delivery.title,
                         message: delivery.message,
@@ -428,7 +428,7 @@ export async function processNotificationOutbox({ limit = 25 } = {}) {
                         recipientName: user.firstName
                     });
 
-                    emailStatus = "sent";
+                    emailStatus = emailResult?.simulated ? "simulated" : "sent";
                 }
             }
 

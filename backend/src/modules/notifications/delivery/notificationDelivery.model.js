@@ -139,7 +139,7 @@ const deliverySchema = new Schema(
 
         emailStatus: {
             type: String,
-            enum: ["pending", "sent", "skipped", "failed"],
+            enum: ["pending", "sent", "simulated", "skipped", "failed"],
             default: "pending"
         },
 
