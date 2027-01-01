@@ -1646,6 +1646,21 @@ async function main() {
                 revision: 1,
                 supportEmail: "support@ascendra-demo.test",
                 allowOrganizationApplications: true,
+                demoAccess: {
+                    enabled: true,
+                    roles: {
+                        platform_admin: false,
+                        organization_admin: true,
+                        trainer: true,
+                        trainee: true
+                    },
+                    entryPoints: {
+                        landing: true,
+                        login: true,
+                        registration: true,
+                        workspace: true
+                    }
+                },
                 issueCategories: [
                     "technical",
                     "authentication",
@@ -1772,9 +1787,14 @@ async function main() {
 
         // Seed timestamps only on insert; automatic timestamps would conflict
         // with $setOnInsert.updatedAt and modify existing settings on reruns.
+        const { demoAccess, ...platformSettingsDefaults } =
+            singletonRecords.platformSettings;
         await PlatformSettings.updateOne(
             { key: "platform" },
-            { $setOnInsert: singletonRecords.platformSettings },
+            {
+                $set: { demoAccess },
+                $setOnInsert: platformSettingsDefaults
+            },
             { upsert: true, runValidators: true, timestamps: false }
         );
 
