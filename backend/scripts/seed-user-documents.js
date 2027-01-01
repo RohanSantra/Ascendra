@@ -314,11 +314,20 @@ async function seedUserDocuments(argv = process.argv.slice(2)) {
                 }
             );
             if (options.includeCertificate && roles.has("trainer")) {
+                const certificatePool = [
+                    ...certificateAssets,
+                    ...professionalAssets.filter(
+                        (asset) =>
+                            !certificateAssets.some(
+                                (certificate) => certificate.id === asset.id
+                            )
+                    )
+                ];
                 plan.push({
                     userId,
                     type: "certificate",
                     asset: selectUniqueAsset(
-                        certificateAssets,
+                        certificatePool,
                         options.dataset,
                         userId,
                         "certificate",
