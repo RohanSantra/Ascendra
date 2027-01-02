@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 const mocks = vi.hoisted(() => ({
@@ -68,6 +74,24 @@ describe("workspace demo header action", () => {
     const link = await screen.findByRole("link", { name: "Explore demo" });
     expect(link).toHaveAttribute("href", "/demo");
     expect(document.querySelectorAll('a[href="/demo"]')).toHaveLength(1);
+  });
+
+  it("keeps the page title readable when header space is constrained", () => {
+    render(
+      <MemoryRouter>
+        <AppHeader />
+      </MemoryRouter>
+    );
+
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByText("Dashboard")).toHaveClass(
+      "truncate",
+      "whitespace-nowrap"
+    );
+    expect(breadcrumb).toHaveClass("md:min-w-[8rem]");
+    expect(breadcrumb.querySelector('a[href="/workspace"]')).toHaveClass(
+      "min-[1680px]:inline"
+    );
   });
 
   it("uses the global switch action for demo sessions without repeating it in pages", () => {

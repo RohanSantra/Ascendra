@@ -128,7 +128,7 @@ export function AppHeader({
         )}
         <nav
           aria-label="Breadcrumb"
-          className="order-2 flex min-w-0 flex-1 items-center gap-1 text-[13px] sm:gap-2 md:order-3"
+          className="order-2 flex min-w-0 flex-1 items-center gap-1 text-[13px] sm:gap-2 md:order-3 md:min-w-[8rem]"
         >
           {context.backPath && (
             <Button
@@ -147,13 +147,13 @@ export function AppHeader({
             <>
               <Link
                 to={context.home}
-                className="text-muted-foreground hover:text-foreground hidden shrink-0 rounded transition-colors 2xl:inline"
+                className="text-muted-foreground hover:text-foreground hidden shrink-0 rounded transition-colors min-[1680px]:inline"
               >
                 {context.scope}
               </Link>
               <ChevronRight
                 size={13}
-                className="text-muted-foreground/60 hidden shrink-0 2xl:block"
+                className="text-muted-foreground/60 hidden shrink-0 min-[1680px]:block"
                 aria-hidden="true"
               />
             </>
@@ -162,20 +162,20 @@ export function AppHeader({
             <>
               <Link
                 to={context.backPath}
-                className="text-muted-foreground hover:text-foreground hidden shrink-0 rounded 2xl:inline"
+                className="text-muted-foreground hover:text-foreground hidden shrink-0 rounded min-[1680px]:inline"
               >
                 {context.backLabel}
               </Link>
               <ChevronRight
                 size={13}
-                className="text-muted-foreground/60 hidden shrink-0 2xl:block"
+                className="text-muted-foreground/60 hidden shrink-0 min-[1680px]:block"
                 aria-hidden="true"
               />
             </>
           )}
           <span
             aria-current="page"
-            className="text-foreground min-w-0 flex-1 text-[13px] leading-5 font-semibold [overflow-wrap:anywhere] sm:text-sm"
+            className="text-foreground min-w-0 flex-1 truncate text-[13px] leading-5 font-semibold whitespace-nowrap sm:text-sm"
           >
             {context.title}
           </span>
