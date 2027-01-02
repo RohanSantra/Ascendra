@@ -1337,6 +1337,7 @@ function CaseThread({ organizationId, scope, caseId, onClose, onSaved }) {
       anchor.remove();
 
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success(`${file.name} downloaded.`);
     } catch (error) {
       toast.error(error.message);
     }

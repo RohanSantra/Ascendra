@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { ReportsPage } from "@/features/reports/pages/ReportsPage.jsx";
@@ -7,7 +13,12 @@ const mocks = vi.hoisted(() => ({
   membership: {},
   report: {},
   query: vi.fn(),
-  refetch: vi.fn()
+  refetch: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn()
+}));
+vi.mock("sonner", () => ({
+  toast: { success: mocks.toastSuccess, error: mocks.toastError }
 }));
 vi.mock(
   "@/features/memberships/hooks/useCurrentOrganizationMembership.js",
@@ -41,8 +52,13 @@ beforeEach(() => {
   };
   mocks.query.mockClear();
   mocks.refetch.mockClear();
+  mocks.toastSuccess.mockClear();
+  mocks.toastError.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 const setup = (search = "") =>
   render(
     <MemoryRouter initialEntries={[`/workspace/reports${search}`]}>
@@ -90,6 +106,20 @@ describe("report workspace", () => {
       screen.getByRole("button", { name: "Refresh report" })
     );
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
+  });
+  it("confirms CSV exports after starting the download", () => {
+    const createObjectUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:report");
+    const anchorClick = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    vi.spyOn(globalThis, "setTimeout").mockReturnValue(0);
+    setup("?report=coursePerformance");
+    fireEvent.click(screen.getByRole("button", { name: "Summary CSV" }));
+    expect(createObjectUrl).toHaveBeenCalledOnce();
+    expect(anchorClick).toHaveBeenCalledOnce();
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("Summary CSV downloaded.");
   });
   it("searches the report library without changing the fetched report", async () => {
     setup();

@@ -1414,6 +1414,7 @@ export function DashboardPage() {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+    toast.success("Activity CSV downloaded.");
   }
 
   async function exportActivityPdf() {
@@ -1447,6 +1448,7 @@ export function DashboardPage() {
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Activity report PDF downloaded.");
     } catch {
       toast.error("Unable to export the activity report PDF.");
     } finally {

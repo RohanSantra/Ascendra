@@ -187,6 +187,7 @@ export function ReportsPage() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`${dataset.label} downloaded.`);
   }
   async function exportPdf() {
     if (!data || pdfExporting) return;

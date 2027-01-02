@@ -41,6 +41,7 @@ export function CertificateDownloadButton({
       anchor.download = `${certificate.number}.pdf`;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Certificate PDF downloaded.");
     } catch (error) {
       toast.error(error.message || "Unable to create the certificate PDF.");
     } finally {
