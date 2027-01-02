@@ -1,0 +1,39 @@
+{
+  "planHash": "9820267d979a19f601f1f0a74945884060bc5cc038cf5da49e9e4ef65f201113",
+  "phase": "baseline",
+  "recordedAtUtc": "2027-01-02T07:02:23.9895876Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": false,
+    "setupDurationMs": 4240,
+    "setupFailureOutput": "setup step 0 \u0027npm\u0027 failed (exit=1, timedOut=False)\r\nnpm warn EBADENGINE Unsupported engine {\r\nnpm warn EBADENGINE   package: \u0027ascendra-backend@1.0.0\u0027,\r\nnpm warn EBADENGINE   required: { node: \u0027\u003E=22.22.0\u0027 },\r\nnpm warn EBADENGINE   current: { node: \u0027v22.15.1\u0027, npm: \u002710.9.2\u0027 }\r\nnpm warn EBADENGINE }\r\nnpm warn EBADENGINE Unsupported engine {\r\nnpm warn EBADENGINE   package: \u0027hashery@3.0.6\u0027,\r\nnpm warn EBADENGINE   required: { node: \u0027\u003E=22.18\u0027 },\r\nnpm warn EBADENGINE   current: { node: \u0027v22.15.1\u0027, npm: \u002710.9.2\u0027 }\r\nnpm warn EBADENGINE }\r\nnpm warn EBADENGINE Unsupported engine {\r\nnpm warn EBADENGINE   package: \u0027hookified@3.3.0\u0027,\r\nnpm warn EBADENGINE   required: { node: \u0027\u003E=22.18.0\u0027 },\r\nnpm warn EBADENGINE   current: { node: \u0027v22.15.1\u0027, npm: \u002710.9.2\u0027 }\r\nnpm warn EBADENGINE }\r\nnpm error code EUSAGE\r\nnpm error\r\nnpm error \u0060npm ci\u0060 can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with \u0060npm install\u0060 before continuing.\r\nnpm error\r\nnpm error Missing: gcp-metadata@7.0.1 from lock file\r\nnpm error Missing: gaxios@7.3.1 from lock file\r\nnpm error Missing: google-logging-utils@1.2.0 from lock file\r\nnpm error Missing: gcp-metadata@7.0.1 from lock file\r\nnpm error Missing: gaxios@7.3.1 from lock file\r\nnpm error Missing: google-logging-utils@1.2.0 from lock file\r\nnpm error\r\nnpm error Clean install a project\r\nnpm error\r\nnpm error Usage:\r\nnpm error npm ci\r\nnpm error\r\nnpm error Options:\r\nnpm error [--install-strategy \u003Choisted|nested|shallow|linked\u003E] [--legacy-bundling]\r\nnpm error [--global-style] [--omit \u003Cdev|optional|peer\u003E [--omit \u003Cdev|optional|peer\u003E ...]]\r\nnpm error [--include \u003Cprod|dev|optional|peer\u003E [--include \u003Cprod|dev|optional|peer\u003E ...]]\r\nnpm error [--strict-peer-deps] [--foreground-scripts] [--ignore-scripts] [--no-audit]\r\nnpm error [--no-bin-links] [--no-fund] [--dry-run]\r\nnpm error [-w|--workspace \u003Cworkspace-name\u003E [-w|--workspace \u003Cworkspace-name\u003E ...]]\r\nnpm error [-ws|--workspaces] [--include-workspace-root] [--install-links]\r\nnpm error\r\nnpm error aliases: clean-install, ic, install-clean, isntall-clean\r\nnpm error\r\nnpm error Run \u0022npm help ci\u0022 for more info\r\nnpm error A complete log of this run can be found in: C:\\Users\\Rohan\\AppData\\Local\\npm-cache\\_logs\\2027-01-02T07_02_20_521Z-debug-0.log\r\n",
+    "assertions": [],
+    "executions": [
+      {
+        "source": "setup[0]",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "args": [
+          "ci"
+        ],
+        "cwd": "D:\\Ascendra\\backend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v22.15.1",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "10.9.2",
+        "cleanup": {
+          "RootProcessId": 6852,
+          "Completed": true,
+          "ProcessesObserved": 5,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}

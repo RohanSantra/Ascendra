@@ -130,13 +130,16 @@ describe("report workspace", () => {
       expect.objectContaining({ enabled: false })
     );
   });
-  it("normalizes unsupported filters and disables export until data arrives", () => {
+  it("normalizes unsupported filters and disables PDF export until data arrives", () => {
     mocks.report = { isPending: true };
     setup("?report=unknown&periodMonths=999");
     expect(mocks.query).toHaveBeenLastCalledWith(
       expect.objectContaining({ reportKey: "activity", periodMonths: 12 })
     );
-    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Export PDF" })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /CSV/ })
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 });

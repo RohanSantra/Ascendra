@@ -15,21 +15,28 @@ import Certificate from "../../certifications/certificate.model.js";
 import Feedback from "../../feedback/feedback.model.js";
 
 /**
+ * @typedef {{_id: string, count: number}} StatusStatistic
+ * @typedef {{_id: null, count: number, average: number | null, passed: number}} AssessmentStatistic
+ * @typedef {{_id: null, learners: import("mongoose").Types.ObjectId[], completed: number, watchedSeconds: number, records: number}} ProgressStatistic
+ * @typedef {{_id: null, average: number | null, count: number}} FeedbackStatistic
+ */
+
+/**
  * Calculates a percentage rounded to one decimal place.
  *
  * @param {number} part - Numerator.
  * @param {number} total - Denominator.
- * @returns {number}
+ * @returns {number|null} Percentage, or null when the denominator is empty.
  */
 export function calculateAnalyticsRate(part, total) {
-    return total ? Math.round((part / total) * 1000) / 10 : 0;
+    return total ? Math.round((part / total) * 1000) / 10 : null;
 }
 
 /**
  * Loads enrollment status counts for the selected courses.
  *
  * @param {object} scope - Organization and course filter.
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<StatusStatistic[]>}
  */
 export async function getEnrollmentStatistics(scope) {
     return Enrollment.aggregate([
@@ -48,7 +55,7 @@ export async function getEnrollmentStatistics(scope) {
  *
  * @param {object} scope - Organization and course filter.
  * @param {object} activityRange - Updated-at date range.
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<AssessmentStatistic[]>}
  */
 export async function getAssessmentStatistics(scope, activityRange) {
     return AssessmentAttempt.aggregate([
@@ -92,7 +99,7 @@ export async function getAssessmentStatistics(scope, activityRange) {
  * Loads certificate counts by status.
  *
  * @param {object} scope - Organization and course filter.
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<StatusStatistic[]>}
  */
 export async function getCertificateStatistics(scope) {
     return Certificate.aggregate([
@@ -114,7 +121,7 @@ export async function getCertificateStatistics(scope) {
  *
  * @param {object} scope - Organization and course filter.
  * @param {object} activityRange - Updated-at date range.
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<ProgressStatistic[]>}
  */
 export async function getLearningProgressStatistics(scope, activityRange) {
     return LearningProgress.aggregate([
@@ -145,7 +152,7 @@ export async function getLearningProgressStatistics(scope, activityRange) {
  *
  * @param {object} scope - Organization and course filter.
  * @param {object} activityRange - Creation date range.
- * @returns {Promise<Array<object>>}
+ * @returns {Promise<FeedbackStatistic[]>}
  */
 export async function getFeedbackStatistics(scope, activityRange) {
     return Feedback.aggregate([

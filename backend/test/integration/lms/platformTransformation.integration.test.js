@@ -104,7 +104,7 @@ async function fixture() {
     ]);
     await Course.collection.insertOne({ _id: course, org, trainer, title: "Structured training", status: "published", trainerAssignment: oid() });
     await CourseMaterial.collection.insertOne({ _id: material, org, course, title: "Study material", status: "active", materialType: "pdf", file: { durationSeconds: null } });
-    await Enrollment.collection.insertOne({ org, course, trainee, status: "enrolled", curriculumVersion: null, completedAt: null });
+    await Enrollment.collection.insertOne({ org, course, trainee, status: "enrolled", curriculumVersion: null, completedAt: null, enrolledAt: new Date() });
     const manage = { orgId: String(org), courseId: String(course), userId: String(trainer), role: "trainer" };
     const learn = { ...manage, userId: String(trainee), role: "trainee" };
     const organizationAdmin = { ...manage, userId: String(admin), role: "admin" };

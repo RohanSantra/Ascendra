@@ -187,7 +187,7 @@ export const getOrganizationMatchingReport = async ({
                               100
                           ).toFixed(2)
                       )
-                    : 0
+                    : null
         },
 
         assignments: {
@@ -202,7 +202,7 @@ export const getOrganizationMatchingReport = async ({
                               100
                           ).toFixed(2)
                       )
-                    : 0
+                    : null
         }
     };
 };

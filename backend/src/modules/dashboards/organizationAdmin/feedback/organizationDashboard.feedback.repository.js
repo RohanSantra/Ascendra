@@ -142,7 +142,7 @@ export const getFeedbackRatingSummary = async ({ orgId }) => {
 
     return (
         summary ?? {
-            averageRating: 0,
+            averageRating: null,
             totalRatings: 0
         }
     );

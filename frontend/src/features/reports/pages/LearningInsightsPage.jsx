@@ -18,7 +18,10 @@ import { Card } from "@/components/ui/Card.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 
 import { apiClient } from "@/lib/api/apiClient.js";
-import { getLearningAnalytics } from "@/features/reports/api/learningInsights.api.js";
+import {
+  exportLearningAnalyticsCsv,
+  getLearningAnalytics
+} from "@/features/reports/api/learningInsights.api.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 import { useCourses } from "@/features/courses/hooks/useCourses.js";
@@ -28,6 +31,21 @@ const COURSE_PAGE_SIZE = 50;
 
 const fieldClassName =
   "border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30 h-11 w-full min-w-0 rounded-xl border px-3.5 text-sm outline-none transition-shadow focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+
+function csvCell(value) {
+  if (value == null || value === "") return "";
+  if (typeof value === "number")
+    return Number.isFinite(value) ? String(value) : "";
+  if (value instanceof Date) value = value.toISOString();
+  const text = String(value);
+  const firstNonWhitespace = text.trimStart()[0];
+  const safe =
+    text.charCodeAt(0) <= 0x1f ||
+    ["=", "+", "-", "@"].includes(firstNonWhitespace)
+      ? `'${text}`
+      : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
 
 const METRICS = [
   {
@@ -480,6 +498,7 @@ function LearnerActivity({
   pagination,
   onPageChange,
   onExport,
+  onExportAll,
   onExportPdf,
   onEditDeadline,
   exporting,
@@ -500,7 +519,16 @@ function LearnerActivity({
               onClick={onExport}
               disabled={!learners.length || exporting}
             >
-              {exporting ? "Preparing export…" : "Export CSV"}
+              {exporting ? "Preparing export…" : "Current page CSV"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onExportAll}
+              disabled={!pagination?.total || exporting}
+            >
+              {exporting ? "Preparing export…" : "Export all filtered CSV"}
             </Button>
             <Button
               type="button"
@@ -509,7 +537,7 @@ function LearnerActivity({
               onClick={onExportPdf}
               disabled={!learners.length || exporting}
             >
-              {exporting ? "Preparing PDF…" : "Export PDF"}
+              {exporting ? "Preparing PDF…" : "Current page PDF"}
             </Button>
           </div>
         }
@@ -729,8 +757,7 @@ function Insights({ organizationId, role, membership }) {
   const data = query.data;
 
   /**
-   * Creates a CSV export of the currently displayed learner page.
-   * Values are quoted and spreadsheet formula prefixes are neutralised.
+   * Creates an explicitly page-scoped CSV using the current filtered data.
    */
   function download() {
     if (!data?.learners?.length) return;
@@ -738,37 +765,40 @@ function Insights({ organizationId, role, membership }) {
     setExporting(true);
 
     try {
-      const escapeCsvValue = (value) =>
-        `"${String(value ?? "")
-          .replace(/^[=+@\-\t\r]/, "'$&")
-          .replaceAll('"', '""')}"`;
-
       const rows = [
         [
-          "Learner",
-          "Course",
-          "Status",
-          "Completed resources",
-          "Watched seconds",
-          "Best score",
-          "Last activity"
+          "period_start_utc",
+          "period_end_exclusive_utc",
+          "learner_name",
+          "course_name",
+          "enrollment_status",
+          "enrolled_at_utc",
+          "deadline_at_utc",
+          "completed_resources",
+          "watched_seconds",
+          "best_assessment_score_pct",
+          "evaluated_attempts",
+          "last_activity_at_utc"
         ],
         ...data.learners.map((row) => [
+          from,
+          rangeEnd.toISOString(),
           [row.person?.firstName, row.person?.lastName]
             .filter(Boolean)
             .join(" "),
           row.courseInfo?.title,
           row.status,
+          row.enrolledAt,
+          row.deadlineAt,
           row.progress?.completedMaterials ?? 0,
           row.progress?.watchedSeconds ?? 0,
           row.assessment?.bestScore,
+          row.assessment?.attempts ?? 0,
           row.progress?.lastActivityAt
         ])
       ];
 
-      const csv = rows
-        .map((row) => row.map(escapeCsvValue).join(","))
-        .join("\r\n");
+      const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 
       const blob = new Blob(["\uFEFF", csv], {
         type: "text/csv;charset=utf-8"
@@ -778,16 +808,46 @@ function Insights({ organizationId, role, membership }) {
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = `learning-activity-page-${page}.csv`;
+      link.download = `learning-activity-current-page-${page}-${new Date().toISOString().slice(0, 10)}.csv`;
 
       document.body.appendChild(link);
       link.click();
       link.remove();
 
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Learner activity exported.");
     } catch {
       toast.error("Unable to export learner activity.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function downloadAll() {
+    if (!organizationId || !data?.pagination?.total || exporting) return;
+    setExporting(true);
+    try {
+      const blob = await exportLearningAnalyticsCsv({
+        organizationId,
+        params: {
+          from,
+          to: rangeEnd.toISOString(),
+          ...(courseId && { courseId })
+        }
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `learning-insights-all-filtered-${days}-days-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("All filtered learner records exported.");
+    } catch (error) {
+      toast.error(
+        error?.message || "Unable to export all filtered learner records."
+      );
     } finally {
       setExporting(false);
     }
@@ -821,7 +881,7 @@ function Insights({ organizationId, role, membership }) {
           },
           learners
         },
-        reportKey: "learningProgress",
+        reportKey: "learningInsights",
         reportTitle: `Learning insights - learner activity, page ${page}`,
         organizationName: membership?.organization?.name,
         organizationLogo: membership?.organization?.logo,
@@ -1024,6 +1084,7 @@ function Insights({ organizationId, role, membership }) {
               pagination={data.pagination}
               onPageChange={setPage}
               onExport={download}
+              onExportAll={downloadAll}
               onExportPdf={downloadPdf}
               exporting={exporting}
               onEditDeadline={setEditing}

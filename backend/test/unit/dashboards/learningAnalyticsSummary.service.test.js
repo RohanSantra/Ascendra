@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
 import AssessmentAttempt from "../../../src/modules/assessments/assessmentAttempt/assessmentAttempt.model.js";
-import { getAssessmentStatistics } from "../../../src/modules/dashboards/learningAnalytics/learningAnalytics.summary.service.js";
+import {
+    calculateAnalyticsRate,
+    getAssessmentStatistics
+} from "../../../src/modules/dashboards/learningAnalytics/learningAnalytics.summary.service.js";
+
+test("analytics percentages are unavailable when no records form a denominator", () => {
+    assert.equal(calculateAnalyticsRate(0, 0), null);
+    assert.equal(calculateAnalyticsRate(1, 4), 25);
+});
 
 test("analytics do not treat attempts missing a passing threshold as passing", async (t) => {
     let pipeline;

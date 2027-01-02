@@ -4,7 +4,7 @@ import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/Button.jsx";
 import { getDemoConfiguration } from "@/features/demo/api/demo.api.js";
 
-export function DemoEntryLink({ entryPoint, compact = false }) {
+export function DemoEntryLink({ entryPoint, compact = false, className = "" }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     let active = true;
@@ -32,11 +32,18 @@ export function DemoEntryLink({ entryPoint, compact = false }) {
       asChild
       variant={compact ? "ghost" : "outline"}
       size={compact ? "sm" : "md"}
-      className={compact ? "shrink-0" : "w-full sm:w-auto"}
+      className={`${compact ? "shrink-0" : "w-full sm:w-auto"} ${className}`}
     >
-      <Link to="/demo">
+      <Link to="/demo" aria-label="Explore demo">
         <Compass size={16} aria-hidden="true" />
-        Explore demo
+        {compact ? (
+          <>
+            <span className="hidden min-[420px]:inline">Explore demo</span>
+            <span className="min-[420px]:hidden">Demo</span>
+          </>
+        ) : (
+          "Explore demo"
+        )}
       </Link>
     </Button>
   );

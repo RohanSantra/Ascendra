@@ -151,11 +151,11 @@ const getTotal = (counts) => {
  *
  * @param {number} numerator - Number of successful records.
  * @param {number} denominator - Total eligible records.
- * @returns {number} Percentage rounded to two decimal places.
+ * @returns {number|null} Percentage, or null when no records are eligible.
  */
 const calculatePercentage = (numerator, denominator) => {
     if (!denominator) {
-        return 0;
+        return null;
     }
 
     return Number(((numerator / denominator) * 100).toFixed(2));

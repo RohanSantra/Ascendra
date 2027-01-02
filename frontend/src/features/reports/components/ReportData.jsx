@@ -335,12 +335,12 @@ function Distribution({ title, values, path }) {
   );
 }
 
-function Records({ title, rows }) {
+function Records({ title, rows, columns }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const viewKey = `report-records-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const [view, setView] = useCollectionViewMode(viewKey);
-  const prepared = rows.map((row, index) => reportRecord(row, index));
+  const prepared = rows.map((row, index) => reportRecord(row, index, columns));
   const filtered = prepared.filter((row) =>
     row.name.toLowerCase().includes(search.trim().toLowerCase())
   );
@@ -349,9 +349,7 @@ function Records({ title, rows }) {
     Math.max(1, Math.ceil(filtered.length / 10))
   );
   const visible = filtered.slice((currentPage - 1) * 10, currentPage * 10);
-  const fieldKeys = [
-    ...new Set(prepared.flatMap((row) => row.fields.map(([key]) => key)))
-  ];
+  const fieldKeys = (columns ?? []).map(([key]) => key);
   return (
     <section className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -417,7 +415,9 @@ function Records({ title, rows }) {
             },
             ...fieldKeys.map((key) => ({
               key,
-              label: reportLabel(key),
+              label:
+                columns?.find(([field]) => field === key)?.[1] ??
+                reportLabel(key),
               render: (row) => {
                 const value = row.fields.find(([field]) => field === key)?.[1];
                 return value == null ? "—" : reportValue(value, key);
@@ -456,14 +456,15 @@ function Records({ title, rows }) {
 }
 
 export function ReportData({ data, reportKey }) {
-  const { metrics, trends, distributions, records, emptyRecords } =
+  const { metrics, trends, distributions, records, emptyRecords, methodology } =
     buildReportPresentation(data, reportKey);
   const content =
     metrics.length ||
     trends.length ||
     distributions.length ||
     records.length ||
-    emptyRecords.length;
+    emptyRecords.length ||
+    methodology;
   return (
     <div className="min-w-0 space-y-6">
       {metrics.length > 0 && (
@@ -513,13 +514,26 @@ export function ReportData({ data, reportKey }) {
         </Card>
       ))}
       {records.map((item) => (
-        <Records key={item.path} title={item.title} rows={item.rows} />
+        <Records
+          key={item.path}
+          title={item.title}
+          rows={item.rows}
+          columns={item.columns}
+        />
       ))}
       {reportKey === "learningProgress" && (
         <p className="text-muted-foreground text-xs leading-6">
           Learner course records sum the unique learners in each course. The
           same learner can appear in multiple courses.
         </p>
+      )}
+      {methodology && (
+        <aside className="bg-muted/30 text-muted-foreground rounded-xl border p-4 text-xs leading-5">
+          <h3 className="text-foreground font-medium">
+            How to read this report
+          </h3>
+          <p className="mt-1">{methodology}</p>
+        </aside>
       )}
       {!content && (
         <Card className="p-8 text-center">

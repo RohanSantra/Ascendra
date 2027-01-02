@@ -159,7 +159,7 @@ export const getLearningProgressPerformance = async ({ orgId }) => {
                                 2
                             ]
                         },
-                        0
+                        null
                     ]
                 }
             }

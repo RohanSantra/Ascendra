@@ -139,12 +139,12 @@ export const getAssessmentPerformanceReport = async ({
             passRate:
                 totalAttempts > 0
                     ? Number(((totalPassed / totalAttempts) * 100).toFixed(2))
-                    : 0,
+                    : null,
 
             averageScorePercentage:
                 totalAttempts > 0
                     ? Number((weightedScoreTotal / totalAttempts).toFixed(2))
-                    : 0
+                    : null
         },
 
         assessments

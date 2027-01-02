@@ -329,8 +329,8 @@ test("trainer performance service merges trainer-only records and calculates com
     assert.equal(report.trainers[0].enrollmentCompletionRate, 60);
     assert.equal(String(report.trainers[1].trainerId), String(courseTrainerId));
     assert.equal(report.trainers[1].totalAssignments, 0);
-    assert.equal(report.trainers[1].assignmentCompletionRate, 0);
-    assert.equal(report.trainers[1].enrollmentCompletionRate, 0);
+    assert.equal(report.trainers[1].assignmentCompletionRate, null);
+    assert.equal(report.trainers[1].enrollmentCompletionRate, null);
     const { totalTrainers, ...overviewTotals } = report.overview;
     assert.equal(totalTrainers, report.trainers.length);
     assert.equal(totalTrainers, 2);

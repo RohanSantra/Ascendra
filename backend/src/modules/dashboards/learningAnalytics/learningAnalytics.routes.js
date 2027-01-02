@@ -23,9 +23,26 @@ import asyncHandler from "../../../core/utils/asyncHandler.js";
 
 import { analyticsQuery } from "./learningAnalytics.validation.js";
 
-import { getLearningAnalytics } from "./learningAnalytics.controller.js";
+import {
+    exportLearningAnalytics,
+    getLearningAnalytics
+} from "./learningAnalytics.controller.js";
 
 const router = Router();
+
+/**
+ * @route GET /learning-analytics/export
+ * @description Streams all learner records matching the authorized filters.
+ * @access Organization admin, trainer
+ */
+router.get(
+    "/learning-analytics/export",
+    authenticate,
+    loadOrganizationMembership,
+    authorizeRoles("admin", "trainer"),
+    validateRequest(analyticsQuery, { query: true }),
+    asyncHandler(exportLearningAnalytics)
+);
 
 /**
  * @route GET /learning-analytics

@@ -82,11 +82,11 @@ const normalizeMonthlyActivity = (startDate, endDate, records) => {
  *
  * @param {number} completed - Completed progress records.
  * @param {number} total - Total progress records.
- * @returns {number} Completion percentage.
+ * @returns {number|null} Completion percentage, or null without records.
  */
 const calculateCompletionRate = (completed, total) => {
     if (total === 0) {
-        return 0;
+        return null;
     }
 
     return Number(((completed / total) * 100).toFixed(2));

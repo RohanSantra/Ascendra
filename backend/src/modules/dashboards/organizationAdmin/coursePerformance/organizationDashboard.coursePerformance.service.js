@@ -127,7 +127,7 @@ export const getCoursePerformanceReport = async ({
                       100
                   ).toFixed(2)
               )
-            : 0;
+            : null;
 
     return {
         generatedAt: new Date(),

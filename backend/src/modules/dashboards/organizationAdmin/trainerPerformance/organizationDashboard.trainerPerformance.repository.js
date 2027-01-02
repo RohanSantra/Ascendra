@@ -11,6 +11,11 @@ import Course from "../../../courses/course.model.js";
 import Enrollment from "../../../enrollments/enrollment.model.js";
 
 /**
+ * @typedef {{trainerId: mongoose.Types.ObjectId, totalAssignments: number, assigned: number, inProgress: number, completed: number, cancelled: number}} TrainerAssignmentStatistic
+ * @typedef {{trainerId: mongoose.Types.ObjectId, totalCourses: number, totalEnrollments: number, completedEnrollments: number}} TrainerCourseStatistic
+ */
+
+/**
  * Validates and converts an organisation ID.
  *
  * @param {string|mongoose.Types.ObjectId} orgId - Organisation ID.
@@ -52,7 +57,7 @@ const validateDateRange = (startDate, endDate) => {
  * @param {string|mongoose.Types.ObjectId} options.orgId - Organisation ID.
  * @param {Date} options.startDate - Inclusive assignment date.
  * @param {Date} options.endDate - Exclusive assignment date.
- * @returns {Promise<Array<Object>>} Trainer assignment statistics.
+ * @returns {Promise<TrainerAssignmentStatistic[]>} Trainer assignment statistics.
  */
 export const getTrainerAssignmentPerformance = async ({
     orgId,
@@ -135,7 +140,7 @@ export const getTrainerAssignmentPerformance = async ({
  * @param {string|mongoose.Types.ObjectId} options.orgId - Organisation ID.
  * @param {Date} options.startDate - Inclusive course creation date.
  * @param {Date} options.endDate - Exclusive course creation date.
- * @returns {Promise<Array<Object>>} Trainer course statistics.
+ * @returns {Promise<TrainerCourseStatistic[]>} Trainer course statistics.
  */
 export const getTrainerCoursePerformance = async ({
     orgId,

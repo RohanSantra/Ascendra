@@ -15,3 +15,13 @@ export async function getLearningAnalytics(options) {
     throw new Error("The learning analytics response is invalid.");
   return data;
 }
+
+/** Downloads the complete authorized learner set as a streamed CSV response. */
+export async function exportLearningAnalyticsCsv(options) {
+  const response = await apiClient.get("/learning-analytics/export", {
+    organizationId: options.organizationId,
+    params: options.params,
+    responseType: "blob"
+  });
+  return response.data;
+}

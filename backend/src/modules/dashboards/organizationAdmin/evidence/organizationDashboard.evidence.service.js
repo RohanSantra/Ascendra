@@ -198,7 +198,7 @@ export const getOrganizationEvidenceReport = async ({
                               100
                           ).toFixed(2)
                       )
-                    : 0
+                    : null
         },
 
         verification,

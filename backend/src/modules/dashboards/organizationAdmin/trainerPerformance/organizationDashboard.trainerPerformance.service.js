@@ -15,6 +15,29 @@ import AppError from "../../../../core/errors/AppError.js";
 import User from "../../../auth/user.model.js";
 
 /**
+ * @typedef {object} TrainerPerformanceRecord
+ * @property {import("mongoose").Types.ObjectId} trainerId
+ * @property {string} [trainerName]
+ * @property {number} totalAssignments
+ * @property {number} assigned
+ * @property {number} inProgress
+ * @property {number} completedAssignments
+ * @property {number} cancelledAssignments
+ * @property {number} totalCourses
+ * @property {number} totalEnrollments
+ * @property {number} completedEnrollments
+ * @property {number | null} assignmentCompletionRate
+ * @property {number | null} enrollmentCompletionRate
+ */
+/**
+ * @typedef {{totalTrainers: number, totalAssignments: number, completedAssignments: number, totalCourses: number, totalEnrollments: number, completedEnrollments: number, assignmentCompletionRate: number | null, enrollmentCompletionRate: number | null}} TrainerPerformanceOverview
+ */
+/**
+ * @typedef {{trainerId: import("mongoose").Types.ObjectId, totalAssignments: number, assigned: number, inProgress: number, completed: number, cancelled: number}} TrainerAssignmentStatistic
+ * @typedef {{trainerId: import("mongoose").Types.ObjectId, totalCourses: number, totalEnrollments: number, completedEnrollments: number}} TrainerCourseStatistic
+ */
+
+/**
  * Creates a UTC reporting date range.
  *
  * @param {number} periodMonths - Number of months to include.
@@ -44,9 +67,9 @@ const getReportingDateRange = (periodMonths) => {
 /**
  * Combines assignment and course statistics by trainer.
  *
- * @param {Array<Object>} assignmentRecords - Assignment statistics.
- * @param {Array<Object>} courseRecords - Course statistics.
- * @returns {Array<Object>} Combined trainer performance.
+ * @param {TrainerAssignmentStatistic[]} assignmentRecords - Assignment statistics.
+ * @param {TrainerCourseStatistic[]} courseRecords - Course statistics.
+ * @returns {TrainerPerformanceRecord[]} Combined trainer performance.
  */
 const combineTrainerPerformance = (assignmentRecords, courseRecords) => {
     const trainers = new Map();
@@ -64,8 +87,8 @@ const combineTrainerPerformance = (assignmentRecords, courseRecords) => {
         totalEnrollments: 0,
         completedEnrollments: 0,
 
-        assignmentCompletionRate: 0,
-        enrollmentCompletionRate: 0
+        assignmentCompletionRate: null,
+        enrollmentCompletionRate: null
     });
 
     for (const record of assignmentRecords) {
@@ -106,7 +129,7 @@ const combineTrainerPerformance = (assignmentRecords, courseRecords) => {
                               100
                           ).toFixed(2)
                       )
-                    : 0,
+                    : null,
 
             enrollmentCompletionRate:
                 trainer.totalEnrollments > 0
@@ -117,7 +140,7 @@ const combineTrainerPerformance = (assignmentRecords, courseRecords) => {
                               100
                           ).toFixed(2)
                       )
-                    : 0
+                    : null
         }))
         .sort(
             (first, second) => second.totalAssignments - first.totalAssignments
@@ -127,10 +150,8 @@ const combineTrainerPerformance = (assignmentRecords, courseRecords) => {
 /**
  * Retrieves trainer workload and course performance statistics.
  *
- * @param {Object} options - Reporting options.
- * @param {string} options.orgId - Current organisation ID.
- * @param {number} [options.periodMonths=12] - Reporting period.
- * @returns {Promise<Object>} Trainer performance report.
+ * @param {{orgId?: string, periodMonths?: number}} options - Reporting options.
+ * @returns {Promise<{generatedAt: Date, period: {months: number, startDate: Date, endDate: Date}, overview: TrainerPerformanceOverview, trainers: TrainerPerformanceRecord[]}>} Trainer performance report.
  * @throws {AppError} If reporting options are invalid.
  */
 export const getOrganizationTrainerPerformanceReport = async ({
@@ -178,8 +199,11 @@ export const getOrganizationTrainerPerformanceReport = async ({
         ]);
     } catch (error) {
         if (
-            error?.message === "A valid organisation ID is required." ||
-            error?.message === "A valid reporting date range is required."
+            error instanceof Error &&
+            [
+                "A valid organisation ID is required.",
+                "A valid reporting date range is required."
+            ].includes(error.message)
         ) {
             throw new AppError(
                 "A valid organisation reporting context is required.",
@@ -215,6 +239,7 @@ export const getOrganizationTrainerPerformanceReport = async ({
                 "Trainer record unavailable";
     }
 
+    /** @type {TrainerPerformanceOverview} */
     const overview = trainers.reduce(
         (summary, trainer) => {
             summary.totalTrainers += 1;
@@ -232,7 +257,9 @@ export const getOrganizationTrainerPerformanceReport = async ({
             completedAssignments: 0,
             totalCourses: 0,
             totalEnrollments: 0,
-            completedEnrollments: 0
+            completedEnrollments: 0,
+            assignmentCompletionRate: null,
+            enrollmentCompletionRate: null
         }
     );
 
@@ -245,7 +272,7 @@ export const getOrganizationTrainerPerformanceReport = async ({
                       100
                   ).toFixed(2)
               )
-            : 0;
+            : null;
 
     overview.enrollmentCompletionRate =
         overview.totalEnrollments > 0
@@ -256,7 +283,7 @@ export const getOrganizationTrainerPerformanceReport = async ({
                       100
                   ).toFixed(2)
               )
-            : 0;
+            : null;
 
     return {
         generatedAt: new Date(),

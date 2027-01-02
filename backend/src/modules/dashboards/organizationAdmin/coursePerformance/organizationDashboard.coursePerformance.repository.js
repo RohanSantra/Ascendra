@@ -189,7 +189,7 @@ export const getCoursePerformanceSummary = async ({
                                 2
                             ]
                         },
-                        0
+                        null
                     ]
                 }
             }

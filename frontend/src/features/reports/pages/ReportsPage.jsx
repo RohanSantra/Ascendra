@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/Badge.jsx";
 import { Button } from "@/components/ui/Button.jsx";
 import { PageHeader } from "@/components/shared/PageHeader.jsx";
 import { ReportData } from "../components/ReportData.jsx";
-import { reportCsv } from "../utils/reportPresentation.js";
+import { getReportCsvDatasets } from "../utils/reportPresentation.js";
 import {
   ORGANIZATION_REPORTS,
   REPORT_PERIODS
@@ -154,6 +154,9 @@ export function ReportsPage() {
   });
   const data = query.data;
   const Icon = ICONS[reportKey];
+  const csvDatasets = data
+    ? getReportCsvDatasets(data, reportKey, report.label)
+    : [];
   const visibleGroups = GROUPS.map((group) => ({
     ...group,
     keys: group.keys.filter((key) =>
@@ -170,16 +173,16 @@ export function ReportsPage() {
       return next;
     });
   }
-  function exportReport() {
-    if (!data) return;
+  function exportReport(dataset) {
+    if (!data || !dataset) return;
     const url = URL.createObjectURL(
-      new Blob([reportCsv(data, reportKey, report.label)], {
+      new Blob([dataset.csv], {
         type: "text/csv;charset=utf-8"
       })
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `ascendra-${reportKey}-${periodMonths}-months-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `ascendra-${reportKey}-${dataset.type}-${periodMonths}-months-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -210,8 +213,10 @@ export function ReportsPage() {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Report PDF downloaded.");
-    } catch {
-      toast.error("Unable to create the report PDF. Try again.");
+    } catch (error) {
+      toast.error(
+        error?.message || "Unable to create the report PDF. Try again."
+      );
     } finally {
       setPdfExporting(false);
     }
@@ -316,16 +321,18 @@ export function ReportsPage() {
                 />
                 Refresh report
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={exportReport}
-                title="Download all data for the selected report and period"
-                disabled={!data}
-              >
-                <Download size={14} aria-hidden="true" />
-                Export CSV
-              </Button>
+              {csvDatasets.map((dataset) => (
+                <Button
+                  key={dataset.type}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => exportReport(dataset)}
+                  title={`Download ${dataset.type} data for the selected report and period`}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  {dataset.label}
+                </Button>
+              ))}
               <Button
                 size="sm"
                 variant="outline"

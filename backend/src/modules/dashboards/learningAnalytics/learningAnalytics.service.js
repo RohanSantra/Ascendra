@@ -23,41 +23,64 @@ import {
     getLearningProgressStatistics,
     getFeedbackStatistics
 } from "./learningAnalytics.summary.service.js";
-import { getLearningAnalyticsLearners } from "./learningAnalytics.learners.service.js";
+import {
+    getLearningAnalyticsLearners,
+    openLearningAnalyticsLearnerExport
+} from "./learningAnalytics.learners.service.js";
 import { getLearningAnalyticsCourses } from "./learningAnalytics.courses.service.js";
 import { getLearningAnalyticsTrends } from "./learningAnalytics.trends.service.js";
 export { platformOperationsAnalytics } from "../platformAdmin/operations/platformOperationsAnalytics.service.js";
 
 /**
- * Builds organization-level learning analytics for an authorized caller.
- *
- * @param {object} context - Authenticated organization context.
- * @param {object} query - Validated analytics query.
- * @returns {Promise<object>} Dashboard analytics response.
- * @throws {AppError} If access or requested course validation fails.
+ * @typedef {{orgId: string, userId: string, role: string, courseId?: string, platformRole?: string}} LearningAnalyticsContext
+ * @typedef {{from: string, to: string, page: number, limit: number, courseId?: string, traineeId?: string}} LearningAnalyticsQuery
+ * @typedef {{org: import("mongoose").Types.ObjectId, course: {_id?: import("mongoose").Types.ObjectId, $in: import("mongoose").Types.ObjectId[]}}} LearningAnalyticsScope
  */
-export async function learningAnalytics(context, query) {
+
+/**
+ * @param {LearningAnalyticsContext} context - Authorized organization context.
+ * @param {LearningAnalyticsQuery} query - Validated analytics filters.
+ * @returns {Promise<{org: import("mongoose").Types.ObjectId, ids: import("mongoose").Types.ObjectId[], filter: object, scope: LearningAnalyticsScope, activityRange: {$gte: Date, $lt: Date}}>}
+ */
+async function resolveAnalyticsScope(context, query) {
     assertLearningAnalyticsAccess(context);
 
     const filter = await resolveLearningAnalyticsCourseFilter(
         context,
         query.courseId
     );
-
     const org = new mongoose.Types.ObjectId(String(context.orgId));
     const ids = await (
         await import("../../courses/course.model.js")
     ).default.distinct("_id", filter);
-
-    const scope = {
-        org,
-        course: { $in: ids }
-    };
-
     const activityRange = {
         $gte: new Date(query.from),
         $lt: new Date(query.to)
     };
+
+    return {
+        org,
+        ids,
+        filter,
+        scope: {
+            org,
+            course: { $in: ids }
+        },
+        activityRange
+    };
+}
+
+/**
+ * Builds organization-level learning analytics for an authorized caller.
+ *
+ * @param {LearningAnalyticsContext} context - Authenticated organization context.
+ * @param {LearningAnalyticsQuery} query - Validated analytics query.
+ * @returns {Promise<object>} Dashboard analytics response.
+ * @throws {AppError} If access or requested course validation fails.
+ */
+export async function learningAnalytics(context, query) {
+    const { org, ids, filter, scope, activityRange } =
+        await resolveAnalyticsScope(context, query);
 
     const [
         enrollmentStats,
@@ -95,6 +118,7 @@ export async function learningAnalytics(context, query) {
             scope,
             orgId: context.orgId,
             traineeId: query.traineeId,
+            activityRange,
             page: query.page,
             limit: query.limit
         }),
@@ -128,7 +152,7 @@ export async function learningAnalytics(context, query) {
         definitions: {
             totals: "Enrollment and certificate counts represent current stored states, including historical enrollments.",
             activity:
-                "Progress records last updated and evaluated attempts within the selected UTC range. Watched seconds are accumulated playback duration for progress records updated in this range; they are not time spent solely within the range."
+                "Learner rows are enrollments created within the selected UTC range. Progress records and evaluated attempts are included when updated in that range. Watched seconds are accumulated playback duration for those updated progress records, not time spent solely within the range. A percentage is unavailable when its denominator is zero."
         },
         summary: {
             courses: ids.length,
@@ -163,4 +187,25 @@ export async function learningAnalytics(context, query) {
         learners: learnerResult.items,
         pagination: learnerResult.pagination
     };
+}
+
+/**
+ * Opens a date- and course-scoped learner export cursor for an authorized caller.
+ *
+ * @param {LearningAnalyticsContext} context - Authenticated organization context.
+ * @param {LearningAnalyticsQuery} query - Validated analytics filters.
+ * @returns {Promise<{cursor: import("mongoose").Cursor<object>, total: number}>}
+ */
+export async function openLearningAnalyticsExport(context, query) {
+    const { scope, activityRange } = await resolveAnalyticsScope(
+        context,
+        query
+    );
+
+    return openLearningAnalyticsLearnerExport({
+        scope,
+        orgId: context.orgId,
+        traineeId: query.traineeId,
+        activityRange
+    });
 }

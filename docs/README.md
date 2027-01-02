@@ -6,15 +6,16 @@ This directory provides cross-stack entry points. Detailed module, API, database
 
 ## Cross-stack guides
 
-| Guide | Contents |
-| --- | --- |
-| [Architecture Overview](architecture/overview.md) | System boundaries, four-role separation, frontend/backend communication, and core business workflows. |
-| [API Overview](api/overview.md) | REST API conventions, authentication/tenant headers, and links to OpenAPI & inventory files. |
-| [Database Overview](database/overview.md) | Core MongoDB entity relationships, transaction boundaries, and immutable history rules. |
-| [Security Overview](security/overview.md) | Identity separation, session/token lifecycle, private file access, and audit guarantees. |
-| [Status & Known Gaps](development/status-and-gaps.md) | Current implementation status, scope decisions, pre-existing issues, and licensing note. |
-| [Deployment Checklist](deployment/checklist.md) | Runtime requirements, external providers, replica-set transactions, and production gates. |
-| [Global Demo Access](demo-access.md) | Public demo explorer, platform settings, session safety, APIs and seed setup. |
+| Guide                                                 | Contents                                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [Architecture Overview](architecture/overview.md)     | System boundaries, four-role separation, frontend/backend communication, and core business workflows. |
+| [API Overview](api/overview.md)                       | REST API conventions, authentication/tenant headers, and links to OpenAPI & inventory files.          |
+| [Database Overview](database/overview.md)             | Core MongoDB entity relationships, transaction boundaries, and immutable history rules.               |
+| [Security Overview](security/overview.md)             | Identity separation, session/token lifecycle, private file access, and audit guarantees.              |
+| [Status & Known Gaps](development/status-and-gaps.md) | Current implementation status, scope decisions, pre-existing issues, and licensing note.              |
+| [Deployment Checklist](deployment/checklist.md)       | Runtime requirements, external providers, replica-set transactions, and production gates.             |
+| [Global Demo Access](demo-access.md)                  | Public demo explorer, platform settings, session safety, APIs and seed setup.                         |
+| [Reporting and Exports](reporting.md)                 | Organization and platform report scope, calculations, authorization, and export behavior.             |
 
 ## Package documentation
 

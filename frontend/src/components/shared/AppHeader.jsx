@@ -14,6 +14,8 @@ import { ThemeToggle } from "@/components/shared/ThemeToggle.jsx";
 import { NotificationDropdown } from "@/components/shared/NotificationDropdown.jsx";
 import { OrganizationSwitcher } from "@/components/shared/OrganizationSwitcher.jsx";
 import { Button } from "@/components/ui/Button.jsx";
+import { Compass } from "@/components/ui/icons.jsx";
+import { DemoEntryLink } from "@/features/demo/components/DemoEntryLink.jsx";
 import { useWorkspaceScope } from "@/stores/workspaceScope.store.js";
 import { getWorkspacePageNavigationContext } from "@/app/router/pageNavigationContext.js";
 import { useAuthStore } from "@/stores/auth.store.js";
@@ -54,6 +56,7 @@ export function AppHeader({
     (state) =>
       state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
   );
+  const isDemoSession = useAuthStore((state) => state.user?.isDemoSession);
   const context =
     contextOverride ??
     getWorkspacePageNavigationContext({
@@ -181,6 +184,26 @@ export function AppHeader({
           <div className="max-[640px]:hidden">
             <WorkspaceSearchTrigger header />
           </div>
+          {isDemoSession ? (
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 h-9 shrink-0 px-2.5 sm:px-3"
+            >
+              <Link to="/demo" aria-label="Switch demo account">
+                <Compass size={15} aria-hidden="true" />
+                <span className="hidden min-[420px]:inline">Switch demo</span>
+                <span className="min-[420px]:hidden">Demo</span>
+              </Link>
+            </Button>
+          ) : (
+            <DemoEntryLink
+              entryPoint="workspace"
+              compact
+              className="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 h-9 border px-2.5 sm:px-3"
+            />
+          )}
           <NotificationDropdown />
           <div className="max-[360px]:hidden">
             <ThemeToggle />
