@@ -10,7 +10,7 @@ export function DemoAdminWorkspacePage() {
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div>
         <p className="text-primary text-xs font-semibold tracking-wider uppercase">
-          Platform administrator demo
+          Platform administrator preview
         </p>
         <h1 className="text-foreground mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
           Explore the platform workspace
@@ -29,12 +29,13 @@ export function DemoAdminWorkspacePage() {
           <div className="min-w-0 flex-1">
             <BadgeLine />
             <h2 className="text-foreground mt-2 text-lg font-semibold">
-              Restricted demo session
+              Platform workspace boundary
             </h2>
             <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
-              The session is read-only and has no platform permissions. Use the
-              account explorer to switch to an organization administrator,
-              trainer or learner to explore sample course and learning records.
+              This seeded identity has no platform permissions and cannot
+              administer real platform resources. Switch to an organization
+              administrator, trainer, or learner to explore writable sample
+              workflows.
             </p>
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               <Button asChild>
@@ -69,7 +70,7 @@ function BadgeLine() {
   return (
     <span className="border-primary/20 bg-background/70 text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold">
       <ShieldCheck size={13} aria-hidden="true" />
-      Read-only access
+      No platform permissions
     </span>
   );
 }

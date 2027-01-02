@@ -22,6 +22,11 @@ import { env } from "../../config/index.js";
 
 import { sendOrganizationInvitationEmail } from "../../core/utils/email.service.js";
 import { logger } from "../../core/utils/logger.js";
+import { invalidateDemoCache } from "../demo/demo.cache.js";
+import {
+    getDeterministicDemoMemberIds,
+    isDemoSeedOrganization
+} from "../demo/demoIdentity.js";
 
 /**
  * Organization Invitation Service
@@ -59,6 +64,45 @@ import { logger } from "../../core/utils/logger.js";
  */
 const createInvitationError = (message, statusCode, code) => {
     return new AppError(message, statusCode, code);
+};
+
+const assertDemoSeedInvitationMember = async ({
+    organization,
+    userId,
+    role,
+    session
+}) => {
+    if (!organization?.demoAccess?.enabled) return;
+    const dataset = organization.demoAccess.dataset;
+    const expectedRole = {
+        admin: "organization_admin",
+        trainer: "trainer",
+        trainee: "trainee"
+    }[role];
+    const identity = getDeterministicDemoMemberIds(dataset, organization).get(
+        String(userId)
+    );
+    const user = await User.findById(userId)
+        .select("_id status platformRole demoAccess")
+        .session(session)
+        .lean();
+    if (
+        !isDemoSeedOrganization(dataset, organization) ||
+        identity?.kind !== "core" ||
+        identity.role !== role ||
+        !user ||
+        user.status !== "active" ||
+        user.platformRole !== "user" ||
+        user.demoAccess?.enabled !== true ||
+        user.demoAccess.role !== expectedRole ||
+        String(user.demoAccess.organization) !== String(organization._id)
+    ) {
+        throw createInvitationError(
+            "Only designated accounts from this seeded demonstration dataset can join it.",
+            HTTP_STATUS.FORBIDDEN,
+            "DEMO_SEED_MEMBERSHIP_REQUIRED"
+        );
+    }
 };
 
 /**
@@ -227,7 +271,7 @@ export const createOrganizationInvitation = async ({
                 _id: orgId,
                 status: "active"
             })
-                .select("_id name")
+                .select("_id name slug demoAccess")
                 .session(mongoSession)
                 .lean();
 
@@ -252,9 +296,25 @@ export const createOrganizationInvitation = async ({
             const existingUser = await User.findOne({
                 email: normalizedEmail
             })
-                .select("_id platformRole")
+                .select("_id platformRole status demoAccess")
                 .session(mongoSession)
                 .lean();
+
+            if (organization.demoAccess?.enabled) {
+                if (!existingUser) {
+                    throw createInvitationError(
+                        "Demo organizations can invite only existing seeded demo accounts.",
+                        HTTP_STATUS.FORBIDDEN,
+                        "DEMO_SEED_MEMBERSHIP_REQUIRED"
+                    );
+                }
+                await assertDemoSeedInvitationMember({
+                    organization,
+                    userId: existingUser._id,
+                    role,
+                    session: mongoSession
+                });
+            }
 
             if (existingUser) {
                 if (existingUser.platformRole === "platform_admin") {
@@ -456,6 +516,7 @@ export const createOrganizationInvitation = async ({
         );
     }
 
+    invalidateDemoCache();
     return {
         id: createdInvitation._id.toString(),
         email: normalizedEmail,
@@ -485,7 +546,12 @@ export const createOrganizationInvitation = async ({
  * @param {string} options.userId - Authenticated user identifier.
  * @returns {Promise<Object>} Accepted membership information.
  */
-export const acceptOrganizationInvitation = async ({ token, userId }) => {
+export const acceptOrganizationInvitation = async ({
+    token,
+    userId,
+    isDemoSession = false,
+    demoOrganizationId = null
+}) => {
     const tokenHash = hashInvitationToken(token);
     const now = new Date();
 
@@ -575,7 +641,7 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                 _id: userId,
                 status: "active"
             })
-                .select("_id email")
+                .select("_id email status platformRole demoAccess")
                 .session(mongoSession)
                 .lean();
 
@@ -608,7 +674,7 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                 _id: invitation.org,
                 status: "active"
             })
-                .select("_id")
+                .select("_id slug demoAccess")
                 .session(mongoSession)
                 .lean();
 
@@ -619,6 +685,23 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
                     "ORGANIZATION_NOT_AVAILABLE"
                 );
             }
+            if (
+                isDemoSession &&
+                (!demoOrganizationId ||
+                    String(invitation.org) !== String(demoOrganizationId))
+            ) {
+                throw createInvitationError(
+                    "Demo sessions cannot join another organization's workspace.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ORGANIZATION_SCOPE_DENIED"
+                );
+            }
+            await assertDemoSeedInvitationMember({
+                organization,
+                userId,
+                role: invitation.role,
+                session: mongoSession
+            });
 
             const activeMembershipElsewhere =
                 await OrganizationMembership.findOne({
@@ -820,6 +903,7 @@ export const acceptOrganizationInvitation = async ({ token, userId }) => {
         );
     }
 
+    invalidateDemoCache();
     return acceptanceResult.membership;
 };
 

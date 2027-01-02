@@ -61,7 +61,7 @@ export function renderManualTestGuide({
         `- Dataset: \`${dataset}\``,
         `- Generated: ${generatedAt}`,
         "- All synthetic core and applicant accounts use the locally configured `DEMO_SEED_PASSWORD`; the password value is not stored in this guide.",
-        "- The platform administrator is not a demo account; use its separate `INITIAL_ADMIN_PASSWORD`.",
+        "- The operational platform administrator is not a demo account; use the separate permission-free platform preview in the explorer.",
         "- Test only in a local or isolated development environment.",
         "",
         "## Organizations",

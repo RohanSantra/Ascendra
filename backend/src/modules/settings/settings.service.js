@@ -19,6 +19,7 @@ import Organization from "../organizations/organization.model.js";
 
 import { caseCategories } from "../support/supportCase.validation.js";
 import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
+import { invalidateDemoCache } from "../demo/demo.cache.js";
 
 import AppError from "../../core/errors/AppError.js";
 import { env } from "../../config/index.js";
@@ -225,6 +226,7 @@ export async function updatePlatformSettings({
         await session.endSession();
     }
 
+    if (data.demoAccess) invalidateDemoCache();
     return result;
 }
 

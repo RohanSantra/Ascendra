@@ -21,6 +21,7 @@ import { isDemoRoleEnabled } from "../settings/settings.service.js";
 import PasswordResetToken from "./passwordResetToken.model.js";
 import RegistrationChallenge from "./registrationChallenge.model.js";
 import GoogleSignInChallenge from "./googleSignInChallenge.model.js";
+import { invalidateDemoCache } from "../demo/demo.cache.js";
 
 import { HTTP_STATUS, ERROR_CODES } from "../../core/constants/index.js";
 
@@ -1522,6 +1523,7 @@ export const changePassword = async (userId, passwords) => {
     } finally {
         await mongoSession.endSession();
     }
+    invalidateDemoCache();
 };
 
 /**
@@ -1703,6 +1705,7 @@ export const resetPassword = async ({ token, newPassword }) => {
     } finally {
         await mongoSession.endSession();
     }
+    invalidateDemoCache();
 };
 
 /**

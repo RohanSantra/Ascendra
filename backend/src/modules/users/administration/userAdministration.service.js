@@ -30,6 +30,7 @@
 import mongoose from "mongoose";
 
 import User from "../../auth/user.model.js";
+import { invalidateDemoCache } from "../../demo/demo.cache.js";
 import Session from "../../sessions/session.model.js";
 import OrganizationMembership from "../../organizationMemberships/organizationMembership.model.js";
 import Organization from "../../organizations/organization.model.js";
@@ -870,5 +871,12 @@ export async function administerUser(context, id, data) {
         await session.endSession();
     }
 
+    if (
+        updates.status !== undefined ||
+        updates.platformRole !== undefined ||
+        updates.platformPermissions !== undefined
+    ) {
+        invalidateDemoCache();
+    }
     return result;
 }

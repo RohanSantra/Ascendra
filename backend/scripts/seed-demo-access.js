@@ -16,6 +16,7 @@ import {
     isDemoSeedCoreUser,
     isDemoSeedOrganization
 } from "./lib/demo-seed-identities.js";
+import { invalidateDemoCache } from "../src/modules/demo/demo.cache.js";
 
 const DEFAULT_DATASET = "ascendra-demo-v1";
 const PLATFORM_DEMO_DATASET = "ascendra-demo-access-v1";
@@ -133,7 +134,6 @@ async function seedDemoAccess(argv = process.argv.slice(2)) {
                 (existingPlatformById.email !== PLATFORM_DEMO_EMAIL ||
                     existingPlatformById.platformRole !== "platform_admin" ||
                     existingPlatformById.platformPermissions?.length ||
-                    existingPlatformById.passwordHash ||
                     existingPlatformById.googleSubject)) ||
             (existingPlatformByEmail &&
                 String(existingPlatformByEmail._id) !== String(platformDemoId))
@@ -221,7 +221,6 @@ async function seedDemoAccess(argv = process.argv.slice(2)) {
                     _id: platformDemoId,
                     platformRole: "platform_admin",
                     platformPermissions: { $size: 0 },
-                    passwordHash: { $exists: false },
                     googleSubject: { $exists: false }
                 },
                 {
@@ -237,6 +236,7 @@ async function seedDemoAccess(argv = process.argv.slice(2)) {
                 }
             );
         }
+        invalidateDemoCache();
         console.log(
             "Demo account designation completed. No passwords or credentials were created or changed."
         );

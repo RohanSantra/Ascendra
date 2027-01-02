@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -7,6 +13,12 @@ import { DemoExplorerPage } from "@/features/demo/pages/DemoExplorerPage.jsx";
 import { useAuthStore } from "@/stores/auth.store.js";
 
 const mocks = vi.hoisted(() => ({
+  demoQueryKeys: {
+    all: ["demo"],
+    configuration: ["demo", "configuration"],
+    accounts: (filters) => ["demo", "accounts", filters],
+    recommended: ["demo", "recommended"]
+  },
   getDemoConfiguration: vi.fn(),
   getDemoAccounts: vi.fn(),
   getRecommendedDemoAccounts: vi.fn(),
@@ -90,6 +102,37 @@ function renderExplorer() {
 }
 
 describe("DemoExplorerPage", () => {
+  it("shows the complete accessible page skeleton while configuration loads", async () => {
+    let resolveConfiguration;
+    mocks.getDemoConfiguration.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveConfiguration = resolve;
+        })
+    );
+    renderExplorer();
+
+    expect(
+      screen.getByRole("status", { name: "Loading demo accounts" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading the demo explorer.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Demo accounts are unavailable")
+    ).not.toBeInTheDocument();
+
+    resolveConfiguration({
+      enabled: true,
+      roles: { trainee: true },
+      entryPoints: { landing: true },
+      organizations: [account.organization]
+    });
+    expect(
+      await screen.findByRole("heading", {
+        name: "Find a workspace to explore"
+      })
+    ).toBeInTheDocument();
+  });
+
   it("shows recommendations and opens a demo account with the returned session", async () => {
     const user = userEvent.setup();
     renderExplorer();
@@ -124,7 +167,7 @@ describe("DemoExplorerPage", () => {
     expect(useAuthStore.getState().user.isDemoSession).toBe(true);
   });
 
-  it("navigates platform administrator demo logins to /workspace/demo-admin", async () => {
+  it("navigates platform administrator demo logins to the platform dashboard", async () => {
     const adminAccount = {
       id: "507f1f77bcf86cd799439022",
       name: "Demo Platform Admin",
@@ -181,7 +224,7 @@ describe("DemoExplorerPage", () => {
           <Routes>
             <Route path="/demo" element={<DemoExplorerPage />} />
             <Route
-              path="/workspace/demo-admin"
+              path="/workspace/platform-dashboard"
               element={<h1>Demo platform admin opened</h1>}
             />
           </Routes>
@@ -195,5 +238,88 @@ describe("DemoExplorerPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Demo platform admin opened" })
     ).toBeInTheDocument();
+  });
+
+  it("applies account search and shows an empty result state", async () => {
+    mocks.getDemoAccounts.mockResolvedValue({
+      items: [],
+      page: 1,
+      limit: 12,
+      total: 0,
+      totalPages: 0
+    });
+    mocks.getRecommendedDemoAccounts.mockResolvedValue({
+      items: [],
+      enabled: true
+    });
+    const user = userEvent.setup();
+    renderExplorer();
+    const search = await screen.findByRole("textbox", {
+      name: "Search demo accounts"
+    });
+    await user.type(search, "No such learner");
+
+    await waitFor(() => {
+      expect(mocks.getDemoAccounts).toHaveBeenCalledWith(
+        expect.objectContaining({ search: "No such learner" })
+      );
+    });
+    expect(
+      await screen.findByRole("heading", {
+        name: "No matching demo accounts"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("shows a recoverable error when explorer configuration fails", async () => {
+    mocks.getDemoConfiguration.mockRejectedValue(
+      new Error("Configuration unavailable")
+    );
+    renderExplorer();
+    expect(
+      await screen.findByRole(
+        "heading",
+        {
+          name: "Demo accounts are unavailable"
+        },
+        { timeout: 5000 }
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Try again" })
+    ).toBeInTheDocument();
+  });
+
+  it("confirms a demo account switch before replacing the session", async () => {
+    useAuthStore.setState({
+      user: {
+        id: "previous-demo-user",
+        isDemoSession: true,
+        demoRole: "trainee",
+        demoOrganizationId: "previous-demo-organization"
+      },
+      accessToken: "previous-demo-access-token",
+      status: "authenticated"
+    });
+    const user = userEvent.setup();
+    renderExplorer();
+
+    await user.click(
+      (await screen.findAllByRole("button", { name: /Open learner/i }))[0]
+    );
+    expect(
+      screen.getByRole("alertdialog", {
+        name: "Open this demo workspace?"
+      })
+    ).toBeInTheDocument();
+    expect(mocks.startDemoSession).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "Switch demo account" })
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Demo workspace opened" })
+    ).toBeInTheDocument();
+    expect(mocks.startDemoSession).toHaveBeenCalledWith(account.id);
   });
 });

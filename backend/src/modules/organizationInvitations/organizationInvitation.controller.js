@@ -49,7 +49,9 @@ export const acceptInvitation = asyncHandler(async (req, res) => {
 
     const membership = await acceptOrganizationInvitation({
         token,
-        userId: req.user.userId
+        userId: req.user.userId,
+        isDemoSession: req.user.isDemoSession,
+        demoOrganizationId: req.user.demoOrganizationId
     });
 
     return ApiResponse.ok(

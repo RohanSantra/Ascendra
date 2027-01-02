@@ -20,36 +20,25 @@ export function WorkspaceNavigation({
   const [search, setSearch] = useState("");
   const fallback = useWorkspaceNavigation();
   const shared = useNavigationData();
-  const isDemoSession = useAuthStore((state) => state.user?.isDemoSession);
   const isDemoPlatformAdmin = useAuthStore(
     (state) => state.user?.demoRole === "platform_admin"
   );
   const sections = isDemoPlatformAdmin
     ? [
         {
-          id: "demo-platform-workspace",
-          label: "Demo workspace",
+          id: "platform-overview",
+          label: "Overview",
           items: [
             {
-              label: "Overview",
-              path: "/workspace/demo-admin",
+              label: "Platform dashboard",
+              path: "/workspace/platform-dashboard",
               icon: "Globe2",
               end: true
             }
           ]
         }
       ]
-    : (shared?.sections ?? fallback.sections).map((section) => ({
-        ...section,
-        items: isDemoSession
-          ? section.items.filter(
-              (item) =>
-                !/settings|change-password|support|platform-users|platform-organizations|organization-applications|notification-operations/i.test(
-                  `${item.label} ${item.path}`
-                )
-            )
-          : section.items
-      }));
+    : (shared?.sections ?? fallback.sections);
   const badges = shared?.badges ?? {};
   const normalizedSearch = search.trim().toLowerCase();
   const visibleSections = sections

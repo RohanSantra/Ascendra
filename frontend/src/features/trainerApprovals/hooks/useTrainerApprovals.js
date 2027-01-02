@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { demoQueryKeys } from "@/features/demo/api/demo.api.js";
 
 import {
   getPendingTrainerApprovals,
@@ -54,6 +55,9 @@ function useTrainerApprovalMutation(mutationFn) {
         }),
         queryClient.invalidateQueries({
           queryKey: ["memberships"]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: demoQueryKeys.all
         })
       ]);
     }

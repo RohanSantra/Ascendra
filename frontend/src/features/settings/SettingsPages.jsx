@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/apiClient.js";
+import { demoQueryKeys } from "@/features/demo/api/demo.api.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { useCurrentOrganizationMembership } from "@/features/memberships/hooks/useCurrentOrganizationMembership.js";
 
@@ -552,7 +553,14 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
         }),
         client.invalidateQueries({
           queryKey: ["memberships"]
-        })
+        }),
+        ...(platform
+          ? [
+              client.invalidateQueries({
+                queryKey: demoQueryKeys.all
+              })
+            ]
+          : [])
       ]);
 
       toast.success("Settings saved successfully.");
@@ -801,9 +809,9 @@ function SettingsForm({ initial, platform, organizationId, editable }) {
                 aria-hidden="true"
               />
               <p className="text-muted-foreground text-xs leading-5">
-                Platform administrator demos are disabled by default and run in
-                a restricted, read-only session. The explorer never selects
-                operational or bootstrap administrators.
+                Platform administrator demos use a permission-free preview
+                identity. The explorer never selects operational or bootstrap
+                administrators.
               </p>
             </div>
 

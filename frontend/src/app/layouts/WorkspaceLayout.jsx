@@ -7,7 +7,6 @@ import { isPlatformWorkspacePath } from "@/app/router/platformNavigation.js";
 import { AppHeader } from "@/components/shared/AppHeader.jsx";
 import { AppSidebar } from "@/components/shared/AppSidebar.jsx";
 import { MobileNavigation } from "@/components/shared/MobileNavigation.jsx";
-import { DemoWorkspaceBanner } from "@/features/demo/components/DemoWorkspaceBanner.jsx";
 
 /** Chooses a content-shaped fallback while the destination page chunk loads. */
 function WorkspaceRouteSkeleton({ pathname }) {
@@ -312,7 +311,6 @@ export function WorkspaceLayout() {
               : "px-4 py-4 sm:p-6 xl:px-8 xl:py-7"
           }`}
         >
-          <DemoWorkspaceBanner />
           <Suspense fallback={<WorkspaceRouteSkeleton pathname={pathname} />}>
             <Outlet />
           </Suspense>

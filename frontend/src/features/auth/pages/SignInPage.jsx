@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Eye, EyeOff } from "@/components/ui/icons.jsx";
+import { ArrowRight, Compass, Eye, EyeOff } from "@/components/ui/icons.jsx";
 import { AuthExperience } from "../components/AuthExperience.jsx";
 import { AuthField } from "../components/AuthField.jsx";
 import { AuthCaptcha } from "../components/AuthCaptcha.jsx";
@@ -138,6 +138,32 @@ export function SignInPage() {
           to register again.
         </p>
       )}
+      <section className="border-primary/15 from-primary/[0.07] to-secondary/[0.06] mb-6 rounded-2xl border bg-gradient-to-br p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="bg-primary/10 text-primary grid size-11 shrink-0 place-items-center rounded-xl">
+              <Compass size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-primary text-[0.68rem] font-bold tracking-[0.14em] uppercase">
+                Demo access
+              </p>
+              <h2 className="text-foreground mt-1 text-sm font-semibold">
+                Try a ready-to-use workspace
+              </h2>
+              <p className="text-muted-foreground mt-1 text-xs leading-5">
+                Choose any available demo account and jump straight in. No
+                password needed.
+              </p>
+            </div>
+          </div>
+          <DemoEntryLink
+            entryPoint="login"
+            label="Browse demo accounts"
+            className="w-full shrink-0 rounded-xl sm:w-auto"
+          />
+        </div>
+      </section>
       {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
         <div className="mb-5 space-y-4">
           <GoogleSignInButton
@@ -234,9 +260,6 @@ export function SignInPage() {
             Create an account
           </Link>
         </p>
-        <div className="mt-4 flex justify-center">
-          <DemoEntryLink entryPoint="login" />
-        </div>
       </div>
     </AuthExperience>
   );

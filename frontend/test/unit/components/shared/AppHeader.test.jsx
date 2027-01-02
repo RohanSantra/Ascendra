@@ -109,6 +109,23 @@ describe("workspace demo header action", () => {
     expect(mocks.getDemoConfiguration).not.toHaveBeenCalled();
   });
 
+  it("measures the platform demo header without throwing", () => {
+    mocks.user = { isDemoSession: true, demoRole: "platform_admin" };
+
+    render(
+      <MemoryRouter>
+        <AppHeader />
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole("banner", { name: "Demo platform workspace header" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Switch demo account" })
+    ).toHaveAttribute("href", "/demo");
+  });
+
   it("hides the action when the workspace entry point is disabled", async () => {
     mocks.getDemoConfiguration.mockImplementation(async () => ({
       enabled: true,

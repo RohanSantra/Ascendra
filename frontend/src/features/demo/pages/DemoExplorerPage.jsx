@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Compass,
   GraduationCap,
-  Lock,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -24,7 +23,9 @@ import { Card } from "@/components/ui/Card.jsx";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog.jsx";
 import { PublicNavbar } from "@/features/landing/components/PublicNavbar.jsx";
 import { APP_NAME } from "@/config/constants.js";
+import { DemoExplorerSkeleton } from "@/features/demo/components/DemoExplorerSkeleton.jsx";
 import {
+  demoQueryKeys,
   getDemoAccounts,
   getRecommendedDemoAccounts,
   startDemoSession
@@ -156,16 +157,16 @@ function AccountSkeleton() {
 
 const demoHighlights = [
   {
-    icon: Lock,
-    title: "Read-only & safe",
+    icon: ShieldCheck,
+    title: "Hands-on sample workspace",
     description:
-      "Every demo session is server-enforced read-only inside isolated sample organisations."
+      "Create and update records inside an isolated seeded organization."
   },
   {
     icon: Compass,
-    title: "No credentials required",
+    title: "Seeded account access",
     description:
-      "Jump straight into any enabled role without creating an account or typing a password."
+      "Choose an account to start a normal application session without entering the shared seed password."
   },
   {
     icon: RefreshCw,
@@ -197,7 +198,13 @@ export function DemoExplorerPage() {
   }, [search]);
 
   const accounts = useQuery({
-    queryKey: ["demo", "accounts", stableSearch, role, organizationId, page],
+    queryKey: demoQueryKeys.accounts({
+      search: stableSearch,
+      role,
+      organizationId,
+      page,
+      limit: 12
+    }),
     queryFn: () =>
       getDemoAccounts({
         search: stableSearch,
@@ -206,11 +213,15 @@ export function DemoExplorerPage() {
         page,
         limit: 12
       }),
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
     enabled: configuration.data?.enabled === true
   });
   const recommended = useQuery({
-    queryKey: ["demo", "recommended"],
+    queryKey: demoQueryKeys.recommended,
     queryFn: getRecommendedDemoAccounts,
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
     enabled: configuration.data?.enabled === true
   });
 
@@ -237,7 +248,7 @@ export function DemoExplorerPage() {
       setSwitchAccount(null);
       navigate(
         session.user.demoRole === "platform_admin"
-          ? "/workspace/demo-admin"
+          ? "/workspace/platform-dashboard"
           : "/workspace",
         { replace: true }
       );
@@ -300,383 +311,408 @@ export function DemoExplorerPage() {
           <div className="from-background absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t to-transparent" />
         </div>
 
-        <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          {/* Hero header */}
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="border-border/80 bg-card/80 text-primary mx-auto inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur">
-              <Compass size={14} aria-hidden="true" />
-              Explore Ascendra
-            </div>
-            <h1 className="text-foreground mt-5 text-3xl leading-[1.12] font-bold tracking-[-0.035em] text-balance sm:text-5xl">
-              Find a workspace{" "}
-              <span className="text-primary decoration-primary/35 hover:decoration-primary underline decoration-2 underline-offset-8 transition-[text-decoration-color] duration-300">
-                to explore
-              </span>
-            </h1>
-            <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-base leading-7 text-pretty sm:text-lg">
-              Browse read-only demo accounts and experience Ascendra from the
-              perspective of platform teams, organisation leaders, trainers, and
-              learners.
-            </p>
-
-            {configuration.data?.enabled ? (
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 text-xs font-medium">
-                <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
-                  <ShieldCheck
-                    size={14}
-                    className="text-success"
-                    aria-hidden="true"
-                  />
-                  <span className="tabular-nums">{enabledRoleCount}</span>{" "}
-                  enabled {enabledRoleCount === 1 ? "role" : "roles"}
+        {configuration.isPending ? (
+          <DemoExplorerSkeleton />
+        ) : (
+          <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+            {/* Hero header */}
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="border-border/80 bg-card/80 text-primary mx-auto inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm backdrop-blur">
+                <Compass size={14} aria-hidden="true" />
+                Explore Ascendra
+              </div>
+              <h1 className="text-foreground mt-5 text-3xl leading-[1.12] font-bold tracking-[-0.035em] text-balance sm:text-5xl">
+                Find a workspace{" "}
+                <span className="text-primary decoration-primary/35 hover:decoration-primary underline decoration-2 underline-offset-8 transition-[text-decoration-color] duration-300">
+                  to explore
                 </span>
-                {orgCount > 0 ? (
-                  <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
-                    <Building2
-                      size={14}
-                      className="text-secondary"
-                      aria-hidden="true"
-                    />
-                    <span className="tabular-nums">{orgCount}</span> sample{" "}
-                    {orgCount === 1 ? "organisation" : "organisations"}
-                  </span>
-                ) : null}
-                {accounts.data?.total ? (
-                  <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
-                    <UsersRound
-                      size={14}
-                      className="text-primary"
-                      aria-hidden="true"
-                    />
-                    <span className="tabular-nums">{accounts.data.total}</span>{" "}
-                    demo accounts
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+              </h1>
+              <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-base leading-7 text-pretty sm:text-lg">
+                Explore Ascendra using a fully functional sample account. Use a
+                seeded workspace to try real workflows as an organization
+                leader, trainer, or learner.
+              </p>
 
-          {configuration.isPending ? (
-            <div className="mx-auto mt-12 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <AccountSkeleton />
-              <AccountSkeleton />
-              <AccountSkeleton />
-            </div>
-          ) : configuration.isError ? (
-            <Card className="mx-auto mt-12 max-w-2xl rounded-2xl p-8 text-center">
-              <h2 className="text-foreground text-lg font-semibold">
-                Demo accounts are unavailable
-              </h2>
-              <p className="text-muted-foreground mt-2 text-sm">
-                We could not load demo access right now. Please try again
-                shortly.
-              </p>
-              <Button className="mt-5" onClick={() => configuration.refetch()}>
-                Try again
-              </Button>
-            </Card>
-          ) : !configuration.data?.enabled ? (
-            <Card className="mx-auto mt-12 max-w-2xl rounded-2xl p-8 text-center">
-              <span className="bg-muted text-muted-foreground mx-auto grid size-12 place-items-center rounded-2xl">
-                <Compass size={24} aria-hidden="true" />
-              </span>
-              <h2 className="text-foreground mt-4 text-lg font-semibold">
-                Demo access is currently turned off
-              </h2>
-              <p className="text-muted-foreground mt-2 text-sm leading-6">
-                You can still explore Ascendra by returning to the overview or
-                signing in to your workspace.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <Button asChild variant="outline">
-                  <Link to="/">Back to overview</Link>
-                </Button>
-                <Button asChild>
-                  <Link to="/sign-in">Sign in</Link>
-                </Button>
-              </div>
-            </Card>
-          ) : (
-            <>
-              {/* Recommended accounts */}
-              {recommendationItems.length ? (
-                <section
-                  className="mt-14"
-                  aria-labelledby="recommended-heading"
-                >
-                  <div className="mb-5 flex items-end justify-between gap-4">
-                    <div>
-                      <p className="text-primary text-xs font-semibold tracking-wider uppercase">
-                        A good place to start
-                      </p>
-                      <h2
-                        id="recommended-heading"
-                        className="text-foreground mt-1 text-xl font-semibold sm:text-2xl"
-                      >
-                        Recommended workspaces
-                      </h2>
-                    </div>
-                    <Award
-                      className="text-secondary hidden sm:block"
-                      size={22}
+              {configuration.data?.enabled ? (
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 text-xs font-medium">
+                  <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
+                    <ShieldCheck
+                      size={14}
+                      className="text-success"
                       aria-hidden="true"
                     />
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {recommendationItems.map((account) => (
-                      <AccountCard
-                        key={account.id}
-                        account={account}
-                        recommended
-                        onOpen={openAccount}
-                        pending={loginMutation.isPending}
+                    <span className="tabular-nums">{enabledRoleCount}</span>{" "}
+                    enabled {enabledRoleCount === 1 ? "role" : "roles"}
+                  </span>
+                  {orgCount > 0 ? (
+                    <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
+                      <Building2
+                        size={14}
+                        className="text-secondary"
+                        aria-hidden="true"
                       />
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
-              {/* Search, filter chips, and full list */}
-              <section className="mt-14" aria-labelledby="all-accounts-heading">
-                <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <h2
-                      id="all-accounts-heading"
-                      className="text-foreground text-xl font-semibold sm:text-2xl"
-                    >
-                      Browse all demo accounts
-                    </h2>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                      Search by name, email, or organisation, then narrow by
-                      role.
-                    </p>
-                  </div>
-                  {hasFilters ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="self-start sm:self-auto"
-                      onClick={clearFilters}
-                    >
-                      <X size={14} aria-hidden="true" />
-                      Clear filters
-                    </Button>
+                      <span className="tabular-nums">{orgCount}</span> sample{" "}
+                      {orgCount === 1 ? "organisation" : "organisations"}
+                    </span>
+                  ) : null}
+                  {accounts.data?.total ? (
+                    <span className="border-border bg-card/80 text-foreground inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5">
+                      <UsersRound
+                        size={14}
+                        className="text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="tabular-nums">
+                        {accounts.data.total}
+                      </span>{" "}
+                      demo accounts
+                    </span>
                   ) : null}
                 </div>
+              ) : null}
+            </div>
 
-                {/* Quick role filter pills */}
-                {visibleRoleOptions.length > 2 ? (
-                  <div
-                    role="group"
-                    aria-label="Quick role filters"
-                    className="mb-4 flex flex-wrap gap-2"
-                  >
-                    {visibleRoleOptions.map((option) => {
-                      const active = role === option.value;
-                      return (
-                        <button
-                          key={option.value || "all"}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setRole(option.value);
-                            setPage(1);
-                          }}
-                          className={`min-h-9 rounded-full border px-3.5 text-xs font-semibold transition-all duration-200 ${
-                            active
-                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                              : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                          }`}
-                        >
-                          {roleShortLabels[option.value] ?? option.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-
-                {/* Toolbar */}
-                <div className="border-border bg-card grid gap-3 rounded-2xl border p-3 shadow-sm sm:grid-cols-[minmax(14rem,1.4fr)_minmax(12rem,0.8fr)_minmax(12rem,0.8fr)] sm:p-4">
-                  <label className="relative block min-w-0">
-                    <span className="sr-only">Search demo accounts</span>
-                    <Search
-                      className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2"
-                      size={17}
-                      aria-hidden="true"
-                    />
-                    <input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search name, email or organization"
-                      className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border pr-9 pl-10 text-sm outline-none focus-visible:ring-2"
-                    />
-                    {search ? (
-                      <button
-                        type="button"
-                        aria-label="Clear search"
-                        onClick={() => setSearch("")}
-                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 grid size-6 -translate-y-1/2 place-items-center rounded-md"
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </label>
-                  <label className="min-w-0">
-                    <span className="sr-only">Filter by role</span>
-                    <select
-                      value={role}
-                      onChange={(event) => {
-                        setRole(event.target.value);
-                        setPage(1);
-                      }}
-                      className="border-input bg-background text-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
-                    >
-                      {visibleRoleOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="min-w-0">
-                    <span className="sr-only">Filter by organization</span>
-                    <select
-                      value={organizationId}
-                      onChange={(event) => {
-                        setOrganizationId(event.target.value);
-                        setPage(1);
-                      }}
-                      className="border-input bg-background text-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
-                    >
-                      <option value="">All organizations</option>
-                      {(configuration.data.organizations ?? []).map(
-                        (organization) => (
-                          <option key={organization.id} value={organization.id}>
-                            {organization.name}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </label>
+            {configuration.isError ? (
+              <Card className="mx-auto mt-12 max-w-2xl rounded-2xl p-8 text-center">
+                <h2 className="text-foreground text-lg font-semibold">
+                  Demo accounts are unavailable
+                </h2>
+                <p className="text-muted-foreground mt-2 text-sm">
+                  We could not load demo access right now. Please try again
+                  shortly.
+                </p>
+                <Button
+                  className="mt-5"
+                  onClick={() => configuration.refetch()}
+                >
+                  Try again
+                </Button>
+              </Card>
+            ) : !configuration.data?.enabled ? (
+              <Card className="mx-auto mt-12 max-w-2xl rounded-2xl p-8 text-center">
+                <span className="bg-muted text-muted-foreground mx-auto grid size-12 place-items-center rounded-2xl">
+                  <Compass size={24} aria-hidden="true" />
+                </span>
+                <h2 className="text-foreground mt-4 text-lg font-semibold">
+                  Demo access is currently turned off
+                </h2>
+                <p className="text-muted-foreground mt-2 text-sm leading-6">
+                  You can still explore Ascendra by returning to the overview or
+                  signing in to your workspace.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Button asChild variant="outline">
+                    <Link to="/">Back to overview</Link>
+                  </Button>
+                  <Button asChild>
+                    <Link to="/sign-in">Sign in</Link>
+                  </Button>
                 </div>
-
-                {error ? (
-                  <p
-                    role="alert"
-                    className="border-destructive/30 bg-destructive/5 text-destructive mt-4 rounded-xl border p-3.5 text-sm"
+              </Card>
+            ) : (
+              <>
+                {/* Recommended accounts */}
+                {recommendationItems.length ? (
+                  <section
+                    className="mt-14"
+                    aria-labelledby="recommended-heading"
                   >
-                    {error}
-                  </p>
-                ) : null}
-
-                {accounts.isPending ? (
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <AccountSkeleton />
-                    <AccountSkeleton />
-                    <AccountSkeleton />
-                  </div>
-                ) : accounts.isError ? (
-                  <Card className="mt-5 rounded-2xl p-7 text-center">
-                    <p className="text-muted-foreground text-sm">
-                      We could not load accounts. Please retry.
-                    </p>
-                    <Button
-                      variant="outline"
-                      className="mt-4"
-                      onClick={() => accounts.refetch()}
-                    >
-                      Retry
-                    </Button>
-                  </Card>
-                ) : !accounts.data?.items?.length ? (
-                  <Card className="mt-5 rounded-2xl p-8 text-center">
-                    <span className="bg-muted text-muted-foreground mx-auto grid size-11 place-items-center rounded-2xl">
-                      <BookOpen size={20} aria-hidden="true" />
-                    </span>
-                    <h3 className="text-foreground mt-3 font-semibold">
-                      No matching demo accounts
-                    </h3>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                      Try another search or remove one of the active filters.
-                    </p>
-                    {hasFilters ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-4"
-                        onClick={clearFilters}
-                      >
-                        Reset filters
-                      </Button>
-                    ) : null}
-                  </Card>
-                ) : (
-                  <>
-                    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {accounts.data.items.map((account) => (
+                    <div className="mb-5 flex items-end justify-between gap-4">
+                      <div>
+                        <p className="text-primary text-xs font-semibold tracking-wider uppercase">
+                          A good place to start
+                        </p>
+                        <h2
+                          id="recommended-heading"
+                          className="text-foreground mt-1 text-xl font-semibold sm:text-2xl"
+                        >
+                          Recommended workspaces
+                        </h2>
+                      </div>
+                      <Award
+                        className="text-secondary hidden sm:block"
+                        size={22}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                      {recommendationItems.map((account) => (
                         <AccountCard
                           key={account.id}
                           account={account}
+                          recommended
                           onOpen={openAccount}
                           pending={loginMutation.isPending}
                         />
                       ))}
                     </div>
-                    <div className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
-                      <p className="text-muted-foreground text-sm tabular-nums">
-                        {accounts.data.total} demo accounts · page{" "}
-                        {accounts.data.page} of{" "}
-                        {Math.max(accounts.data.totalPages, 1)}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={page <= 1}
-                          onClick={() => setPage((value) => value - 1)}
-                        >
-                          Previous
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={page >= accounts.data.totalPages}
-                          onClick={() => setPage((value) => value + 1)}
-                        >
-                          Next
-                        </Button>
-                      </div>
+                  </section>
+                ) : recommended.isPending ? (
+                  <section
+                    className="mt-14"
+                    aria-label="Loading recommended demo workspaces"
+                    aria-busy="true"
+                  >
+                    <div role="status" className="sr-only">
+                      Loading recommended workspaces.
                     </div>
-                  </>
-                )}
-              </section>
-            </>
-          )}
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                      <AccountSkeleton />
+                      <AccountSkeleton />
+                      <AccountSkeleton />
+                      <AccountSkeleton />
+                    </div>
+                  </section>
+                ) : null}
 
-          {/* How demo mode works */}
-          <section
-            aria-label="How demo mode works"
-            className="mt-16 grid gap-4 sm:grid-cols-3"
-          >
-            {demoHighlights.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="border-border bg-card/70 rounded-2xl border p-5"
+                {/* Search, filter chips, and full list */}
+                <section
+                  className="mt-14"
+                  aria-labelledby="all-accounts-heading"
                 >
-                  <span className="bg-primary/10 text-primary grid size-10 place-items-center rounded-xl">
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                  <h3 className="text-foreground mt-4 text-sm font-semibold">
-                    {item.title}
-                  </h3>
-                  <p className="text-muted-foreground mt-1.5 text-xs leading-5 sm:text-sm">
-                    {item.description}
-                  </p>
-                </div>
-              );
-            })}
-          </section>
-        </div>
+                  <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <h2
+                        id="all-accounts-heading"
+                        className="text-foreground text-xl font-semibold sm:text-2xl"
+                      >
+                        Browse all demo accounts
+                      </h2>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        Search by name, email, or organisation, then narrow by
+                        role.
+                      </p>
+                    </div>
+                    {hasFilters ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="self-start sm:self-auto"
+                        onClick={clearFilters}
+                      >
+                        <X size={14} aria-hidden="true" />
+                        Clear filters
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  {/* Quick role filter pills */}
+                  {visibleRoleOptions.length > 2 ? (
+                    <div
+                      role="group"
+                      aria-label="Quick role filters"
+                      className="mb-4 flex flex-wrap gap-2"
+                    >
+                      {visibleRoleOptions.map((option) => {
+                        const active = role === option.value;
+                        return (
+                          <button
+                            key={option.value || "all"}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              setRole(option.value);
+                              setPage(1);
+                            }}
+                            className={`min-h-9 rounded-full border px-3.5 text-xs font-semibold transition-all duration-200 ${
+                              active
+                                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                                : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            }`}
+                          >
+                            {roleShortLabels[option.value] ?? option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {/* Toolbar */}
+                  <div className="border-border bg-card grid gap-3 rounded-2xl border p-3 shadow-sm sm:grid-cols-[minmax(14rem,1.4fr)_minmax(12rem,0.8fr)_minmax(12rem,0.8fr)] sm:p-4">
+                    <label className="relative block min-w-0">
+                      <span className="sr-only">Search demo accounts</span>
+                      <Search
+                        className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2"
+                        size={17}
+                        aria-hidden="true"
+                      />
+                      <input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search name, email or organization"
+                        className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border pr-9 pl-10 text-sm outline-none focus-visible:ring-2"
+                      />
+                      {search ? (
+                        <button
+                          type="button"
+                          aria-label="Clear search"
+                          onClick={() => setSearch("")}
+                          className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 grid size-6 -translate-y-1/2 place-items-center rounded-md"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </label>
+                    <label className="min-w-0">
+                      <span className="sr-only">Filter by role</span>
+                      <select
+                        value={role}
+                        onChange={(event) => {
+                          setRole(event.target.value);
+                          setPage(1);
+                        }}
+                        className="border-input bg-background text-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
+                      >
+                        {visibleRoleOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="min-w-0">
+                      <span className="sr-only">Filter by organization</span>
+                      <select
+                        value={organizationId}
+                        onChange={(event) => {
+                          setOrganizationId(event.target.value);
+                          setPage(1);
+                        }}
+                        className="border-input bg-background text-foreground focus-visible:ring-ring min-h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
+                      >
+                        <option value="">All organizations</option>
+                        {(configuration.data.organizations ?? []).map(
+                          (organization) => (
+                            <option
+                              key={organization.id}
+                              value={organization.id}
+                            >
+                              {organization.name}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </label>
+                  </div>
+
+                  {error ? (
+                    <p
+                      role="alert"
+                      className="border-destructive/30 bg-destructive/5 text-destructive mt-4 rounded-xl border p-3.5 text-sm"
+                    >
+                      {error}
+                    </p>
+                  ) : null}
+
+                  {accounts.isPending ? (
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <AccountSkeleton />
+                      <AccountSkeleton />
+                      <AccountSkeleton />
+                    </div>
+                  ) : accounts.isError ? (
+                    <Card className="mt-5 rounded-2xl p-7 text-center">
+                      <p className="text-muted-foreground text-sm">
+                        We could not load accounts. Please retry.
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="mt-4"
+                        onClick={() => accounts.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </Card>
+                  ) : !accounts.data?.items?.length ? (
+                    <Card className="mt-5 rounded-2xl p-8 text-center">
+                      <span className="bg-muted text-muted-foreground mx-auto grid size-11 place-items-center rounded-2xl">
+                        <BookOpen size={20} aria-hidden="true" />
+                      </span>
+                      <h3 className="text-foreground mt-3 font-semibold">
+                        No matching demo accounts
+                      </h3>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        Try another search or remove one of the active filters.
+                      </p>
+                      {hasFilters ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-4"
+                          onClick={clearFilters}
+                        >
+                          Reset filters
+                        </Button>
+                      ) : null}
+                    </Card>
+                  ) : (
+                    <>
+                      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {accounts.data.items.map((account) => (
+                          <AccountCard
+                            key={account.id}
+                            account={account}
+                            onOpen={openAccount}
+                            pending={loginMutation.isPending}
+                          />
+                        ))}
+                      </div>
+                      <div className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                        <p className="text-muted-foreground text-sm tabular-nums">
+                          {accounts.data.total} demo accounts · page{" "}
+                          {accounts.data.page} of{" "}
+                          {Math.max(accounts.data.totalPages, 1)}
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            disabled={page <= 1}
+                            onClick={() => setPage((value) => value - 1)}
+                          >
+                            Previous
+                          </Button>
+                          <Button
+                            variant="outline"
+                            disabled={page >= accounts.data.totalPages}
+                            onClick={() => setPage((value) => value + 1)}
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </section>
+              </>
+            )}
+
+            {/* How demo mode works */}
+            <section
+              aria-label="How demo mode works"
+              className="mt-16 grid gap-4 sm:grid-cols-3"
+            >
+              {demoHighlights.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="border-border bg-card/70 rounded-2xl border p-5"
+                  >
+                    <span className="bg-primary/10 text-primary grid size-10 place-items-center rounded-xl">
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    <h3 className="text-foreground mt-4 text-sm font-semibold">
+                      {item.title}
+                    </h3>
+                    <p className="text-muted-foreground mt-1.5 text-xs leading-5 sm:text-sm">
+                      {item.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </section>
+          </div>
+        )}
       </main>
 
       {/* Branded footer matching Ascendra's theme */}
@@ -698,7 +734,7 @@ export function DemoExplorerPage() {
                 size={14}
                 aria-hidden="true"
               />
-              Read-only isolated sample data
+              Changes stay within seeded sample data
             </span>
             <Link
               to="/"

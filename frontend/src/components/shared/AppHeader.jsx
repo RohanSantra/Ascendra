@@ -68,6 +68,7 @@ export function AppHeader({
   if (isDemoPlatformAdmin) {
     return (
       <header
+        ref={headerRef}
         aria-label="Demo platform workspace header"
         className="border-border/80 bg-card/95 sticky top-0 z-30 border-b backdrop-blur-md"
       >
@@ -77,7 +78,7 @@ export function AppHeader({
               Ascendra platform demo
             </p>
             <p className="text-muted-foreground text-xs">
-              Restricted read-only session
+              No platform administration permissions
             </p>
           </div>
           <Button asChild size="sm" variant="outline" className="shrink-0">

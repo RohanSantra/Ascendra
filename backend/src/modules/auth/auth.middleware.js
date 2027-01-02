@@ -18,6 +18,39 @@ import { asyncHandler } from "../../core/utils/index.js";
 import env from "../../config/env.js";
 
 import { verifyAccessToken } from "./auth.utils.js";
+import {
+    getDeterministicDemoMemberIds,
+    isDemoSeedOrganization
+} from "../demo/demoIdentity.js";
+
+const DEMO_ORG_ID_FIELDS = new Set([
+    "org",
+    "orgId",
+    "organization",
+    "organizationId",
+    "demoOrganization",
+    "demoOrganizationId"
+]);
+
+function collectDemoOrganizationIds(value, parentKey = "", ids = []) {
+    if (value === null || value === undefined) return ids;
+    if (typeof value === "string") {
+        if (DEMO_ORG_ID_FIELDS.has(parentKey) && /^[a-f\d]{24}$/i.test(value))
+            ids.push(value);
+        return ids;
+    }
+    if (Array.isArray(value)) {
+        for (const item of value)
+            collectDemoOrganizationIds(item, parentKey, ids);
+        return ids;
+    }
+    if (typeof value === "object") {
+        for (const [key, nested] of Object.entries(value)) {
+            collectDemoOrganizationIds(nested, key, ids);
+        }
+    }
+    return ids;
+}
 
 /**
  * @name authenticate
@@ -139,25 +172,14 @@ export const authenticate = asyncHandler(async (req, res, next) => {
         }
 
         if (session.demoRole === "platform_admin") {
-            if (req.method !== "GET") {
+            if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
                 throw new AppError(
-                    "The platform administrator demo is read-only.",
+                    "This platform demonstration has no administrative permissions.",
                     HTTP_STATUS.FORBIDDEN,
                     "DEMO_PLATFORM_ACCESS_RESTRICTED"
                 );
             }
         } else {
-            const endpointPath = `${req.baseUrl ?? ""}${req.path}`;
-            if (
-                /\/auth\/sessions(?:\/|$)/.test(endpointPath) ||
-                /\/support(?:\/|$)/.test(endpointPath)
-            ) {
-                throw new AppError(
-                    "This account or support action is restricted in demo mode.",
-                    HTTP_STATUS.FORBIDDEN,
-                    "DEMO_RESTRICTED_ACTION"
-                );
-            }
             if (!session.demoOrganization) {
                 throw new AppError(
                     "This demo account has no organization workspace.",
@@ -169,9 +191,10 @@ export const authenticate = asyncHandler(async (req, res, next) => {
             const organization = await Organization.findOne({
                 _id: session.demoOrganization,
                 status: "active",
-                "demoAccess.enabled": true
+                "demoAccess.enabled": true,
+                "demoAccess.dataset": { $type: "string", $ne: "" }
             })
-                .select("_id")
+                .select("_id slug demoAccess.dataset")
                 .lean();
             const membership = await OrganizationMembership.findOne({
                 org: session.demoOrganization,
@@ -201,19 +224,75 @@ export const authenticate = asyncHandler(async (req, res, next) => {
                 );
             }
 
-            const memberIds = await OrganizationMembership.find({
+            const allMemberships = await OrganizationMembership.find({
                 org: session.demoOrganization
-            }).distinct("user");
-            const designatedMemberCount = await User.countDocuments({
-                _id: { $in: memberIds },
-                "demoAccess.enabled": true,
-                "demoAccess.organization": session.demoOrganization
-            });
-            if (designatedMemberCount !== memberIds.length) {
+            })
+                .select("user role")
+                .lean();
+            const identities = getDeterministicDemoMemberIds(
+                organization.demoAccess.dataset,
+                organization
+            );
+            const memberIds = allMemberships.map((item) => item.user);
+            const members = await User.find({ _id: { $in: memberIds } })
+                .select("_id platformRole demoAccess")
+                .lean();
+            const membersById = new Map(
+                members.map((member) => [String(member._id), member])
+            );
+            const isolated =
+                isDemoSeedOrganization(
+                    organization.demoAccess.dataset,
+                    organization
+                ) &&
+                allMemberships.length > 0 &&
+                allMemberships.every((item) => {
+                    const identity = identities.get(String(item.user));
+                    const member = membersById.get(String(item.user));
+                    if (
+                        !identity ||
+                        !member ||
+                        member.platformRole !== "user"
+                    ) {
+                        return false;
+                    }
+                    if (identity.kind === "applicant")
+                        return item.role !== "admin";
+                    const expectedDemoRole = {
+                        admin: "organization_admin",
+                        trainer: "trainer",
+                        trainee: "trainee"
+                    }[item.role];
+                    return (
+                        identity.role === item.role &&
+                        member.demoAccess?.enabled === true &&
+                        member.demoAccess.role === expectedDemoRole &&
+                        String(member.demoAccess.organization) ===
+                            String(session.demoOrganization)
+                    );
+                });
+            if (!isolated) {
                 throw new AppError(
                     "This demo organization is unavailable because its membership is not fully isolated.",
                     HTTP_STATUS.FORBIDDEN,
                     "DEMO_ORGANIZATION_NOT_ISOLATED"
+                );
+            }
+
+            const referencedOrganizations = [
+                ...collectDemoOrganizationIds(req.params),
+                ...collectDemoOrganizationIds(req.query),
+                ...collectDemoOrganizationIds(req.body)
+            ];
+            if (
+                referencedOrganizations.some(
+                    (id) => id !== String(session.demoOrganization)
+                )
+            ) {
+                throw new AppError(
+                    "Demo sessions cannot access another organization's data.",
+                    HTTP_STATUS.FORBIDDEN,
+                    "DEMO_ORGANIZATION_SCOPE_DENIED"
                 );
             }
 
@@ -233,14 +312,6 @@ export const authenticate = asyncHandler(async (req, res, next) => {
                     );
                 }
             }
-        }
-
-        if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-            throw new AppError(
-                "Demo workspaces are read-only. This action is restricted in demo mode.",
-                HTTP_STATUS.FORBIDDEN,
-                "DEMO_READ_ONLY"
-            );
         }
     }
 

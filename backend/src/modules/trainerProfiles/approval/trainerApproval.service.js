@@ -10,6 +10,7 @@ import TrainerProfile, {
     getTrainerProfileCompletion
 } from "../trainerProfile.model.js";
 import OrganizationMembership from "../../organizationMemberships/organizationMembership.model.js";
+import { invalidateDemoCache } from "../../demo/demo.cache.js";
 
 import { HTTP_STATUS } from "../../../core/constants/index.js";
 import AppError from "../../../core/errors/AppError.js";
@@ -245,6 +246,7 @@ export const approveTrainerEligibility = async ({
             result = serializeTrainerProfile(profile);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();
@@ -301,6 +303,7 @@ export const rejectTrainerEligibility = async ({
             result = serializeTrainerProfile(profile);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();
@@ -382,6 +385,7 @@ export const suspendTrainerEligibility = async ({
             result = serializeTrainerProfile(profile);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();

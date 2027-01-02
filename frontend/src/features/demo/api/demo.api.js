@@ -1,5 +1,12 @@
 import { apiClient } from "@/lib/api/apiClient.js";
 
+export const demoQueryKeys = {
+  all: ["demo"],
+  configuration: ["demo", "configuration"],
+  accounts: (filters) => ["demo", "accounts", filters],
+  recommended: ["demo", "recommended"]
+};
+
 function unwrap(response) {
   return response?.data?.data ?? null;
 }

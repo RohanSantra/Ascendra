@@ -365,22 +365,8 @@ function WorkspaceHome() {
   const platform = useAuthStore(
     (state) => state.user?.platformRole === "platform_admin"
   );
-  const platformDemo = useAuthStore(
-    (state) =>
-      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
-  );
   const [params] = useSearchParams();
-  if (platform)
-    return (
-      <Navigate
-        replace
-        to={
-          platformDemo
-            ? "/workspace/demo-admin"
-            : "/workspace/platform-dashboard"
-        }
-      />
-    );
+  if (platform) return <Navigate replace to="/workspace/platform-dashboard" />;
   if (query.isPending) return <SessionLoading />;
   if (query.isError)
     return (
@@ -405,11 +391,25 @@ function WorkspaceHome() {
       );
     return <AccountDashboardPage />;
   }
+
   if (!role) return <SessionLoading />;
   return role === "trainee" ? (
     <Navigate replace to="/workspace/learning-console" />
   ) : (
     <DashboardPage />
+  );
+}
+
+function PlatformDashboardRoute() {
+  const isDemoPlatformAdmin = useAuthStore(
+    (state) =>
+      state.user?.isDemoSession && state.user?.demoRole === "platform_admin"
+  );
+
+  return isDemoPlatformAdmin ? (
+    <DemoAdminWorkspacePage />
+  ) : (
+    <PlatformDashboardPage />
   );
 }
 
@@ -582,7 +582,6 @@ const router = createBrowserRouter(
 
           {/* Platform administrator */}
           <Route element={<RoleGuard platformAdminOnly />}>
-            <Route path="demo-admin" element={<DemoAdminWorkspacePage />} />
             <Route path="platform-users" element={<PlatformUsersPage />} />
             <Route
               path="platform-settings"
@@ -604,7 +603,7 @@ const router = createBrowserRouter(
 
             <Route
               path="platform-dashboard"
-              element={<PlatformDashboardPage />}
+              element={<PlatformDashboardRoute />}
             />
           </Route>
 

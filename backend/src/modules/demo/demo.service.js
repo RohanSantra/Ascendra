@@ -1,7 +1,7 @@
 /**
  * @file demo.service.js
  * @module demo/demo.service.js
- * @description Provides sanitized demo discovery, recommendation scoring and session startup.
+ * @description Provides seed-verified demo discovery, recommendations and sessions.
  */
 
 import mongoose from "mongoose";
@@ -16,40 +16,49 @@ import Certificate from "../certifications/certificate.model.js";
 import AssessmentAttempt from "../assessments/assessmentAttempt/assessmentAttempt.model.js";
 import TrainerAssignment from "../trainerAssignments/trainerAssignment.model.js";
 import { createDemoAuthenticatedSession } from "../auth/auth.service.js";
+import { comparePassword } from "../auth/auth.utils.js";
 import { getDemoAccessConfiguration } from "../settings/settings.service.js";
 import { recordAuditEvent } from "../auditLogs/auditLog.service.js";
 import AppError from "../../core/errors/AppError.js";
+import {
+    getDemoCache,
+    setDemoCache,
+    invalidateDemoCache
+} from "./demo.cache.js";
+import {
+    demoPlatformAccountId,
+    getDeterministicDemoMemberIds,
+    isDemoSeedOrganization
+} from "./demoIdentity.js";
 
 const ORG_ROLES = Object.freeze({
     organization_admin: "admin",
     trainer: "trainer",
     trainee: "trainee"
 });
-
 const ROLE_LABELS = Object.freeze({
     platform_admin: "Platform administrator",
     organization_admin: "Organization administrator",
     trainer: "Trainer",
     trainee: "Trainee"
 });
-
 const RECOMMENDATIONS = Object.freeze({
     platform_admin:
-        "Best for exploring the platform administration experience.",
+        "See the safely limited platform workspace; production controls and records are not available.",
     organization_admin:
-        "Best for exploring organization members, courses and reporting.",
+        "Explore seeded organization members, courses, settings and reporting.",
     trainer:
-        "Best for exploring course delivery, assignments and trainer tools.",
+        "Explore course delivery, assignments, learner progress and trainer tools.",
     trainee:
-        "Best for exploring courses, progress, assessments and certificates."
+        "Explore courses, learning activities, assessments and certificates."
 });
+const CONFIGURATION_TTL = 60_000;
+const CATALOGUE_TTL = 120_000;
+const RECOMMENDATION_TTL = 5 * 60_000;
+const ORGANIZATION_CHOICES_TTL = 5 * 60_000;
 
 function demoError(message, statusCode, code) {
     return new AppError(message, statusCode, code);
-}
-
-function escapeRegExp(value) {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function publicAccount(account) {
@@ -71,253 +80,454 @@ function publicAccount(account) {
     };
 }
 
-function accountPipeline({ role, organizationId, search }) {
-    const match = { status: "active", "demoAccess.enabled": true };
-    match.$or = [
-        { "demoAccess.role": { $ne: "platform_admin" } },
-        {
-            "demoAccess.role": "platform_admin",
-            platformRole: "platform_admin",
-            platformPermissions: { $size: 0 },
-            passwordHash: { $exists: false },
-            googleSubject: { $exists: false }
-        }
-    ];
-    if (role) match["demoAccess.role"] = role;
-    if (organizationId) {
-        match["demoAccess.organization"] = new mongoose.Types.ObjectId(
-            organizationId
-        );
-    }
-    return [
-        { $match: match },
-        {
-            $lookup: {
-                from: Organization.collection.name,
-                localField: "demoAccess.organization",
-                foreignField: "_id",
-                as: "organization"
-            }
-        },
-        {
-            $unwind: {
-                path: "$organization",
-                preserveNullAndEmptyArrays: true
-            }
-        },
-        {
-            $match: {
-                $or: [
-                    { "demoAccess.role": "platform_admin" },
-                    {
-                        "organization.status": "active",
-                        "organization.demoAccess.enabled": true
-                    }
-                ]
-            }
-        },
-        ...(search
-            ? [
-                  {
-                      $match: {
-                          $or: [
-                              {
-                                  firstName: new RegExp(
-                                      escapeRegExp(search),
-                                      "i"
-                                  )
-                              },
-                              {
-                                  lastName: new RegExp(
-                                      escapeRegExp(search),
-                                      "i"
-                                  )
-                              },
-                              { email: new RegExp(escapeRegExp(search), "i") },
-                              {
-                                  "organization.name": new RegExp(
-                                      escapeRegExp(search),
-                                      "i"
-                                  )
-                              }
-                          ]
-                      }
-                  }
-              ]
-            : []),
-        {
-            $lookup: {
-                from: OrganizationMembership.collection.name,
-                let: {
-                    accountId: "$_id",
-                    organizationId: "$demoAccess.organization",
-                    demoRole: "$demoAccess.role"
-                },
-                pipeline: [
-                    {
-                        $match: {
-                            status: "approved",
-                            endedAt: null,
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$user", "$$accountId"] },
-                                    { $eq: ["$org", "$$organizationId"] },
-                                    {
-                                        $eq: [
-                                            "$role",
-                                            {
-                                                $switch: {
-                                                    branches: [
-                                                        {
-                                                            case: {
-                                                                $eq: [
-                                                                    "$$demoRole",
-                                                                    "organization_admin"
-                                                                ]
-                                                            },
-                                                            then: "admin"
-                                                        },
-                                                        {
-                                                            case: {
-                                                                $eq: [
-                                                                    "$$demoRole",
-                                                                    "trainer"
-                                                                ]
-                                                            },
-                                                            then: "trainer"
-                                                        }
-                                                    ],
-                                                    default: "trainee"
-                                                }
-                                            }
-                                        ]
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    { $limit: 1 }
-                ],
-                as: "membership"
-            }
-        },
-        {
-            $match: {
-                $or: [
-                    { "demoAccess.role": "platform_admin" },
-                    { "membership.0": { $exists: true } }
-                ]
-            }
-        },
-        {
-            $lookup: {
-                from: TrainerProfile.collection.name,
-                let: {
-                    accountId: "$_id",
-                    organizationId: "$demoAccess.organization"
-                },
-                pipeline: [
-                    {
-                        $match: {
-                            "approval.status": "approved",
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$user", "$$accountId"] },
-                                    { $eq: ["$org", "$$organizationId"] }
-                                ]
-                            }
-                        }
-                    },
-                    { $limit: 1 }
-                ],
-                as: "approvedTrainerProfile"
-            }
-        },
-        {
-            $match: {
-                $or: [
-                    { "demoAccess.role": { $ne: "trainer" } },
-                    { "approvedTrainerProfile.0": { $exists: true } }
-                ]
-            }
-        },
-        {
-            $project: {
-                _id: 1,
-                firstName: 1,
-                lastName: 1,
-                email: 1,
-                demoAccess: 1,
-                organization: {
-                    _id: "$organization._id",
-                    name: "$organization.name",
-                    slug: "$organization.slug"
-                }
-            }
-        },
-        {
-            $sort: {
-                "demoAccess.role": 1,
-                "organization.name": 1,
-                lastName: 1,
-                firstName: 1,
-                _id: 1
-            }
-        }
-    ];
+async function getCachedDemoConfiguration() {
+    const cached = getDemoCache("settings-configuration");
+    if (cached) return cached;
+    return setDemoCache(
+        "settings-configuration",
+        await getDemoAccessConfiguration(),
+        CONFIGURATION_TTL
+    );
 }
 
-/** Returns the public demo flags and demo-designated organization choices. */
-export async function getPublicDemoConfiguration() {
-    const configuration = await getDemoAccessConfiguration();
-    const organizations = configuration.enabled
-        ? await User.aggregate([
-              {
-                  $match: {
-                      status: "active",
-                      "demoAccess.enabled": true,
-                      "demoAccess.role": { $ne: "platform_admin" }
-                  }
-              },
-              { $group: { _id: "$demoAccess.organization" } },
-              {
-                  $lookup: {
-                      from: Organization.collection.name,
-                      localField: "_id",
-                      foreignField: "_id",
-                      as: "organization"
-                  }
-              },
-              { $unwind: "$organization" },
-              {
-                  $match: {
-                      "organization.status": "active",
-                      "organization.demoAccess.enabled": true
-                  }
-              },
-              {
-                  $project: {
-                      _id: "$organization._id",
-                      name: "$organization.name",
-                      slug: "$organization.slug"
-                  }
-              },
-              { $sort: { name: 1, _id: 1 } }
-          ])
+function createUserMap(users) {
+    return new Map(users.map((user) => [String(user._id), user]));
+}
+
+function organizationIsolated(
+    organization,
+    memberships,
+    usersById,
+    identities
+) {
+    const organizationId = String(organization._id);
+    const orgMemberships = memberships.filter(
+        (membership) => String(membership.org) === organizationId
+    );
+    if (!orgMemberships.length) return false;
+
+    return orgMemberships.every((membership) => {
+        const userId = String(membership.user);
+        const identity = identities.get(userId);
+        const member = usersById.get(userId);
+        if (!identity || !member || member.platformRole !== "user")
+            return false;
+        if (identity.kind === "applicant") return membership.role !== "admin";
+        const demoRole = {
+            admin: "organization_admin",
+            trainer: "trainer",
+            trainee: "trainee"
+        }[membership.role];
+        return (
+            identity.role === membership.role &&
+            member.demoAccess?.enabled === true &&
+            member.demoAccess.role === demoRole &&
+            String(member.demoAccess.organization) === organizationId
+        );
+    });
+}
+
+async function passwordMatches(user, password, verifiedHashes, passwordSource) {
+    if (!user.passwordHash || !password) return false;
+    const cacheKey = `${passwordSource}:${user.passwordHash}`;
+    let verification = verifiedHashes.get(cacheKey);
+    if (!verification) {
+        verification = comparePassword(password, user.passwordHash);
+        verifiedHashes.set(cacheKey, verification);
+    }
+    return verification;
+}
+
+async function platformPasswordMatches(user, verifiedHashes) {
+    return (
+        (await passwordMatches(
+            user,
+            process.env.INITIAL_ADMIN_PASSWORD,
+            verifiedHashes,
+            "initial-admin"
+        )) ||
+        passwordMatches(
+            user,
+            process.env.DEMO_SEED_PASSWORD,
+            verifiedHashes,
+            "demo-seed"
+        )
+    );
+}
+
+async function buildEligibleCatalogue(configuration) {
+    const cached = getDemoCache("eligible-catalogue");
+    if (cached) return cached;
+    if (
+        !configuration.enabled ||
+        (!process.env.DEMO_SEED_PASSWORD && !process.env.INITIAL_ADMIN_PASSWORD)
+    ) {
+        return setDemoCache("eligible-catalogue", [], CATALOGUE_TTL);
+    }
+
+    const organizations = await Organization.find({
+        status: "active",
+        "demoAccess.enabled": true,
+        "demoAccess.dataset": { $type: "string", $ne: "" }
+    })
+        .select("_id name slug demoAccess.dataset")
+        .lean();
+    const demoOrganizations = organizations.filter((organization) =>
+        isDemoSeedOrganization(organization.demoAccess.dataset, organization)
+    );
+
+    const identitiesByOrganization = new Map();
+    const identitiesByUser = new Map();
+    const candidateIds = new Set([demoPlatformAccountId()]);
+    for (const organization of demoOrganizations) {
+        const identities = getDeterministicDemoMemberIds(
+            organization.demoAccess.dataset,
+            organization
+        );
+        identitiesByOrganization.set(String(organization._id), identities);
+        for (const [userId, identity] of identities) {
+            if (identity.kind !== "core") continue;
+            identitiesByUser.set(userId, {
+                ...identity,
+                organizationId: String(organization._id),
+                organization
+            });
+            candidateIds.add(userId);
+        }
+    }
+
+    const organizationIds = demoOrganizations.map((organization) =>
+        String(organization._id)
+    );
+    const memberships = organizationIds.length
+        ? await OrganizationMembership.find({
+              org: { $in: organizationIds }
+          })
+              .select("org user role status endedAt")
+              .lean()
         : [];
-    return {
+    for (const membership of memberships) {
+        candidateIds.add(String(membership.user));
+    }
+
+    const users = await User.find({ _id: { $in: [...candidateIds] } })
+        .select(
+            "_id firstName lastName email status platformRole platformPermissions demoAccess +passwordHash +googleSubject"
+        )
+        .lean();
+    const usersById = createUserMap(users);
+    const trainerIds = [...identitiesByUser]
+        .filter(([, identity]) => identity.role === "trainer")
+        .map(([userId]) => userId);
+    const approvedTrainerProfiles = trainerIds.length
+        ? await TrainerProfile.find({
+              org: { $in: organizationIds },
+              user: { $in: trainerIds },
+              "approval.status": "approved"
+          })
+              .select("org user")
+              .lean()
+        : [];
+    const approvedTrainerIdentities = new Set(
+        approvedTrainerProfiles.map(
+            (profile) => `${String(profile.org)}:${String(profile.user)}`
+        )
+    );
+    const verifiedHashes = new Map();
+    const eligible = [];
+
+    for (const organization of demoOrganizations) {
+        const organizationId = String(organization._id);
+        const identities = identitiesByOrganization.get(organizationId);
+        if (
+            !organizationIsolated(
+                organization,
+                memberships,
+                usersById,
+                identities
+            )
+        ) {
+            continue;
+        }
+
+        const orgMemberships = memberships.filter(
+            (membership) => String(membership.org) === organizationId
+        );
+        const membershipsByUser = new Map(
+            orgMemberships.map((membership) => [
+                String(membership.user),
+                membership
+            ])
+        );
+
+        for (const [userId, identity] of identitiesByUser) {
+            if (identity.organizationId !== organizationId) continue;
+            const user = usersById.get(userId);
+            const membership = membershipsByUser.get(userId);
+            const role = {
+                admin: "organization_admin",
+                trainer: "trainer",
+                trainee: "trainee"
+            }[identity.role];
+            if (
+                !user ||
+                !membership ||
+                user.status !== "active" ||
+                user.platformRole !== "user" ||
+                user.demoAccess?.enabled !== true ||
+                user.demoAccess.role !== role ||
+                String(user.demoAccess.organization) !== organizationId ||
+                membership.role !== identity.role ||
+                membership.status !== "approved" ||
+                membership.endedAt ||
+                !configuration.roles[role] ||
+                (role === "trainer" &&
+                    !approvedTrainerIdentities.has(
+                        `${organizationId}:${userId}`
+                    )) ||
+                user.googleSubject ||
+                !(await passwordMatches(
+                    user,
+                    process.env.DEMO_SEED_PASSWORD,
+                    verifiedHashes,
+                    "demo-seed"
+                ))
+            ) {
+                continue;
+            }
+            eligible.push({
+                _id: userId,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                email: user.email,
+                demoAccess: { role, organization: organizationId },
+                organization: {
+                    _id: organizationId,
+                    name: organization.name,
+                    slug: organization.slug
+                }
+            });
+        }
+    }
+
+    const platformUser = usersById.get(demoPlatformAccountId());
+    if (
+        configuration.roles.platform_admin &&
+        platformUser?.status === "active" &&
+        platformUser.platformRole === "platform_admin" &&
+        platformUser.demoAccess?.enabled === true &&
+        platformUser.demoAccess.role === "platform_admin" &&
+        !platformUser.demoAccess.organization &&
+        !platformUser.platformPermissions?.length &&
+        !platformUser.googleSubject &&
+        (await platformPasswordMatches(platformUser, verifiedHashes))
+    ) {
+        eligible.push({
+            _id: String(platformUser._id),
+            firstName: platformUser.firstName,
+            lastName: platformUser.lastName,
+            email: platformUser.email,
+            demoAccess: { role: "platform_admin", organization: null },
+            organization: null
+        });
+    }
+
+    eligible.sort(
+        (left, right) =>
+            left.demoAccess.role.localeCompare(right.demoAccess.role) ||
+            (left.organization?.name ?? "").localeCompare(
+                right.organization?.name ?? ""
+            ) ||
+            left.lastName?.localeCompare(right.lastName ?? "") ||
+            left.firstName?.localeCompare(right.firstName ?? "") ||
+            String(left._id).localeCompare(String(right._id))
+    );
+    return setDemoCache("eligible-catalogue", eligible, CATALOGUE_TTL);
+}
+
+async function getEligibleDemoAccount(accountId, configuration) {
+    const unavailable = () =>
+        demoError(
+            "This demo account is unavailable.",
+            403,
+            "DEMO_ACCOUNT_UNAVAILABLE"
+        );
+    if (!mongoose.isValidObjectId(accountId)) throw unavailable();
+    const user = await User.findOne({
+        _id: accountId,
+        status: "active",
+        "demoAccess.enabled": true
+    }).select(
+        "_id firstName lastName email status platformRole platformPermissions demoAccess +passwordHash +googleSubject"
+    );
+    if (!user || !user.passwordHash || user.googleSubject) {
+        throw unavailable();
+    }
+
+    const role = user.demoAccess.role;
+    if (!configuration.roles[role]) {
+        throw demoError(
+            "Demo access for this role is currently unavailable.",
+            403,
+            "DEMO_ROLE_DISABLED"
+        );
+    }
+
+    const verifiedHashes = new Map();
+    const passwordIsEligible =
+        role === "platform_admin"
+            ? await platformPasswordMatches(user, verifiedHashes)
+            : await passwordMatches(
+                  user,
+                  process.env.DEMO_SEED_PASSWORD,
+                  verifiedHashes,
+                  "demo-seed"
+              );
+    if (!passwordIsEligible) throw unavailable();
+
+    if (role === "platform_admin") {
+        if (
+            String(user._id) !== demoPlatformAccountId() ||
+            user.platformRole !== "platform_admin" ||
+            user.platformPermissions?.length ||
+            user.demoAccess.organization
+        ) {
+            throw unavailable();
+        }
+        return { user, organizationId: null };
+    }
+
+    const organizationId = String(user.demoAccess.organization ?? "");
+    if (!mongoose.isValidObjectId(organizationId)) throw unavailable();
+    const organization = await Organization.findOne({
+        _id: organizationId,
+        status: "active",
+        "demoAccess.enabled": true,
+        "demoAccess.dataset": { $type: "string", $ne: "" }
+    })
+        .select("_id name slug demoAccess.dataset")
+        .lean();
+    if (
+        !organization ||
+        !isDemoSeedOrganization(organization.demoAccess.dataset, organization)
+    ) {
+        throw unavailable();
+    }
+
+    const identities = getDeterministicDemoMemberIds(
+        organization.demoAccess.dataset,
+        organization
+    );
+    const identity = identities.get(String(user._id));
+    const expectedRole = ORG_ROLES[role];
+    if (
+        !identity ||
+        identity.kind !== "core" ||
+        identity.role !== expectedRole ||
+        user.platformRole !== "user"
+    ) {
+        throw unavailable();
+    }
+
+    const [memberships, memberUsers] = await Promise.all([
+        OrganizationMembership.find({ org: organizationId })
+            .select("org user role status endedAt")
+            .lean(),
+        OrganizationMembership.find({ org: organizationId })
+            .distinct("user")
+            .then((memberIds) =>
+                User.find({ _id: { $in: memberIds } })
+                    .select("_id platformRole status demoAccess")
+                    .lean()
+            )
+    ]);
+    const usersById = createUserMap(memberUsers);
+    const membership = memberships.find(
+        (item) => String(item.user) === String(user._id)
+    );
+    if (
+        !organizationIsolated(
+            organization,
+            memberships,
+            usersById,
+            identities
+        ) ||
+        !membership ||
+        membership.role !== expectedRole ||
+        membership.status !== "approved" ||
+        membership.endedAt
+    ) {
+        throw unavailable();
+    }
+
+    if (role === "trainer") {
+        const approvedProfile = await TrainerProfile.exists({
+            org: organizationId,
+            user: user._id,
+            "approval.status": "approved"
+        });
+        if (!approvedProfile) throw unavailable();
+    }
+    return { user, organizationId };
+}
+
+/** Returns sanitized demo settings and organizations with eligible accounts. */
+export async function getPublicDemoConfiguration() {
+    const configuration = await getCachedDemoConfiguration();
+    const cached = getDemoCache("public-configuration");
+    if (
+        cached &&
+        JSON.stringify({
+            enabled: cached.enabled,
+            roles: cached.roles,
+            entryPoints: cached.entryPoints
+        }) ===
+            JSON.stringify({
+                enabled: configuration.enabled,
+                roles: configuration.roles,
+                entryPoints: configuration.entryPoints
+            })
+    ) {
+        return cached;
+    }
+
+    let organizations = getDemoCache("organization-choices");
+    if (!organizations) {
+        const eligible = await buildEligibleCatalogue(configuration);
+        organizations = [
+            ...new Map(
+                eligible
+                    .filter((account) => account.organization?._id)
+                    .map((account) => [
+                        String(account.organization._id),
+                        {
+                            id: String(account.organization._id),
+                            name: account.organization.name,
+                            slug: account.organization.slug
+                        }
+                    ])
+            ).values()
+        ].sort(
+            (left, right) =>
+                left.name.localeCompare(right.name) ||
+                left.id.localeCompare(right.id)
+        );
+        setDemoCache(
+            "organization-choices",
+            organizations,
+            ORGANIZATION_CHOICES_TTL
+        );
+    }
+    const result = {
         enabled: configuration.enabled,
         roles: configuration.roles,
         entryPoints: configuration.entryPoints,
-        organizations: organizations.map((organization) => ({
-            id: String(organization._id),
-            name: organization.name,
-            slug: organization.slug
-        }))
+        organizations: configuration.enabled ? organizations : []
     };
+    return setDemoCache("public-configuration", result, CONFIGURATION_TTL);
 }
 
-/** Searches and pages through explicitly designated, currently usable demo accounts. */
+/** Searches eligible seed accounts. Catalog filtering never authorizes login. */
 export async function listDemoAccounts({
     search = "",
     role = null,
@@ -325,7 +535,7 @@ export async function listDemoAccounts({
     page = 1,
     limit = 12
 }) {
-    const configuration = await getDemoAccessConfiguration();
+    const configuration = await getCachedDemoConfiguration();
     if (!configuration.enabled) {
         return {
             items: [],
@@ -347,25 +557,57 @@ export async function listDemoAccounts({
         };
     }
 
-    const pipeline = accountPipeline({ role, organizationId, search });
-    const [result] = await User.aggregate([
-        ...pipeline,
-        {
-            $facet: {
-                items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
-                count: [{ $count: "total" }]
-            }
-        }
-    ]);
-    const total = result?.count?.[0]?.total ?? 0;
-    return {
-        items: (result?.items ?? []).map(publicAccount),
+    const normalizedSearch = search.trim().toLowerCase();
+    const cacheKey = `accounts:${JSON.stringify({
+        search: normalizedSearch,
+        role,
+        organizationId,
         page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-        enabled: true
-    };
+        limit
+    })}`;
+    const cached = getDemoCache(cacheKey);
+    if (cached) return cached;
+
+    const eligible = await buildEligibleCatalogue(configuration);
+    const filtered = eligible.filter((account) => {
+        if (role && account.demoAccess.role !== role) return false;
+        if (
+            organizationId &&
+            String(account.organization?._id) !== organizationId
+        )
+            return false;
+        if (
+            !configuration.roles[account.demoAccess.role] ||
+            (normalizedSearch &&
+                ![
+                    account.firstName,
+                    account.lastName,
+                    account.email,
+                    account.organization?.name
+                ]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(normalizedSearch))
+        ) {
+            return false;
+        }
+        return true;
+    });
+    const total = filtered.length;
+    return setDemoCache(
+        cacheKey,
+        {
+            items: filtered
+                .slice((page - 1) * limit, page * limit)
+                .map(publicAccount),
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+            enabled: true
+        },
+        CATALOGUE_TTL
+    );
 }
 
 async function groupedCounts(Model, field, ids, match = {}) {
@@ -437,22 +679,36 @@ export function rankRecommendedAccounts(candidates, enabledRoles, metrics) {
         }));
 }
 
-/** Returns the highest-scoring usable account for each globally enabled role. */
+/** Returns a cached, highest-scoring eligible account for each enabled role. */
 export async function getRecommendedDemoAccounts() {
-    const configuration = await getDemoAccessConfiguration();
+    const configuration = await getCachedDemoConfiguration();
+    if (!configuration.enabled)
+        return { items: [], enabled: configuration.enabled };
+    const cached = getDemoCache("recommended-accounts");
+    if (cached) return cached;
     const enabledRoles = Object.keys(configuration.roles).filter(
-        (role) => configuration.enabled && configuration.roles[role]
+        (role) => configuration.roles[role]
     );
     if (!enabledRoles.length)
         return { items: [], enabled: configuration.enabled };
 
-    const candidates = await User.aggregate(
-        accountPipeline({ role: null, organizationId: null, search: "" })
+    const candidates = (await buildEligibleCatalogue(configuration)).filter(
+        (candidate) => enabledRoles.includes(candidate.demoAccess.role)
     );
-    const orgIds = candidates
-        .map((candidate) => candidate.demoAccess.organization)
-        .filter(Boolean);
-    const userIds = candidates.map((candidate) => candidate._id);
+    const orgIds = [
+        ...new Set(
+            candidates
+                .map((candidate) => candidate.demoAccess.organization)
+                .filter(Boolean)
+                .map(String)
+        )
+    ];
+    const organizationObjectIds = orgIds.map(
+        (organizationId) => new mongoose.Types.ObjectId(organizationId)
+    );
+    const userIds = candidates.map(
+        (candidate) => new mongoose.Types.ObjectId(candidate._id)
+    );
     const [
         coursesByOrg,
         membersByOrg,
@@ -464,14 +720,18 @@ export async function getRecommendedDemoAccounts() {
         attemptsByTrainee,
         certificatesByTrainee
     ] = await Promise.all([
-        groupedOrganizationCounts(Course, orgIds, {
+        groupedOrganizationCounts(Course, organizationObjectIds, {
             status: { $in: ["published", "ongoing", "completed"] }
         }),
-        groupedOrganizationCounts(OrganizationMembership, orgIds, {
-            status: "approved",
-            endedAt: null
-        }),
-        groupedOrganizationCounts(Enrollment, orgIds, {
+        groupedOrganizationCounts(
+            OrganizationMembership,
+            organizationObjectIds,
+            {
+                status: "approved",
+                endedAt: null
+            }
+        ),
+        groupedOrganizationCounts(Enrollment, organizationObjectIds, {
             status: { $nin: ["withdrawn", "cancelled"] }
         }),
         groupedCounts(Course, "trainer", userIds, {
@@ -498,38 +758,44 @@ export async function getRecommendedDemoAccounts() {
         attemptsByTrainee,
         certificatesByTrainee
     };
-    const items = rankRecommendedAccounts(candidates, enabledRoles, metrics);
-
-    return { items, enabled: configuration.enabled };
+    const recommended = rankRecommendedAccounts(
+        candidates,
+        enabledRoles,
+        metrics
+    ).filter((account) => {
+        if (account.role === "platform_admin") return true;
+        if (account.role === "trainer")
+            return (
+                (metrics.coursesByTrainer.get(account.id) ?? 0) > 0 ||
+                (metrics.assignmentsByTrainer.get(account.id) ?? 0) > 0
+            );
+        if (account.role === "organization_admin") {
+            const orgId = account.organization?.id;
+            return (
+                (metrics.coursesByOrg.get(orgId) ?? 0) > 0 ||
+                (metrics.enrollmentsByOrg.get(orgId) ?? 0) > 0
+            );
+        }
+        return (
+            (metrics.enrollmentsByTrainee.get(account.id) ?? 0) > 0 ||
+            (metrics.progressByTrainee.get(account.id) ?? 0) > 0 ||
+            (metrics.attemptsByTrainee.get(account.id) ?? 0) > 0 ||
+            (metrics.certificatesByTrainee.get(account.id) ?? 0) > 0
+        );
+    });
+    return setDemoCache(
+        "recommended-accounts",
+        { items: recommended, enabled: configuration.enabled },
+        RECOMMENDATION_TTL
+    );
 }
 
-/** Validates eligibility and starts a normal, server-marked read-only session. */
+/** Validates current seed-password and tenant eligibility before session creation. */
 export async function startDemoLogin(
     accountId,
     currentRefreshToken,
     requestMetadata
 ) {
-    if (!mongoose.isValidObjectId(accountId)) {
-        throw demoError(
-            "This demo account is unavailable.",
-            404,
-            "DEMO_ACCOUNT_UNAVAILABLE"
-        );
-    }
-    const user = await User.findOne({
-        _id: accountId,
-        status: "active",
-        "demoAccess.enabled": true
-    }).select("+passwordHash +googleSubject");
-    if (!user) {
-        throw demoError(
-            "This demo account is unavailable.",
-            404,
-            "DEMO_ACCOUNT_UNAVAILABLE"
-        );
-    }
-
-    const role = user.demoAccess.role;
     const configuration = await getDemoAccessConfiguration();
     if (!configuration.enabled) {
         throw demoError(
@@ -538,92 +804,11 @@ export async function startDemoLogin(
             "DEMO_DISABLED"
         );
     }
-    if (!configuration.roles[role]) {
-        throw demoError(
-            "Demo access for this role is currently disabled.",
-            403,
-            "DEMO_ROLE_DISABLED"
-        );
-    }
-
-    let organizationId = null;
-    if (role === "platform_admin") {
-        if (
-            user.platformRole !== "platform_admin" ||
-            user.platformPermissions?.length ||
-            user.passwordHash ||
-            user.googleSubject ||
-            user.demoAccess.organization
-        ) {
-            throw demoError(
-                "This platform demo account is unavailable.",
-                403,
-                "DEMO_ACCOUNT_UNAVAILABLE"
-            );
-        }
-    } else {
-        organizationId = String(user.demoAccess.organization ?? "");
-        if (!mongoose.isValidObjectId(organizationId)) {
-            throw demoError(
-                "This demo account has no valid organization.",
-                403,
-                "DEMO_ACCOUNT_UNAVAILABLE"
-            );
-        }
-        const expectedRole = ORG_ROLES[role];
-        const [organization, membership] = await Promise.all([
-            Organization.findOne({
-                _id: organizationId,
-                status: "active",
-                "demoAccess.enabled": true
-            }).lean(),
-            OrganizationMembership.findOne({
-                org: organizationId,
-                user: user._id,
-                role: expectedRole,
-                status: "approved",
-                endedAt: null
-            }).lean()
-        ]);
-        if (!organization || !membership) {
-            throw demoError(
-                "This demo account or its organization is unavailable.",
-                403,
-                "DEMO_ACCOUNT_UNAVAILABLE"
-            );
-        }
-        if (role === "trainer") {
-            const approvedProfile = await TrainerProfile.exists({
-                org: organizationId,
-                user: user._id,
-                "approval.status": "approved"
-            });
-            if (!approvedProfile) {
-                throw demoError(
-                    "This trainer demo account is not approved.",
-                    403,
-                    "DEMO_ACCOUNT_UNAVAILABLE"
-                );
-            }
-        }
-
-        const memberIds = await OrganizationMembership.find({
-            org: organizationId
-        }).distinct("user");
-        const designatedCount = await User.countDocuments({
-            _id: { $in: memberIds },
-            "demoAccess.enabled": true,
-            "demoAccess.organization": organizationId
-        });
-        if (designatedCount !== memberIds.length) {
-            throw demoError(
-                "This demo organization is not safely isolated.",
-                403,
-                "DEMO_ORGANIZATION_NOT_ISOLATED"
-            );
-        }
-    }
-
+    const { user, organizationId } = await getEligibleDemoAccount(
+        accountId,
+        configuration
+    );
+    const role = user.demoAccess.role;
     const session = await createDemoAuthenticatedSession(user, {
         role,
         organizationId,
@@ -640,11 +825,13 @@ export async function startDemoLogin(
         },
         action: "demo.session.started",
         category: "security",
-        description: "A read-only demo session was started.",
+        description: "A seeded demonstration session was started.",
         resource: { type: "demo_account", id: user._id },
         status: "success",
         severity: "info",
-        metadata: { role }
+        metadata: { role, classification: "seeded_demo" }
     });
     return session;
 }
+
+export { invalidateDemoCache };

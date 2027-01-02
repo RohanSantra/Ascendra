@@ -13,7 +13,7 @@ import {
     requestOrganizationMembership,
     getPendingMemberships,
     rejectOrganizationMembership,
-    suspendOrganizationMembership,
+    suspendOrganizationMembership
 } from "../../../../src/modules/organizationMemberships/organizationMembership.controller.js";
 
 const id = () => new mongoose.Types.ObjectId();
@@ -42,21 +42,24 @@ const query = (value) => ({
     },
     then(resolve, reject) {
         return Promise.resolve(value).then(resolve, reject);
-    },
+    }
 });
 
 const session = () => ({
     withTransaction: async (callback) => callback(),
-    endSession: async () => {},
+    endSession: async () => {}
 });
 
 // Controller fixtures include the service's live administrator recheck and transaction mutex.
 const mockAdministrator = (t, orgId, adminId, target) => {
+    t.mock.method(Organization, "findById", () =>
+        query({ _id: orgId, demoAccess: { enabled: false } })
+    );
     t.mock.method(Organization, "findOneAndUpdate", () =>
-        query({ _id: orgId, status: "active" }),
+        query({ _id: orgId, status: "active" })
     );
     t.mock.method(User, "findOneAndUpdate", (filter) =>
-        query({ _id: filter._id, platformRole: "user", status: "active" }),
+        query({ _id: filter._id, platformRole: "user", status: "active" })
     );
     t.mock.method(OrganizationMembership, "findOne", (filter) =>
         query(
@@ -65,10 +68,10 @@ const mockAdministrator = (t, orgId, adminId, target) => {
                       _id: id(),
                       user: adminId,
                       role: "admin",
-                      status: "approved",
+                      status: "approved"
                   }
-                : target,
-        ),
+                : target
+        )
     );
 };
 
@@ -85,7 +88,7 @@ const invoke = async (handler, req) => {
         json(value) {
             body = value;
             return this;
-        },
+        }
     };
 
     handler(req, res, (error) => errors.push(error));
@@ -106,8 +109,8 @@ test("membership controller returns the signed-in user's populated organizations
             _id: orgId,
             name: "North",
             slug: "north",
-            status: "active",
-        },
+            status: "active"
+        }
     };
     t.mock.method(OrganizationMembership, "find", (filter) => {
         assert.deepEqual(filter, { user: userId });
@@ -116,13 +119,13 @@ test("membership controller returns the signed-in user's populated organizations
     t.mock.method(MembershipHistory, "find", () => query([]));
 
     const response = await invoke(getMyMemberships, {
-        user: { userId },
+        user: { userId }
     });
 
     assert.equal(response.status, 200);
     assert.equal(
         response.body.data.memberships[0].organization.id,
-        orgId.toString(),
+        orgId.toString()
     );
     assert.equal(response.body.data.memberships[0].role, "trainer");
 });
@@ -137,14 +140,14 @@ test("membership approval controller records the current admin", async (t) => {
         user: id(),
         role: "trainer",
         status: "pending",
-        save: async () => {},
+        save: async () => {}
     };
     t.mock.method(mongoose, "startSession", async () => session());
     mockAdministrator(t, orgId, adminId, membership);
 
     const response = await invoke(approveOrganizationMembership, {
         user: { orgId, userId: adminId },
-        validated: { params: { id: membershipId.toString() } },
+        validated: { params: { id: membershipId.toString() } }
     });
 
     assert.equal(response.status, 200);
@@ -161,23 +164,23 @@ test("membership request controller creates a trainer request and profile", asyn
         org: orgId,
         user: userId,
         role: "trainer",
-        status: "pending",
+        status: "pending"
     };
     t.mock.method(mongoose, "startSession", async () => session());
     t.mock.method(User, "findOneAndUpdate", () =>
-        query({ _id: userId, platformRole: "user", status: "active" }),
+        query({ _id: userId, platformRole: "user", status: "active" })
     );
     t.mock.method(Organization, "findOne", () => query({ _id: orgId }));
     t.mock.method(OrganizationMembership, "findOne", () => query(null));
     t.mock.method(OrganizationMembership, "create", async () => [membership]);
     t.mock.method(TrainerProfile, "updateOne", async () => ({}));
     t.mock.method(ProfessionalDocument, "find", () =>
-        query([{ type: "resume" }, { type: "certificate" }]),
+        query([{ type: "resume" }, { type: "certificate" }])
     );
 
     const response = await invoke(requestOrganizationMembership, {
         user: { userId },
-        validated: { body: { orgId, role: "trainer" } },
+        validated: { body: { orgId, role: "trainer" } }
     });
 
     assert.equal(response.status, 201);
@@ -189,12 +192,12 @@ test("pending membership controller returns paginated requests", async (t) => {
     const orgId = id();
     t.mock.method(OrganizationMembership, "find", () => query([]));
     t.mock.method(OrganizationMembership, "countDocuments", () =>
-        Promise.resolve(0),
+        Promise.resolve(0)
     );
 
     const response = await invoke(getPendingMemberships, {
         user: { orgId },
-        validated: { query: { page: 1, limit: 15 } },
+        validated: { query: { page: 1, limit: 15 } }
     });
 
     assert.equal(response.status, 200);
@@ -203,7 +206,7 @@ test("pending membership controller returns paginated requests", async (t) => {
         page: 1,
         limit: 15,
         total: 0,
-        totalPages: 0,
+        totalPages: 0
     });
 });
 
@@ -216,7 +219,7 @@ test("membership rejection controller records the supplied decision", async (t) 
         user: id(),
         role: "trainee",
         status: "pending",
-        save: async () => {},
+        save: async () => {}
     };
     t.mock.method(mongoose, "startSession", async () => session());
     mockAdministrator(t, orgId, adminId, membership);
@@ -225,15 +228,15 @@ test("membership rejection controller records the supplied decision", async (t) 
         user: { orgId, userId: adminId },
         validated: {
             params: { id: membership._id.toString() },
-            body: { reason: "Request incomplete" },
-        },
+            body: { reason: "Request incomplete" }
+        }
     });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.membership.status, "rejected");
     assert.equal(
         response.body.data.membership.rejectionReason,
-        "Request incomplete",
+        "Request incomplete"
     );
 });
 
@@ -247,11 +250,11 @@ test("membership suspension controller suspends trainer eligibility together", a
         user: trainerId,
         role: "trainer",
         status: "approved",
-        save: async () => {},
+        save: async () => {}
     };
     const profile = {
         approval: { status: "approved" },
-        save: async () => {},
+        save: async () => {}
     };
     t.mock.method(mongoose, "startSession", async () => session());
     mockAdministrator(t, orgId, adminId, membership);
@@ -259,7 +262,7 @@ test("membership suspension controller suspends trainer eligibility together", a
 
     const response = await invoke(suspendOrganizationMembership, {
         user: { orgId, userId: adminId },
-        validated: { params: { id: membership._id.toString() } },
+        validated: { params: { id: membership._id.toString() } }
     });
 
     assert.equal(response.status, 200);

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { demoQueryKeys } from "@/features/demo/api/demo.api.js";
 
 import {
   approveOrganizationMembership,
@@ -82,6 +83,9 @@ export function useRequestOrganizationMembership() {
       const invalidations = [
         queryClient.invalidateQueries({
           queryKey: membershipQueryKeys.mine()
+        }),
+        queryClient.invalidateQueries({
+          queryKey: demoQueryKeys.all
         })
       ];
 
@@ -222,6 +226,9 @@ function useMembershipAdministrationMutation(mutationFn) {
         }),
         queryClient.invalidateQueries({
           queryKey: ["dashboards", "organization", variables.organizationId]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: demoQueryKeys.all
         })
       ]);
     }

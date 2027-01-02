@@ -13,10 +13,19 @@ import { login } from "@/features/auth/api/auth.api.js";
 import { useAuthStore } from "@/stores/auth.store.js";
 import { SignInPage } from "@/features/auth/pages/SignInPage.jsx";
 
+const demoApi = vi.hoisted(() => ({
+  getDemoConfiguration: vi.fn().mockResolvedValue({
+    enabled: true,
+    entryPoints: { login: true }
+  })
+}));
+
 vi.mock("@/features/auth/api/auth.api.js", () => ({
   login: vi.fn(),
   startGoogleSignIn: vi.fn().mockResolvedValue("test-only-nonce")
 }));
+
+vi.mock("@/features/demo/api/demo.api.js", () => demoApi);
 
 function renderSignInPage(initialEntries = ["/sign-in"]) {
   return render(
@@ -57,6 +66,20 @@ describe("SignInPage", () => {
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("offers a direct path to browse available demo accounts", async () => {
+    renderSignInPage();
+
+    const demoLink = await screen.findByRole("link", {
+      name: "Browse demo accounts"
+    });
+    expect(demoLink).toHaveAttribute("href", "/demo");
+    expect(
+      screen.getByText(
+        "Choose any available demo account and jump straight in. No password needed."
+      )
+    ).toBeInTheDocument();
   });
 
   it("validates required credentials before submitting", async () => {

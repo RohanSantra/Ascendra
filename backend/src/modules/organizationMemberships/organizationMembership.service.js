@@ -15,6 +15,11 @@ import TrainerProfile from "../trainerProfiles/trainerProfile.model.js";
 import Organization from "../organizations/organization.model.js";
 import { serializeOrganizationLogo } from "../organizations/organizationLogo.utils.js";
 import { requireProfessionalDocuments } from "../users/professionalProfile/professionalRequirements.js";
+import { invalidateDemoCache } from "../demo/demo.cache.js";
+import {
+    getDeterministicDemoMemberIds,
+    isDemoSeedOrganization
+} from "../demo/demoIdentity.js";
 
 import { HTTP_STATUS } from "../../core/constants/index.js";
 import AppError from "../../core/errors/AppError.js";
@@ -91,6 +96,45 @@ const assertNoActiveMembershipElsewhere = async (
     }
 };
 
+const assertDemoSeedMembership = async ({
+    organization,
+    userId,
+    role,
+    session
+}) => {
+    if (!organization?.demoAccess?.enabled) return;
+    const dataset = organization.demoAccess.dataset;
+    const identity = getDeterministicDemoMemberIds(dataset, organization).get(
+        String(userId)
+    );
+    const user = await User.findById(userId)
+        .select("_id platformRole demoAccess status")
+        .session(session)
+        .lean();
+    const expectedDemoRole = {
+        admin: "organization_admin",
+        trainer: "trainer",
+        trainee: "trainee"
+    }[role];
+    if (
+        !isDemoSeedOrganization(dataset, organization) ||
+        identity?.kind !== "core" ||
+        identity.role !== role ||
+        !user ||
+        user.platformRole !== "user" ||
+        user.status !== "active" ||
+        user.demoAccess?.enabled !== true ||
+        user.demoAccess.role !== expectedDemoRole ||
+        String(user.demoAccess.organization) !== String(organization._id)
+    ) {
+        throw createMembershipError(
+            "Only designated accounts from this seeded demonstration dataset can join it.",
+            HTTP_STATUS.FORBIDDEN,
+            "DEMO_SEED_MEMBERSHIP_REQUIRED"
+        );
+    }
+};
+
 /**
  * @name createMembershipRequest
  * @description Creates or reopens a user's membership request for an active organization.
@@ -117,7 +161,7 @@ export const createMembershipRequest = async ({ orgId, userId, role }) => {
                 _id: orgId,
                 status: "active"
             })
-                .select("_id")
+                .select("_id slug demoAccess")
                 .session(mongoSession)
                 .lean();
 
@@ -128,6 +172,12 @@ export const createMembershipRequest = async ({ orgId, userId, role }) => {
                     "ORGANIZATION_NOT_AVAILABLE"
                 );
             }
+            await assertDemoSeedMembership({
+                organization,
+                userId,
+                role,
+                session: mongoSession
+            });
 
             await assertNoActiveMembershipElsewhere(
                 userId,
@@ -244,6 +294,7 @@ export const createMembershipRequest = async ({ orgId, userId, role }) => {
             result = serializeMembership(membership);
         });
 
+        invalidateDemoCache();
         return result;
     } catch (error) {
         if (error.code === 11000) {
@@ -497,6 +548,16 @@ export const approveMembership = async ({ membershipId, orgId, adminId }) => {
                     "MEMBERSHIP_NOT_FOUND"
                 );
             }
+            const organization = await Organization.findById(orgId)
+                .select("_id slug demoAccess")
+                .session(mongoSession)
+                .lean();
+            await assertDemoSeedMembership({
+                organization,
+                userId: membership.user,
+                role: membership.role,
+                session: mongoSession
+            });
 
             if (membership.status !== "pending") {
                 throw createMembershipError(
@@ -537,6 +598,7 @@ export const approveMembership = async ({ membershipId, orgId, adminId }) => {
             result = serializeMembership(membership);
         });
 
+        invalidateDemoCache();
         return result;
     } catch (error) {
         if (error?.code === 11000) {
@@ -614,6 +676,7 @@ export const rejectMembership = async ({
             result = serializeMembership(membership);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();
@@ -707,6 +770,7 @@ export const suspendMembership = async ({ membershipId, orgId, adminId }) => {
             result = serializeMembership(membership);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();
@@ -851,6 +915,7 @@ export const endMembership = async ({
             result = serializeMembership(membership);
         });
 
+        invalidateDemoCache();
         return result;
     } finally {
         await mongoSession.endSession();

@@ -41,9 +41,14 @@ Then replace password hashes only for deterministic demo accounts in the exact d
 
     npm run seed:demo:password -- --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1
 
-The password reconciliation is dry-run by default, requires `NODE_ENV=development`, refuses databases other than `ascendra_dev`, and limits changes to deterministic organization-member and applicant accounts belonging to the selected dataset. It does not update the platform administrator or unrelated real accounts. On apply, it atomically changes the matching password hashes, revokes those users' active sessions, and removes their outstanding password-reset tokens.
+The password reconciliation is dry-run by default, requires `NODE_ENV=development`, refuses databases other than `ascendra_dev`, and limits changes to deterministic organization-member and applicant accounts belonging to the selected dataset. It also includes the separate deterministic permission-free platform preview after verifying its fixed email, role, empty permissions, and demo designation. Organization accounts use `DEMO_SEED_PASSWORD`; the platform preview uses `INITIAL_ADMIN_PASSWORD` when configured, or falls back to `DEMO_SEED_PASSWORD`. It never changes the operational/bootstrap administrator or unrelated registered users. On apply, it atomically changes the matching password hashes, revokes those users' active sessions, and removes their outstanding password-reset tokens.
 
-The operational platform administrator is an operator identity, not a demo account. Create it with `INITIAL_ADMIN_PASSWORD` via `npm run bootstrap`; it is intentionally excluded from the shared demo password and password reconciliation. Keep that credential separate from `DEMO_SEED_PASSWORD`. The public platform demo role uses a separate dedicated, passwordless, permission-free account and must not be confused with an operational platform administrator.
+The operational platform administrator is an operator identity, not a demo account. Create it with `INITIAL_ADMIN_PASSWORD` via `npm run bootstrap`; it is intentionally excluded from demo designation and password reconciliation. The platform preview is a different, deterministic account with no platform permissions; its use of the configured initial-admin password only makes this restricted preview eligible and never grants it operational administrator access.
+
+To reconcile only the platform preview without changing organization demo passwords, run a dry run and then the guarded apply from `backend`:
+
+    node scripts/reset-demo-account-passwords.js --platform-only --dataset ascendra-demo-v1
+    node scripts/reset-demo-account-passwords.js --platform-only --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1
 
 The extended stage adds policy-appropriate request and invitation history for seeded courses. Certificate records are issued later by the course-content stage only after the application's completion service confirms the published curriculum, required material progress, and passing evaluated attempts. A completed enrollment status alone is not certificate eligibility.
 
@@ -80,8 +85,9 @@ Cloudinary inventory reads retry transient errors, honor `Retry-After` and Cloud
 - `npm run seed:demo:resume` — explicitly resume the full pipeline checkpoint.
 - `npm run seed:demo:plan` — read-only full-pipeline estimate.
 - `npm run seed:demo:manual-guide -- --dataset ascendra-demo-v1` — generate ignored local `manual-testing` guide and JSON manifest from seeded users, courses, and enrollments.
-- `npm run seed:demo:password -- --dataset ascendra-demo-v1` — dry-run password reconciliation for deterministic organization-member and applicant accounts.
-- `npm run seed:demo:password -- --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1` — set those accounts to `DEMO_SEED_PASSWORD`.
+- `npm run seed:demo:password -- --dataset ascendra-demo-v1` — dry-run password reconciliation for deterministic organization-member, applicant, and dedicated platform-demo accounts.
+- `npm run seed:demo:password -- --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1` — set deterministic organization accounts to `DEMO_SEED_PASSWORD` and the permission-free platform preview to `INITIAL_ADMIN_PASSWORD` when configured.
+- `node scripts/reset-demo-account-passwords.js --platform-only --apply --confirm-db ascendra_dev --dataset ascendra-demo-v1` — reconcile only the permission-free platform preview.
 - `npm run audit:demo` — read-only database audit.
 - `npm run seed:demo:reset` — guarded destructive reset and full rebuild.
 - `npm run email:setup:ethereal` — create a local Ethereal test account and store credentials only in ignored `backend/.env`.
@@ -143,4 +149,3 @@ Treat these backups as sensitive database exports. Keep them outside source cont
 ## Asset catalog
 
 See scripts/assets/README.md for the folder taxonomy, supported file families, generator notes, and synthetic-data warning. The checked-in files are the source library used by the seed scripts.
-

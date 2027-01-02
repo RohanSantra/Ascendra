@@ -169,7 +169,7 @@ const organizationSchema = new Schema(
             maxlength: 160
         },
 
-        /** Marks an isolated, seeded organization safe for read-only demos. */
+        /** Marks an isolated, seeded organization available for hands-on demos. */
         demoAccess: {
             enabled: { type: Boolean, default: false, required: true },
             dataset: { type: String, trim: true, maxlength: 51, default: null }

@@ -15,6 +15,7 @@ import {
     prepareOrganizationLogoForSubmission
 } from "./organizationLogoUpload.service.js";
 import { serializeOrganizationLogo } from "./organizationLogo.utils.js";
+import { invalidateDemoCache } from "../demo/demo.cache.js";
 
 /**
  * Escapes special regular-expression characters.
@@ -720,7 +721,7 @@ export const suspendOrganization = async ({
     platformAdminId,
     reason
 }) => {
-    return executeTransaction(async (session) => {
+    const organization = await executeTransaction(async (session) => {
         const organization = await Organization.findOne({
             _id: organizationId,
             status: "active"
@@ -743,6 +744,8 @@ export const suspendOrganization = async ({
 
         return organization;
     });
+    if (organization.demoAccess?.enabled) invalidateDemoCache();
+    return organization;
 };
 
 /**
@@ -764,7 +767,7 @@ export const reactivateOrganization = async ({
     platformAdminId,
     reason
 }) => {
-    return executeTransaction(async (session) => {
+    const organization = await executeTransaction(async (session) => {
         const organization = await Organization.findOne({
             _id: organizationId,
             status: "suspended"
@@ -787,4 +790,6 @@ export const reactivateOrganization = async ({
 
         return organization;
     });
+    if (organization.demoAccess?.enabled) invalidateDemoCache();
+    return organization;
 };
