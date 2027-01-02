@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -94,6 +94,16 @@ describe("DemoExplorerPage", () => {
     const user = userEvent.setup();
     renderExplorer();
 
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("navigation", { name: "Main navigation" })
+    ).toBeEmptyDOMElement();
+    expect(
+      within(header).queryByRole("button", { name: "Platform" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("link", { name: "Solutions" })
+    ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("heading", {
         name: "Find a workspace to explore"

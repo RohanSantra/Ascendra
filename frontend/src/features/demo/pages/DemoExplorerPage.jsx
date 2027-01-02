@@ -284,7 +284,7 @@ export function DemoExplorerPage() {
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col overflow-x-clip">
       <PublicNavbar
-        sectionPrefix="/"
+        navigation={[]}
         showDemoLink={false}
         mobileNavigationId="demo-mobile-navigation"
       />

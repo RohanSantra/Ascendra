@@ -6,12 +6,6 @@ import { SessionLoading } from "@/app/guards/SessionLoading.jsx";
 import { getAuthContext } from "@/features/auth/utils/authContext.js";
 import { PublicNavbar } from "@/features/landing/components/PublicNavbar.jsx";
 
-const onboardingNavigation = [
-  { label: "Join an organisation", href: "#journey" },
-  { label: "Create a workspace", href: "#organizations" },
-  { label: "Approval process", href: "#approval" }
-];
-
 /** Public entry explains the individual and organisation paths before account creation. */
 export function GetStartedPage() {
   const context = getAuthContext(useLocation());
@@ -35,7 +29,7 @@ export function GetStartedPage() {
       </a>
 
       <PublicNavbar
-        navigation={onboardingNavigation}
+        navigation={[]}
         signInTo={`/sign-in${context.pathSearch}`}
         getStartedTo={`/get-started${context.pathSearch}#choose-path`}
         getStartedLabel="Choose a path"
